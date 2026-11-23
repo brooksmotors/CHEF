@@ -1,0 +1,23 @@
+{
+  "name": "receptenboek",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ons eigen receptenboek: recepten, drankjes, foto's, boodschappenlijst en een AI-chef.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
+    "better-sqlite3": "^13.2.0",
+    "express": "^4.22.3",
+    "jose": "^6.2.18",
+    "multer": "^2.5.0",
+    "sharp": "^0.35.5"
+  }
+}
