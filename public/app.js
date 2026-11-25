@@ -1,5 +1,6 @@
-// Ons receptenboek — one small app, no framework. Runs as a Claude artifact:
+// Chef, ons receptenboek — one small app, no framework. Runs as a Claude artifact:
 // the data lives in the artifact's database, the chef is Claude.
+import { LOGO_URL } from "./js/logo.js";
 import { $, app, state, api } from "./js/core.js";
 import { closeSheet } from "./js/ui.js";
 import { refreshBadge, go, currentHash } from "./js/shell.js";
@@ -51,7 +52,7 @@ const setOnline = () => document.body.classList.toggle("offline", !navigator.onL
 addEventListener("online", setOnline); addEventListener("offline", setOnline);
 
 async function boot() {
-  app.innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" width="84" height="84"><h2>Ons receptenboek</h2><p class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></p></div></div>`;
+  app.innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" width="84" height="84"><h2>Chef</h2><p class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></p></div></div>`;
   $(".logo", app).src = ICON;
   const me = await start();
   [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]);
@@ -59,5 +60,5 @@ async function boot() {
   setOnline();
   route();
 }
-const ICON = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9f0a"/><stop offset="1" stop-color="#ff375f"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M176 300v86h160v-86"/><path d="M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z"/><path d="M176 344h160"/></g></svg>`);
+const ICON = LOGO_URL;
 boot();

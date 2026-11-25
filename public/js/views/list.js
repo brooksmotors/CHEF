@@ -104,7 +104,7 @@ export function renderList() {
   drawFilters(); drawGrid();
   $(".topbar [data-new]").onclick = newRecipeSheet;
   $("[data-me]").onclick = (e) => openMenu(e.currentTarget, [
-    { header: state.me.name ? `Hallo ${state.me.name}` : "Ons receptenboek" },
+    { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
     { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
     installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
   ]);

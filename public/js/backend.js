@@ -2,6 +2,7 @@
 // of our own: recipes and the shopping list live in the artifact's shared database,
 // the chef is Claude on the viewer's account, photos are stored as small JPEGs.
 // Outside Claude (a plain browser, tests) everything falls back to this device.
+import { LOGO_URL } from "./logo.js";
 import { AISLES, ingToLine } from "./ingredients.js";
 
 export class ApiError extends Error {}
@@ -487,19 +488,15 @@ export async function start() {
 }
 
 // ---------- the Mac app ----------
-function drawIcon() {
+async function drawIcon() {
+  const img = new Image(); img.src = LOGO_URL; await img.decode();
   const c = document.createElement("canvas"); c.width = c.height = 512;
-  const g = c.getContext("2d");
-  const grad = g.createLinearGradient(56, 56, 456, 456); grad.addColorStop(0, "#ff9f0a"); grad.addColorStop(1, "#ff375f");
-  g.fillStyle = grad; g.beginPath(); g.roundRect(50, 50, 412, 412, 94); g.fill();
-  g.translate(256, 256); g.scale(0.78, 0.78); g.translate(-256, -256);
-  g.strokeStyle = "#fff"; g.lineWidth = 26; g.lineCap = "round"; g.lineJoin = "round";
-  for (const d of ["M176 300v86h160v-86", "M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z", "M176 344h160"]) g.stroke(new Path2D(d));
+  c.getContext("2d").drawImage(img, 50, 50, 412, 412);
   return c.toDataURL("image/png");
 }
 function setUpDesktop() {
   if (!desktop?.app) return;
-  try { desktop.app.dock.setIcon(drawIcon()).catch(() => {}); } catch { /* no icon is fine */ }
+  drawIcon().then((png) => desktop.app.dock.setIcon(png)).catch(() => { /* no icon is fine */ });
   // Always the same options: different ones would rebuild the window.
   desktop.window?.setOptions({ width: 1180, height: 820, minWidth: 380, minHeight: 600 }).catch(() => {});
 }

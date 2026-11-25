@@ -35,7 +35,7 @@ for (let at = css.indexOf(MEDIA); at >= 0; at = css.indexOf(MEDIA, at)) {
 }
 css = css.replaceAll("/*dark*/", "@");
 
-const html = `<title>Ons receptenboek</title>
+const html = `<title>Chef</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <style>
 ${css}

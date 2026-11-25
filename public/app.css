@@ -114,7 +114,7 @@ h1, h2, h3, p { margin: 0; }
     flex-direction: column; gap: 2px; padding: 56px 12px 12px; border-radius: 0;
     background: var(--sunken); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset -0.5px 0 0 var(--line);
   }
-  .tabbar::before { content: "Ons receptenboek"; font-weight: 700; font-size: 15px; padding: 0 10px 14px; color: var(--ink); }
+  .tabbar::before { content: "Chef"; font-weight: 700; font-size: 15px; padding: 0 10px 14px; color: var(--ink); }
   .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ink); }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
