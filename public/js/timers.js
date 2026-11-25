@@ -2,6 +2,7 @@
 // a reload), and show as a small pill above the tab bar.
 import { $, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock } from "./ingredients.js";
+import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers";
 let timers = [];
@@ -16,7 +17,7 @@ export const timerFor = (key) => timers.find((t) => t.key === key);
 export function startTimer({ key, label, seconds, title }) {
   stopTimer(key, false);
   timers.push({ key, label, title, seconds, end: Date.now() + seconds * 1000, rang: false });
-  save(); haptic(12); unlockSound(); tick();
+  save(); haptic(12); unlockSound(); askNotify(); tick();
 }
 export function stopTimer(key, redraw = true) {
   timers = timers.filter((t) => t.key !== key); save();
@@ -41,6 +42,7 @@ function tick() {
   for (const t of timers) {
     if (!t.rang && t.end <= now) {
       t.rang = true; save(); chime(); haptic([200, 100, 200, 100, 400]);
+      notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
       toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Oké", run: () => stopTimer(t.key) });
     }
   }

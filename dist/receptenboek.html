@@ -1,0 +1,3526 @@
+<title>Ons receptenboek</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
+<style>
+/* Tokens: same palette as the Brooks Motors design system (Apple system colours).
+   One scale each for type (34 / 22 / 17 / 15 / 13 / 11), radius and spacing. */
+:root {
+  --paper: #f5f5f7;
+  --card: #ffffff;
+  --sunken: #e8e8ed;
+  --fill: rgba(118, 118, 128, 0.12);
+  --fill-strong: rgba(118, 118, 128, 0.2);
+  --ink: #1d1d1f;
+  --stone: #6e6e73;
+  --line: rgba(60, 60, 67, 0.29);
+  --sep: rgba(60, 60, 67, 0.13);
+  --accent: #d4481a;
+  --accent-soft: #fdeee7;
+  --danger: #d70015;
+  --success: #248a3d;
+  --star: #ff9f0a;
+  --glass: rgba(250, 250, 252, 0.72);
+  --glass-thick: rgba(250, 250, 252, 0.86);
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06);
+  --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.14);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.2);
+  --r-sm: 10px;
+  --r: 16px;
+  --r-lg: 24px;
+  --hit: 44px;
+  --gutter: 16px;
+  --tabbar: 60px;
+  --tab-gap: max(10px, env(safe-area-inset-bottom));
+  --dock: calc(var(--tabbar) + var(--tab-gap));
+  --side: 0px;
+  --blur: blur(24px) saturate(180%);
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --paper: #000000;
+    --card: #1c1c1e;
+    --sunken: #2c2c2e;
+    --fill: rgba(118, 118, 128, 0.24);
+    --fill-strong: rgba(118, 118, 128, 0.36);
+    --ink: #f5f5f7;
+    --stone: #a1a1a6;
+    --line: rgba(84, 84, 88, 0.65);
+    --sep: rgba(84, 84, 88, 0.36);
+    --accent: #ff6a3d;
+    --accent-soft: #3b1c10;
+    --danger: #ff6961;
+    --success: #30d158;
+    --glass: rgba(30, 30, 32, 0.7);
+    --glass-thick: rgba(30, 30, 32, 0.88);
+    --glass-edge: rgba(255, 255, 255, 0.1);
+    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+    --paper: #000000;
+    --card: #1c1c1e;
+    --sunken: #2c2c2e;
+    --fill: rgba(118, 118, 128, 0.24);
+    --fill-strong: rgba(118, 118, 128, 0.36);
+    --ink: #f5f5f7;
+    --stone: #a1a1a6;
+    --line: rgba(84, 84, 88, 0.65);
+    --sep: rgba(84, 84, 88, 0.36);
+    --accent: #ff6a3d;
+    --accent-soft: #3b1c10;
+    --danger: #ff6961;
+    --success: #30d158;
+    --glass: rgba(30, 30, 32, 0.7);
+    --glass-thick: rgba(30, 30, 32, 0.88);
+    --glass-edge: rgba(255, 255, 255, 0.1);
+    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
+  }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body {
+  font: 17px/1.47 var(--font);
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; margin: 0; }
+button { touch-action: manipulation; }
+img { display: block; max-width: 100%; }
+a { color: var(--accent); text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.spacer { flex: 1; }
+.center { text-align: center; margin-top: 8px; }
+.muted, .hint { color: var(--stone); }
+.hint { font-size: 15px; margin-top: 8px; }
+
+/* ---------- Shell: floating tab bar on the phone, sidebar on the Mac ---------- */
+.shell { min-height: 100dvh; }
+.main { padding: 0 var(--gutter) calc(var(--dock) + 32px); max-width: 1100px; margin: 0 auto; }
+.tabbar {
+  position: fixed; z-index: 20; left: 50%; bottom: var(--tab-gap); transform: translateX(-50%);
+  width: min(calc(100% - 32px), 400px); height: var(--tabbar); padding: 4px;
+  display: flex; border-radius: calc(var(--tabbar) / 2);
+  background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-float), inset 0 0.5px 0 var(--glass-edge);
+}
+.tab {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: none; border: 0; border-radius: calc(var(--tabbar) / 2 - 4px); color: var(--stone);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.01em; cursor: pointer; position: relative;
+  transition: transform 120ms ease-out, background 200ms var(--ease), color 200ms;
+}
+.tab svg { width: 24px; height: 24px; }
+.tab[aria-current="page"] { color: var(--accent); background: var(--fill); }
+.tab:active { transform: scale(0.94); }
+.badge {
+  position: absolute; top: 4px; left: calc(50% + 6px);
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
+}
+
+@media (min-width: 900px) and (min-height: 500px) {
+  :root { --dock: 0px; --side: 240px; --gutter: 40px; }
+  .shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
+  .tabbar {
+    position: sticky; top: 0; left: auto; bottom: auto; transform: none; width: auto; height: 100dvh;
+    flex-direction: column; gap: 2px; padding: 56px 12px 12px; border-radius: 0;
+    background: var(--sunken); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset -0.5px 0 0 var(--line);
+  }
+  .tabbar::before { content: "Ons receptenboek"; font-weight: 700; font-size: 15px; padding: 0 10px 14px; color: var(--ink); }
+  .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .tab svg { width: 20px; height: 20px; color: var(--accent); }
+  .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
+  .badge { position: static; margin-left: auto; }
+  .main { padding-bottom: 48px; width: 100%; min-width: 0; }
+}
+
+/* ---------- Top bar: content scrolls under it and fades into a blur, no hard line ---------- */
+.topbar {
+  position: sticky; top: 0; z-index: 10; margin: 0 calc(-1 * var(--gutter));
+  padding: calc(env(safe-area-inset-top) + 6px) var(--gutter) 6px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(56px + env(safe-area-inset-top));
+}
+.topbar::before {
+  content: ""; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none;
+  background: linear-gradient(var(--paper) 35%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent);
+  opacity: 0; transition: opacity 200ms;
+}
+.topbar.scrolled::before { opacity: 1; }
+.topbar .small-title { font-weight: 600; font-size: 17px; opacity: 0; transform: translateY(4px); transition: opacity 180ms, transform 180ms var(--ease); white-space: nowrap; }
+.topbar.scrolled .small-title { opacity: 1; transform: none; }
+.round-space { width: var(--hit); flex: none; }
+
+.large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.024em; margin: 2px 0 4px; }
+.subtitle { color: var(--stone); font-size: 15px; margin-bottom: 14px; }
+.large-title + :not(.subtitle) { margin-top: 14px; }
+
+.round {
+  width: var(--hit); height: var(--hit); flex: 0 0 var(--hit); border-radius: 50%; border: 0; padding: 0;
+  display: grid; place-items: center; cursor: pointer; background: var(--fill); color: var(--accent);
+  transition: transform 100ms ease-out, background 120ms;
+}
+.round svg { width: 22px; height: 22px; }
+.round:active { transform: scale(0.9); }
+.round.plain { background: none; }
+.round.filled { background: var(--accent); color: #fff; }
+.round.avatar { background: linear-gradient(135deg, #ff9f0a, #ff375f); color: #fff; font-weight: 700; font-size: 17px; }
+.round.on-photo { background: rgba(30, 30, 32, 0.42); color: #fff; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.25); }
+.round.pop svg { animation: pop 300ms var(--ease); }
+@keyframes pop { 40% { transform: scale(1.35); } }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: var(--hit); padding: 0 20px; border-radius: 980px; border: 0; cursor: pointer;
+  font-weight: 600; font-size: 17px; background: var(--fill); color: var(--accent); white-space: nowrap;
+  transition: transform 100ms ease-out, opacity 120ms;
+}
+.btn:active { transform: scale(0.97); }
+.btn[disabled] { opacity: 0.4; pointer-events: none; }
+.btn.primary { background: var(--accent); color: #fff; }
+.btn.danger { color: var(--danger); }
+.btn.block { width: 100%; }
+.btn.small { min-height: 36px; padding: 0 14px; font-size: 15px; }
+.btn.glassy { background: rgba(30, 30, 32, 0.42); color: #fff; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+.btn svg { width: 20px; height: 20px; flex: none; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 10px 4px; font-size: 17px; min-height: var(--hit); }
+.link.strong { font-weight: 600; text-align: right; }
+.link:active { opacity: 0.5; }
+
+/* ---------- Search + filter chips ---------- */
+.search {
+  display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px;
+  background: var(--fill); border-radius: 12px; color: var(--stone); margin-bottom: 12px;
+}
+.search svg { width: 18px; height: 18px; flex: none; }
+.search input { flex: 1; min-width: 0; border: 0; background: none; outline: none; height: 100%; font-size: 17px; color: var(--ink); -webkit-appearance: none; appearance: none; }
+.search:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+.filters {
+  display: flex; gap: 8px; align-items: center; overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--gutter)) 18px; padding: 2px var(--gutter);
+}
+.filters::-webkit-scrollbar { display: none; }
+.chip-sep { flex: none; width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  display: inline-flex; align-items: center; gap: 5px; flex: none; height: 30px; padding: 0 12px; border-radius: 15px;
+  background: var(--fill); font-size: 15px; font-weight: 500; color: var(--ink); border: 0; white-space: nowrap;
+}
+.chip svg { width: 15px; height: 15px; color: var(--stone); }
+.chip.quiet { background: none; box-shadow: inset 0 0 0 1px var(--sep); color: var(--stone); }
+button.chip { cursor: pointer; height: 36px; border-radius: 18px; padding: 0 14px; transition: transform 100ms ease-out, background 160ms, color 160ms; }
+button.chip:active { transform: scale(0.95); }
+button.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+button.chip[aria-pressed="true"] svg { color: inherit; }
+
+/* ---------- Recipe grid ---------- */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; }
+@media (min-width: 640px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 18px; } }
+@media (min-width: 1200px) { .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.card { display: block; color: var(--ink); transition: transform 140ms ease-out; }
+.card:active { transform: scale(0.97); }
+.card .ph { aspect-ratio: 1 / 1; background: var(--sunken); position: relative; border-radius: var(--r); overflow: hidden; box-shadow: var(--shadow); }
+.card .ph img { width: 100%; height: 100%; object-fit: cover; }
+.card .fav { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(30, 30, 32, 0.42); color: #fff; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.card .fav svg { width: 15px; height: 15px; }
+.card .t { font-weight: 600; font-size: 17px; line-height: 1.24; letter-spacing: -0.015em; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .m { color: var(--stone); font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
+.rate { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; color: var(--ink); font-weight: 600; }
+.rate svg { width: 12px; height: 12px; color: var(--star); }
+/* No photo yet: a calm tint with the kind of dish, never a loud gradient. */
+.noimg { width: 100%; height: 100%; display: grid; place-items: center; background: hsl(var(--h) 60% 91%); color: hsl(var(--h) 42% 48%); }
+.noimg svg { width: 38%; height: 38%; stroke-width: 1.2; }
+.noimg.big svg { width: 96px; height: 96px; stroke-width: 1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .noimg { background: hsl(var(--h) 28% 17%); color: hsl(var(--h) 45% 66%); }
+}
+:root[data-theme="dark"] .noimg { background: hsl(var(--h) 28% 17%); color: hsl(var(--h) 45% 66%); }
+
+/* ---------- Empty state ---------- */
+.empty { text-align: center; padding: 56px 24px; color: var(--stone); }
+.empty.compact { padding: 28px 12px 12px; }
+.empty svg { width: 52px; height: 52px; opacity: 0.6; stroke-width: 1.4; }
+.empty h2 { color: var(--ink); font-size: 22px; letter-spacing: -0.018em; margin: 12px 0 6px; }
+.empty p { margin: 0 auto 20px; max-width: 32ch; }
+
+/* ---------- Recipe page ---------- */
+.recipe-top { position: sticky; top: 0; z-index: 10; height: 0; }
+.recipe-top .bar { position: absolute; inset: calc(env(safe-area-inset-top) + 8px) 0 auto; display: flex; align-items: center; gap: 8px; }
+.recipe-top::before {
+  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: calc(env(safe-area-inset-top) + 84px); pointer-events: none;
+  background: linear-gradient(var(--paper) 40%, transparent);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
+  opacity: 0; transition: opacity 200ms;
+}
+.recipe-top.scrolled::before { opacity: 1; }
+.recipe-top .small-title { flex: 1; min-width: 0; text-align: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: translateY(4px); transition: opacity 180ms, transform 180ms var(--ease); }
+.recipe-top.scrolled .small-title { opacity: 1; transform: none; }
+.recipe-top .round { transition: transform 100ms ease-out, background 200ms, color 200ms; }
+.recipe-top.scrolled .round.on-photo { background: var(--fill); color: var(--accent); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+.hero { margin: 0 calc(-1 * var(--gutter)); position: relative; background: var(--sunken); aspect-ratio: 4 / 3; max-height: 58vh; width: calc(100% + 2 * var(--gutter)); overflow: hidden; }
+.hero img { width: 100%; height: 100%; object-fit: cover; }
+.hero.empty-photo { aspect-ratio: 16 / 10; }
+.hero .glassy { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+.hero .glassy:active { transform: translateX(-50%) scale(0.97); }
+@media (min-width: 900px) and (min-height: 500px) {
+  .hero { margin: 24px 0 0; width: 100%; border-radius: var(--r-lg); aspect-ratio: auto; height: min(46vh, 440px); }
+  .recipe-top .bar { inset: 38px 14px auto; }
+}
+.recipe-head { padding: 18px 0 4px; }
+.recipe-head h1 { font-size: 34px; line-height: 1.1; letter-spacing: -0.024em; margin-bottom: 12px; text-wrap: balance; }
+.stats { display: flex; align-items: center; gap: 8px; color: var(--stone); font-size: 15px; margin-top: 12px; }
+.stars { display: inline-flex; gap: 1px; color: var(--fill-strong); vertical-align: -2px; }
+.stars svg { width: 15px; height: 15px; display: block; stroke-width: 0; }
+.stars .on { color: var(--star); }
+.stars .half { color: color-mix(in srgb, var(--star) 55%, var(--sunken)); }
+.story { color: var(--stone); margin-top: 14px; white-space: pre-wrap; padding-left: 12px; border-left: 3px solid var(--sep); }
+.cta-row { display: flex; gap: 10px; margin-top: 18px; }
+.cta-row .btn { flex: 1; padding: 0 12px; }
+@media (min-width: 900px) { .cta-row { max-width: 420px; } }
+
+.section { margin-top: 30px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-height: 36px; }
+.section h2 { font-size: 22px; letter-spacing: -0.018em; }
+.group { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 16px; position: relative; width: 100%; border: 0; background: var(--card); text-align: left; }
+.row + .row::before, .swipe + .swipe .row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 0.5px solid var(--sep); }
+.row .q { flex: 0 0 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.row .n { flex: 1; min-width: 0; }
+.row .note { color: var(--stone); font-size: 15px; }
+button.row { cursor: pointer; transition: background 120ms; }
+button.row:active { background: var(--fill); }
+.row .tick { width: 20px; height: 20px; color: var(--success); opacity: 0; transform: scale(0.5); transition: opacity 160ms, transform 240ms var(--ease); }
+.row .tick svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.row.have .q, .row.have .n { color: var(--stone); text-decoration: line-through; text-decoration-color: var(--line); }
+.row.have .tick { opacity: 1; transform: none; }
+.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: 18px; height: 36px; }
+.stepper button { width: 40px; height: 36px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 18px; }
+.stepper button:active { background: var(--fill-strong); }
+.stepper span { min-width: 92px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 12px; padding: 14px 0; border-bottom: 0.5px solid var(--sep); }
+.steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 15px; display: grid; place-items: center; }
+.steps li:last-child { border-bottom: 0; }
+.step-timers { display: flex; flex-wrap: wrap; gap: 8px; }
+.step-timers:not(:empty) { margin-top: 10px; }
+.chip.timer { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+.chip.timer svg { color: inherit; }
+.chip.timer.running { background: var(--accent); color: #fff; }
+.row.log { align-items: flex-start; }
+.log-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.log-top span { color: var(--stone); font-size: 15px; }
+.log-note { margin-top: 2px; white-space: pre-wrap; }
+.foot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
+@media (min-width: 900px) and (min-height: 500px) {
+  .recipe-body { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 48px; align-items: start; }
+  .recipe-body .sticky { position: sticky; top: 24px; }
+}
+
+/* ---------- Cook mode ---------- */
+.cook {
+  position: fixed; inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); will-change: transform;
+}
+.cook-top { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); }
+.cook-title { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
+.cook-title strong { display: block; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cook-title span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
+.cook-top .round.active { background: var(--accent); color: #fff; }
+.cook-progress { display: flex; gap: 4px; padding: 6px var(--gutter) 0; }
+.cook-progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-strong); transition: background 240ms; }
+.cook-progress i.on { background: var(--accent); }
+.cook-progress i.end.on { background: var(--success); }
+.cook-view { flex: 1; min-height: 0; overflow: hidden; overflow: clip; /* clip: focus can never scroll the track sideways */ touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.cook-track { display: flex; height: 100%; will-change: transform; }
+.cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; padding: 24px max(24px, calc((100% - 720px) / 2)); display: flex; flex-direction: column; justify-content: center; gap: 16px; }
+.cook-step .num { font-size: 15px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; }
+.cook-step p { font-size: clamp(26px, 6.4vw, 40px); line-height: 1.2; font-weight: 600; letter-spacing: -0.022em; text-wrap: pretty; }
+.cook-step.done { align-items: center; text-align: center; }
+.cook-step.done .sub { color: var(--stone); margin-top: -8px; }
+.done-mark { width: 72px; height: 72px; border-radius: 50%; background: var(--success); color: #fff; display: grid; place-items: center; }
+.done-mark svg { width: 38px; height: 38px; stroke-width: 2.4; }
+.cook-timers { display: flex; flex-wrap: wrap; gap: 10px; }
+.cook-timers .btn { font-variant-numeric: tabular-nums; }
+.btn.timer.running { background: var(--accent); color: #fff; }
+.cook-nav { display: flex; gap: 10px; padding: 10px var(--gutter) 12px; max-width: 760px; width: 100%; margin: 0 auto; }
+.cook-nav .btn { flex: 1; min-height: 54px; }
+.cook-nav .btn.primary { flex: 2; }
+.cook-ings {
+  position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); max-height: 52%; overflow-y: auto;
+  padding: 16px; border-radius: var(--r-lg); background: var(--glass-thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-lg), inset 0 0.5px 0 var(--glass-edge); animation: rise 320ms var(--ease);
+}
+.cook-ings h3 { font-size: 17px; margin-bottom: 10px; }
+.cook-ings .group { box-shadow: none; background: none; }
+.cook-ings .row { background: none; padding-left: 0; padding-right: 0; }
+.cook-ings .row + .row::before { left: 0; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
+@media (min-width: 900px) {
+  .cook-ings { left: auto; right: 24px; top: 84px; bottom: auto; width: 360px; max-height: 70%; }
+  .cook:has(.cook-ings:not([hidden])) .cook-view { margin-right: 400px; } /* the step makes room */
+}
+
+/* ---------- Timers (float above the tab bar) ---------- */
+#timer-root { position: fixed; z-index: 35; left: var(--side); right: 0; bottom: calc(var(--dock) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+body[data-page="chef"] #timer-root { bottom: calc(var(--dock) + 68px); }
+body.cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top) + 84px); }
+.timer-pill {
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: 22px; max-width: calc(100% - 32px);
+  background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: rise 320ms var(--ease);
+}
+.timer-pill svg { width: 18px; height: 18px; flex: none; }
+.timer-pill .clock { font-variant-numeric: tabular-nums; min-width: 44px; }
+.timer-pill .what { font-weight: 400; font-size: 15px; opacity: 0.7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.timer-pill button { width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; background: none; color: inherit; display: grid; place-items: center; cursor: pointer; opacity: 0.7; }
+.timer-pill.done { background: var(--success); color: #fff; }
+
+/* ---------- Chef chat ---------- */
+.chat { display: flex; flex-direction: column; gap: 10px; padding: 8px 0 96px; max-width: 760px; margin: 0 auto; }
+.bubble { max-width: 88%; padding: 10px 14px; border-radius: 20px; line-height: 1.4; overflow-wrap: anywhere; }
+.bubble.user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 6px; white-space: pre-wrap; }
+.bubble.assistant { align-self: flex-start; background: var(--card); box-shadow: var(--shadow); border-bottom-left-radius: 6px; }
+.bubble.assistant p { margin: 0 0 8px; }
+.bubble.assistant ol, .bubble.assistant ul { margin: 0 0 8px; padding-left: 22px; }
+.bubble.assistant li { margin-bottom: 4px; }
+.bubble.assistant > :last-child { margin-bottom: 0; }
+.with-photo { display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: 0.85; margin-bottom: 2px; }
+.with-photo svg { width: 15px; height: 15px; }
+.chef-card { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--fill); }
+.chef-card-head { margin-bottom: 10px; line-height: 1.3; }
+.chef-card-head strong { display: block; }
+.chef-card-head span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.chef-card .btn:not(.primary) { background: var(--card); }
+.typing { display: inline-flex; gap: 5px; padding: 6px 2px; }
+.typing i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: blink 1.2s infinite; }
+.typing i:nth-child(2) { animation-delay: 0.2s; } .typing i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 0.9; } }
+.suggest { display: flex; flex-direction: column; gap: 8px; max-width: 440px; width: 100%; margin: 4px auto 0; }
+.suggest button { text-align: left; min-height: 48px; padding: 10px 16px; border-radius: var(--r); border: 0; background: var(--card); box-shadow: var(--shadow); cursor: pointer; transition: transform 100ms ease-out; }
+.suggest button:active { transform: scale(0.98); }
+.composer {
+  position: fixed; left: var(--side); right: 0; bottom: 0; z-index: 15; padding: 20px var(--gutter) calc(var(--dock) + 8px);
+  background: linear-gradient(transparent, var(--paper) 28px); pointer-events: none;
+}
+.composer > * { pointer-events: auto; max-width: 760px; margin: 0 auto; }
+.composer form { display: flex; align-items: flex-end; gap: 8px; }
+.composer-extra { display: flex; gap: 6px; flex-wrap: wrap; }
+.composer-extra:not(:empty) { margin-bottom: 8px; }
+.chip.ctx { background: var(--card); box-shadow: var(--shadow); padding-right: 2px; height: 34px; border-radius: 17px; max-width: 100%; overflow: hidden; }
+.chip.ctx img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; margin-left: -6px; }
+.chip.ctx button { width: 30px; height: 30px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--stone); padding: 0; }
+.input-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line), var(--shadow); }
+.input-wrap:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+.composer textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; padding: 10px 0 10px 16px; border: 0; background: none; outline: none; line-height: 1.4; }
+.composer .send { background: var(--accent); color: #fff; }
+.composer .send[disabled] { opacity: 0.35; }
+.mic.listening { background: var(--danger) !important; color: #fff; animation: pulse 1.4s infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--danger) 25%, transparent); } }
+@media (min-width: 900px) and (min-height: 500px) { .composer { padding-bottom: 20px; } }
+
+/* ---------- Shopping ---------- */
+.meter { height: 4px; border-radius: 2px; background: var(--fill-strong); overflow: hidden; margin: -6px 0 16px; }
+.meter i { display: block; height: 100%; background: var(--success); transform-origin: left; transition: transform 400ms var(--ease); }
+.add-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.add-row input { flex: 1; min-width: 0; height: var(--hit); padding: 0 16px; border-radius: 22px; border: 0; background: var(--fill); outline: none; }
+.add-row input:focus { box-shadow: 0 0 0 2px var(--accent); }
+.aisle { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--stone); margin: 22px 16px 8px; }
+.aisle.with-action { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+.aisle.with-action h2 { font: inherit; letter-spacing: inherit; }
+.aisle.with-action .link { font-size: 15px; text-transform: none; letter-spacing: 0; padding: 0 4px; }
+.swipe { position: relative; overflow: hidden; touch-action: pan-y; }
+.swipe-under { position: absolute; inset: 0; background: var(--danger); color: #fff; display: flex; align-items: center; justify-content: flex-end; padding-right: 22px; visibility: hidden; }
+.swipe.swiping .swipe-under { visibility: visible; }
+.swipe-under svg { width: 22px; height: 22px; transition: transform 200ms var(--ease); }
+.swipe.armed .swipe-under svg { transform: scale(1.3); }
+.check {
+  width: 26px; height: 26px; flex: none; border-radius: 50%; border: 1.5px solid var(--line); background: none; cursor: pointer; padding: 0; position: relative;
+  display: grid; place-items: center; color: #fff; transition: background 180ms var(--ease), border-color 180ms, transform 120ms ease-out;
+}
+button.check::after { content: ""; position: absolute; inset: -11px; }
+button.check:active { transform: scale(0.85); }
+.check svg { width: 16px; height: 16px; stroke-width: 2.6; opacity: 0; transform: scale(0.4); transition: opacity 120ms, transform 260ms var(--ease); }
+[aria-checked="true"].check, [aria-checked="true"] > .check { background: var(--accent); border-color: var(--accent); }
+[aria-checked="true"].check svg, [aria-checked="true"] > .check svg { opacity: 1; transform: none; }
+.item .n { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; transition: color 200ms; }
+.item.done .n { color: var(--stone); text-decoration: line-through; text-decoration-color: var(--line); }
+.row .amt { color: var(--stone); font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row .src { display: block; color: var(--stone); font-size: 13px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .x { width: 32px; height: 32px; flex-basis: 32px; background: none; color: var(--stone); margin-right: -6px; }
+.row .x svg { width: 16px; height: 16px; }
+@media (pointer: coarse) { .item .x { display: none; } }
+
+/* ---------- Forms ---------- */
+.field { display: block; margin-bottom: 14px; }
+.field > span { display: block; font-size: 13px; color: var(--stone); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; }
+.field input, .field textarea, .field select {
+  width: 100%; min-height: var(--hit); padding: 10px 14px; border-radius: 12px;
+  border: 0; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line); outline: none;
+}
+.field textarea { resize: vertical; min-height: 96px; line-height: 1.45; display: block; }
+.field input:focus, .field textarea:focus, .field select:focus { box-shadow: inset 0 0 0 2px var(--accent); }
+.field small { display: block; color: var(--stone); font-size: 13px; margin: 6px 4px 0; letter-spacing: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.saved { color: var(--stone); font-size: 15px; min-width: 80px; text-align: right; padding-right: 8px; }
+.error { color: var(--danger); font-size: 15px; margin: 0 4px 8px; }
+.error:empty { display: none; }
+.picked { display: flex; align-items: center; gap: 10px; margin: -6px 0 14px; color: var(--stone); font-size: 15px; }
+.picked img { width: 44px; height: 44px; border-radius: var(--r-sm); object-fit: cover; }
+.picked span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.star-input { display: flex; justify-content: center; gap: 4px; margin: 4px 0 20px; }
+.star-input button { width: 52px; height: 52px; border: 0; background: none; padding: 0; cursor: pointer; color: var(--fill-strong); display: grid; place-items: center; transition: transform 200ms var(--ease), color 120ms; }
+.star-input svg { width: 38px; height: 38px; stroke-width: 0; }
+.star-input button.on { color: var(--star); transform: scale(1.08); }
+.star-input button:active { transform: scale(0.9); }
+.row.pick .amt { margin-left: auto; }
+
+/* ---------- Sheet: rises from the bottom, leaves the same way ---------- */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.36); opacity: 0; }
+.sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); will-change: transform;
+}
+.sheet::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--paper); } /* no gap when pulled up */
+.sheet.fade { opacity: 0; transition: opacity 200ms ease; }
+.sheet.fade.open { opacity: 1; }
+.sheet-drag { flex: none; touch-action: none; cursor: grab; }
+.grab { width: 36px; height: 5px; border-radius: 3px; background: var(--line); margin: 6px auto 0; }
+.sheet-head { display: flex; align-items: center; gap: 8px; padding: 0 8px 4px 12px; }
+.sheet-head h2 { flex: 1; text-align: center; font-size: 17px; }
+.sheet-head .link, .sheet-head .saved { min-width: 80px; }
+.sheet-head .link:first-child { text-align: left; }
+.sheet-body { overflow-y: auto; padding: 8px var(--gutter) 24px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.sheet-body .group { margin-bottom: 16px; }
+.sheet-text { margin: 4px 4px 16px; color: var(--stone); }
+@media (min-width: 900px) and (min-height: 500px) {
+  .scrim { transition: opacity 240ms var(--ease); }
+  .scrim.open { opacity: 1; }
+  .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 600px; max-height: 86vh; border-radius: var(--r-lg);
+    transform: translate(-50%, -48%) scale(0.96); opacity: 0; transition: transform 300ms var(--ease), opacity 200ms; }
+  .sheet.open { transform: translate(-50%, -50%); opacity: 1; }
+  .sheet::after, .grab { display: none; }
+  .sheet-head { padding-top: 10px; }
+  .sheet-drag { cursor: auto; }
+  .sheet-body { padding-left: 24px; padding-right: 24px; }
+}
+
+/* ---------- Menu: grows out of its button ---------- */
+.menu {
+  position: fixed; z-index: 50; min-width: 240px; max-width: calc(100vw - 16px); background: var(--glass-thick);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  border-radius: var(--r); box-shadow: var(--shadow-lg), inset 0 0.5px 0 var(--glass-edge); overflow: hidden; animation: menu-in 240ms var(--ease);
+}
+.menu.leaving { opacity: 0; transform: scale(0.9); transition: opacity 140ms, transform 160ms var(--ease); }
+.menu-head { padding: 10px 16px 8px; font-size: 13px; color: var(--stone); letter-spacing: 0; border-bottom: 0.5px solid var(--sep); }
+.menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 16px; min-height: var(--hit); padding: 10px 16px; border: 0; background: none; cursor: pointer; text-align: left; }
+.menu button + button { border-top: 0.5px solid var(--sep); }
+.menu button:active, .menu button:focus-visible { background: var(--fill); outline: none; }
+.menu button.danger { color: var(--danger); }
+.menu svg { width: 20px; height: 20px; flex: none; }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.8); } }
+
+/* ---------- Login ---------- */
+.login { min-height: 100dvh; display: grid; place-items: center; padding: 24px var(--gutter); }
+.login form { width: 100%; max-width: 360px; text-align: center; }
+.login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
+.login h1 { font-size: 34px; letter-spacing: -0.024em; line-height: 1.1; margin-bottom: 6px; }
+.login p { color: var(--stone); margin-bottom: 26px; }
+.login .field { text-align: left; }
+
+/* ---------- Toast + offline note ---------- */
+#toast {
+  position: fixed; left: calc(50% + var(--side) / 2); bottom: calc(var(--dock) + 12px); z-index: 60; max-width: calc(100% - 32px);
+  transform: translate(-50%, 16px) scale(0.96); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 4px;
+  background: var(--ink); color: var(--paper); padding: 0 18px; min-height: 44px; border-radius: 22px; font-weight: 500; font-size: 15px;
+  box-shadow: var(--shadow-float); transition: transform 320ms var(--ease), opacity 200ms; white-space: nowrap;
+}
+#toast span { overflow: hidden; text-overflow: ellipsis; }
+#toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+#toast button { border: 0; background: none; color: #ffb08a; font-weight: 600; padding: 0 0 0 12px; min-height: 44px; margin-right: -6px; cursor: pointer; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #toast button { color: var(--accent); }
+}
+:root[data-theme="dark"] #toast button { color: var(--accent); }
+body[data-page="chef"] #toast { bottom: calc(var(--dock) + 70px); }
+body:has(.timer-pill) #toast { bottom: calc(var(--dock) + 64px); }
+body.cooking #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); left: 50%; }
+body.cooking:has(.timer-pill) #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); }
+body.offline::before {
+  content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top) + 60px); left: calc(50% + var(--side) / 2); transform: translateX(-50%); pointer-events: none;
+  background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; letter-spacing: 0; padding: 6px 14px; border-radius: 16px; white-space: nowrap; box-shadow: var(--shadow-float);
+}
+
+.fade-in { animation: fade 280ms var(--ease); }
+@keyframes fade { from { opacity: 0; transform: translateY(8px); } }
+.main > * { animation: fade 260ms var(--ease) backwards; }
+.main > .topbar, .main > .recipe-top, .main > .composer { animation: none; }
+
+/* ---------- Accessibility preferences ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .sheet.fade, .scrim { transition: opacity 200ms ease !important; }
+  .typing i { animation: none; opacity: 0.6; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: var(--card); --glass-thick: var(--card); --blur: none; }
+  .topbar::before, .recipe-top::before, .menu { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .topbar::before, .recipe-top::before { background: var(--paper); -webkit-mask-image: none; mask-image: none; }
+  .round.on-photo, .btn.glassy, .card .fav { background: rgba(30, 30, 32, 0.8); }
+}
+@media (prefers-contrast: more) {
+  :root { --stone: #48484a; --line: rgba(0, 0, 0, 0.55); --sep: rgba(0, 0, 0, 0.35); --glass: var(--card); --glass-thick: var(--card); }
+  .tabbar, .menu, .group, .card .ph, .input-wrap { box-shadow: 0 0 0 1px var(--line); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --stone: #d1d1d6; --line: rgba(255, 255, 255, 0.6); --sep: rgba(255, 255, 255, 0.4); }
+}
+
+/* ---------- The book by moment of the day ---------- */
+.moments { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)) 12px; padding: 2px var(--gutter); }
+.moments::-webkit-scrollbar { display: none; }
+.moment {
+  position: relative; display: grid; justify-items: start; gap: 2px; padding: 10px 12px 9px; min-height: 76px; border: 0; border-radius: var(--r); cursor: pointer; text-align: left;
+  background: var(--card); color: var(--ink); box-shadow: var(--shadow); transition: transform 100ms ease-out, background 160ms, color 160ms;
+}
+.moment:active { transform: scale(0.96); }
+.moment svg { width: 22px; height: 22px; color: var(--accent); stroke-width: 1.6; }
+.moment .l { font-size: 15px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.2; margin-top: 4px; white-space: nowrap; }
+.moment .c { font-size: 12px; color: var(--stone); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.moment[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.moment[aria-pressed="true"] svg, .moment[aria-pressed="true"] .c { color: inherit; }
+.moment[disabled] { opacity: 0.45; cursor: default; box-shadow: none; background: var(--fill); }
+.now-dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--star); box-shadow: 0 0 0 3px color-mix(in srgb, var(--star) 25%, transparent); }
+.flag { font-size: 16px; line-height: 1; letter-spacing: 0; }
+.chip.moment-chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip.moment-chip svg { color: inherit; }
+
+.shelf { margin-bottom: 26px; }
+.shelf-head, .result-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.shelf-head h2, .result-head h2 { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; flex: 1; min-width: 0; }
+.shelf-head h2 svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.shelf-head .link, .result-head .link { font-size: 15px; padding: 6px 0 6px 8px; min-height: 36px; white-space: nowrap; }
+.result-head { margin-bottom: 12px; }
+.result-head h2 { flex: none; }
+.result-head span { flex: 1; color: var(--stone); font-size: 15px; }
+.shelf-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter) 6px; scroll-padding-left: var(--gutter); }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf-row .card { flex: none; width: 148px; scroll-snap-align: start; }
+.shelf-row .card.feature { width: min(72vw, 300px); }
+.card.feature .ph { aspect-ratio: 4 / 3; }
+.card.feature .t { font-size: 20px; letter-spacing: -0.018em; }
+@media (min-width: 640px) { .shelf-row .card { width: 176px; } }
+.moment-tag { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border-radius: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: #fff; background: rgba(30, 30, 32, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.moment-tag svg { width: 13px; height: 13px; }
+
+/* ---------- Talking with the chef ---------- */
+button.chip.talk { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+button.chip.talk svg { color: inherit; }
+.chip.talk.on { background: var(--danger); color: #fff; font-weight: 600; padding-left: 12px; }
+.chip.talk.on button { color: #fff; }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
+.log-photo { margin-top: 8px; width: min(100%, 320px); border-radius: var(--r-sm); aspect-ratio: 4 / 3; object-fit: cover; }
+.cheffing { display: inline-flex; align-items: center; gap: 8px; color: var(--stone); font-weight: 500; }
+.btn .cheffing { color: inherit; }
+.empty.boot .cheffing { justify-content: center; }
+
+.empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
+</style>
+<div id="app"></div>
+<div id="timer-root"></div>
+<div id="sheet-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+(() => {
+  // public/js/moments.js
+  var MOMENTS = [
+    { id: "ontbijt", label: "Ontbijt", icon: "sun" },
+    { id: "lunch", label: "Lunch", icon: "bowl" },
+    { id: "snack", label: "Borrel", icon: "cookie" },
+    { id: "diner", label: "Diner", icon: "fork" },
+    { id: "dessert", label: "Dessert", icon: "cake" },
+    { id: "drinken", label: "Drankjes", icon: "glass" }
+  ];
+  var byId = Object.fromEntries(MOMENTS.map((m) => [m.id, m]));
+  function momentOf(r) {
+    if (r.kind === "drinken") return byId.drinken;
+    const c = `${r.category} ${(r.tags || []).join(" ")}`.toLowerCase();
+    if (/ontbijt|brunch/.test(c)) return byId.ontbijt;
+    if (/dessert|toetje|nagerecht|gebak|taart|cake|zoet|koek/.test(c)) return byId.dessert;
+    if (/lunch|salade|broodje|sandwich|soep/.test(c)) return byId.lunch;
+    if (/snack|borrel|hapje|tapas|voorgerecht|tussendoor/.test(c)) return byId.snack;
+    return byId.diner;
+  }
+  function nowMoment(date = /* @__PURE__ */ new Date()) {
+    const h = date.getHours();
+    return byId[h >= 5 && h < 11 ? "ontbijt" : h < 15 && h >= 11 ? "lunch" : h >= 15 && h < 17 ? "snack" : h >= 17 && h < 21 ? "diner" : h >= 21 || h < 2 ? "drinken" : "ontbijt"];
+  }
+  var greeting = (date = /* @__PURE__ */ new Date()) => {
+    const h = date.getHours();
+    return h >= 5 && h < 12 ? "Goedemorgen" : h >= 12 && h < 18 ? "Goedemiddag" : h >= 18 && h < 24 ? "Goedenavond" : "Nog wakker";
+  };
+  var CATEGORIES = { eten: ["ontbijt", "lunch", "diner", "bijgerecht", "borrelhapje", "snack", "dessert"], drinken: ["cocktail", "mocktail", "koffie", "thee", "smoothie", "drankje"] };
+
+  // public/js/ingredients.js
+  var AISLES = [
+    "Groente & fruit",
+    "Vlees & vis",
+    "Zuivel & eieren",
+    "Brood & bakkerij",
+    "Houdbaar",
+    "Kruiden & specerijen",
+    "Diepvries",
+    "Dranken",
+    "Overig"
+  ];
+  var FRACTIONS = { "\xBD": 0.5, "\xBC": 0.25, "\xBE": 0.75, "\u2153": 1 / 3, "\u2154": 2 / 3 };
+  var fmtNum = (n) => {
+    const r = Math.round(n * 100) / 100;
+    const whole = Math.floor(r), rest = r - whole;
+    if (r < 10) {
+      for (const [sign, v] of Object.entries(FRACTIONS)) if (Math.abs(rest - v) < 0.02) return (whole || "") + sign;
+    }
+    return String(r).replace(".", ",");
+  };
+  var UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
+  var lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
+  var fracVal = (s) => {
+    if (!s) return null;
+    let n = 0;
+    for (const [sign, v] of Object.entries(FRACTIONS)) if (s.includes(sign)) {
+      n += v;
+      s = s.replace(sign, " ");
+    }
+    for (const part of s.trim().split(/\s+/).filter(Boolean)) {
+      if (part.includes("/")) {
+        const [a, b] = part.split("/").map(Number);
+        n += b ? a / b : 0;
+      } else n += Number(part.replace(",", ".")) || 0;
+    }
+    return n || null;
+  };
+  var AISLE_GUESS = [
+    ["Kruiden & specerijen", /\bzout\b|peper\b|komijn|kaneel|paprikapoeder|oregano|tijm|kerrie|curry|nootmuskaat|kurkuma|laurier|vlokken|bitters|kruidnagel|kardemom|ras el hanout|za'?atar|sumak|vanille/i],
+    ["Dranken", /pisco|\bgin\b|\brum\b|wodka|vodka|tequila|mezcal|wijn|bier|tonic|whisky|whiskey|likeur|vermout|prosecco|cava|champagne|soda|spuitwater|aperol|campari|espresso|koffie|\bthee\b|\bsap\b|cola/i],
+    ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|banaan|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
+    ["Vlees & vis", /kip|gehakt|rund|biefstuk|varken|spek|bacon|\bham\b|worst|zalm|\bvis\b|garnaal|garnalen|tonijn|\blam|chorizo|kabeljauw|mossel|inktvis|ansjovis|kalkoen|eend/i],
+    ["Zuivel & eieren", /melk|room|boter|kaas|yoghurt|\bei\b|eieren|eiwit|eidooier|eigeel|kwark|feta|mozzarella|parmez|parmigiano|pecorino|ricotta|mascarpone|crème|burrata|halloumi/i],
+    ["Brood & bakkerij", /brood|wrap|pita|tortilla|\bbol\b|bollen|stokbrood|croissant|toast|naan|focaccia|baguette|bagel/i],
+    ["Diepvries", /diepvries|bevroren|\bijs\b|ijsblok/i],
+    ["Houdbaar", /pasta|spaghetti|penne|rijst|bloem|suiker|olie|azijn|bouillon|\bblik|bonen|linzen|kikkererwten|saus|siroop|honing|noten|amandel|pinda|sesam|meel|couscous|noedels|mie\b|sojasaus|ketjap|mosterd|tomatenpuree|kokosmelk|passata|kappertjes|olijven|chocolade|cacao|gist|bakpoeder|maïzena|panko|paneermeel|tahin|vissaus|sambal|mayonaise|ketchup/i]
+  ];
+  var guessAisle = (name) => (AISLE_GUESS.find(([, re]) => re.test(name)) || ["Overig"])[0];
+  var ingToLine = (i) => [i.qty ? fmtNum(i.qty) : "", i.unit, i.name].filter(Boolean).join(" ") + (i.note ? `, ${i.note}` : "");
+  function lineToIng(line, old = []) {
+    const clean = String(line || "").replace(/^[-•*]\s*/, "").trim();
+    if (!clean) return null;
+    const m = clean.match(lineRe);
+    if (!m || !m[3].trim()) return { qty: null, unit: "", name: clean, note: "", aisle: guessAisle(clean) };
+    const [, qty, unit, rest] = m;
+    const [name, ...note] = rest.split(",");
+    const prev = old.find((o) => o.name.toLowerCase() === name.trim().toLowerCase());
+    return {
+      qty: fracVal(qty),
+      unit: (unit || "").toLowerCase(),
+      name: name.trim(),
+      note: note.join(",").trim(),
+      aisle: prev?.aisle || guessAisle(name)
+    };
+  }
+  function findTimers(text) {
+    const out = [];
+    const re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|tot|à|a)\s*(\d+(?:[.,]\d+)?))?\s*(seconden|seconde|sec|minuten|minuut|min|uur|uren|u)(?![a-zà-ÿ])/gi;
+    for (const m of String(text).matchAll(re)) {
+      const n = Number(m[1].replace(",", "."));
+      const unit = m[3].toLowerCase();
+      const mult = unit.startsWith("s") ? 1 : unit.startsWith("m") ? 60 : 3600;
+      const seconds = Math.round(n * mult);
+      if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length });
+    }
+    return out;
+  }
+  var fmtClock = (s) => {
+    s = Math.max(0, Math.ceil(s));
+    const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
+    return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
+  };
+
+  // public/js/backend.js
+  var ApiError = class extends Error {
+  };
+  var fail = (msg, status2 = 400) => Object.assign(new ApiError(msg), { status: status2 });
+  var claude = () => window.claude;
+  var use = async (name) => {
+    try {
+      return await claude()?.use?.(name) ?? null;
+    } catch {
+      return null;
+    }
+  };
+  var sqlNow = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+  var rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  function cloudStore(db) {
+    const queues = /* @__PURE__ */ new Map();
+    const serial = (key, fn) => {
+      const p = (queues.get(key) || Promise.resolve()).catch(() => {
+      }).then(fn);
+      queues.set(key, p);
+      return p;
+    };
+    return {
+      cloud: true,
+      newId: (coll) => db.collection(coll).doc().id,
+      set: (coll, id, data) => serial(`${coll}/${id}`, () => db.collection(coll).doc(id).set(data)),
+      del: (coll, id) => serial(`${coll}/${id}`, () => db.collection(coll).doc(id).delete()),
+      get: async (coll, id) => {
+        const s = await db.collection(coll).doc(id).get();
+        return s.exists ? s.data() : null;
+      },
+      watch: (coll, cb, onError) => db.collection(coll).onSnapshot(
+        (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })), !snap.metadata.fromCache),
+        onError
+      )
+    };
+  }
+  function localStore() {
+    const KEY2 = "rb_local_v1";
+    let all = {};
+    try {
+      all = JSON.parse(localStorage.getItem(KEY2) || "{}");
+    } catch {
+      all = {};
+    }
+    const watchers = /* @__PURE__ */ new Map();
+    const rows = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ id, ...d }));
+    const changed = (coll) => {
+      try {
+        localStorage.setItem(KEY2, JSON.stringify(all));
+      } catch {
+      }
+      for (const cb of watchers.get(coll) || []) cb(rows(coll), true);
+    };
+    return {
+      cloud: false,
+      newId: rid,
+      set: async (coll, id, data) => {
+        (all[coll] ||= {})[id] = structuredClone(data);
+        changed(coll);
+      },
+      del: async (coll, id) => {
+        delete all[coll]?.[id];
+        changed(coll);
+      },
+      get: async (coll, id) => all[coll]?.[id] ?? null,
+      watch: (coll, cb) => {
+        (watchers.get(coll) || watchers.set(coll, /* @__PURE__ */ new Set()).get(coll)).add(cb);
+        queueMicrotask(() => cb(rows(coll), true));
+        return () => watchers.get(coll).delete(cb);
+      }
+    };
+  }
+  var store = localStore();
+  var sample = null;
+  var user = null;
+  var desktop = null;
+  var dictationNs = null;
+  var uid = null;
+  var chatColl = null;
+  var me = { name: "", ai: false, aisles: AISLES, notes: "", cloud: false, readOnly: false, install: "unavailable" };
+  var recipes = /* @__PURE__ */ new Map();
+  var shopping = /* @__PURE__ */ new Map();
+  var photos = /* @__PURE__ */ new Map();
+  var chat = null;
+  var sigRecipes = "";
+  var sigShopping = "";
+  var listeners = /* @__PURE__ */ new Set();
+  var onChange = (fn) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  };
+  var emit = (topic) => {
+    for (const fn of listeners) fn(topic);
+  };
+  var status = { fresh: false };
+  var writeError = (e) => {
+    if (e instanceof ApiError) return e;
+    if (e?.code === "quota_exceeded") return fail("De opslag is vol. Verwijder eerst iets.", 507);
+    if (e?.code === "invalid_argument") {
+      return fail(me.readOnly ? "Je kunt hier alleen meelezen. Vraag de eigenaar om bewerkrechten." : "Bewaren lukte niet. Misschien is dit te groot, of mag je hier niet schrijven.", 403);
+    }
+    return fail("Bewaren lukte niet. Probeer het zo nog eens.", 503);
+  };
+  var write = async (fn) => {
+    try {
+      return await fn();
+    } catch (e) {
+      throw writeError(e);
+    }
+  };
+  function cleanRecipe(input = {}) {
+    const str = (v, max = 5e3) => String(v ?? "").trim().slice(0, max);
+    const int = (v, d) => {
+      const n = parseInt(v, 10);
+      return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e4) : d;
+    };
+    const ingredients = (Array.isArray(input.ingredients) ? input.ingredients : []).map((i) => ({
+      qty: Number.isFinite(Number(i?.qty)) && Number(i.qty) > 0 ? Number(i.qty) : null,
+      unit: str(i?.unit, 30),
+      name: str(i?.name, 200),
+      note: str(i?.note, 200),
+      aisle: AISLES.includes(i?.aisle) ? i.aisle : "Overig"
+    })).filter((i) => i.name).slice(0, 200);
+    const steps = (Array.isArray(input.steps) ? input.steps : []).map((s) => str(s, 2e3)).filter(Boolean).slice(0, 100);
+    const tags = [...new Set((Array.isArray(input.tags) ? input.tags : []).map((s) => str(s, 40).toLowerCase()).filter(Boolean))].slice(0, 12);
+    const url = str(input.source_url, 500);
+    return {
+      title: str(input.title, 200) || "Naamloos recept",
+      kind: input.kind === "drinken" ? "drinken" : "eten",
+      category: str(input.category, 60).toLowerCase(),
+      origin: str(input.origin, 120),
+      story: str(input.story, 4e3),
+      servings: Math.min(int(input.servings, 2) || 1, 100),
+      minutes: int(input.minutes, 0),
+      ingredients,
+      steps,
+      tags,
+      source_url: /^https?:\/\//i.test(url) ? url : ""
+    };
+  }
+  var RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log"];
+  var docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
+  function toRecipe(id, d) {
+    const log = Array.isArray(d.log) ? d.log : [];
+    const rated = log.filter((l) => l.rating);
+    return {
+      ...cleanRecipe(d),
+      id,
+      favorite: !!d.favorite,
+      thumb: d.thumb || null,
+      created_by: d.created_by || "",
+      created_at: d.created_at || "",
+      updated_at: d.updated_at || "",
+      log,
+      cooked_count: log.length,
+      last_cooked: log[0]?.cooked_at || null,
+      rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
+      thumb_url: d.thumb || null,
+      photo_url: d.thumb ? photos.get(id) || d.thumb : null
+    };
+  }
+  var listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
+  var needRecipe = (id) => {
+    const r = recipes.get(String(id));
+    if (!r) throw fail("Recept niet gevonden.", 404);
+    return r;
+  };
+  async function saveRecipe(id, doc) {
+    const r = toRecipe(id, doc);
+    recipes.set(id, r);
+    sigRecipes = JSON.stringify(listRecipes().map(docOf));
+    await write(() => store.set("recipes", id, docOf(r)));
+    return r;
+  }
+  async function toJpeg(blob, max, quality) {
+    const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
+    const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(bmp.width * scale));
+    c.height = Math.max(1, Math.round(bmp.height * scale));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", quality);
+  }
+  async function setPhoto(id, blob) {
+    const r = needRecipe(id);
+    let thumb, full;
+    try {
+      thumb = await toJpeg(blob, 420, 0.68);
+      for (const [max, q] of [[1400, 0.8], [1200, 0.72], [1e3, 0.66], [800, 0.6]]) {
+        full = await toJpeg(blob, max, q);
+        if (full.length < 235e3) break;
+      }
+    } catch {
+      throw fail("Deze foto kan ik niet lezen. Probeer JPG of PNG.");
+    }
+    if (full.length >= 25e4) full = thumb;
+    await write(() => store.set("photos", id, { data: full }));
+    photos.set(id, full);
+    return saveRecipe(id, { ...docOf(r), thumb, updated_at: sqlNow() });
+  }
+  var parseAmount = (s) => {
+    const m = String(s || "").trim().replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+    return m ? { n: Number(m[1]), unit: m[2].trim().toLowerCase() } : null;
+  };
+  var fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+  function mergeAmounts(have, add) {
+    const a = parseAmount(have), b = parseAmount(add);
+    if (a && b && a.unit === b.unit) return `${fmt(a.n + b.n)} ${a.unit}`.trim();
+    if (!add) return have;
+    return have ? `${have} + ${add}` : add;
+  }
+  var shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at"];
+  var shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
+  var shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
+  async function putItem(item) {
+    shopping.set(item.id, item);
+    sigShopping = shopSig();
+    await write(() => store.set("shopping", item.id, shopDoc(item)));
+  }
+  async function dropItem(id) {
+    shopping.delete(id);
+    sigShopping = shopSig();
+    await write(() => store.del("shopping", id));
+  }
+  async function addShopping(items, source) {
+    let count = 0;
+    for (const it of items) {
+      const name = String(it?.name || "").trim().slice(0, 200);
+      if (!name) continue;
+      count++;
+      const amount = String(it.amount || "").trim().slice(0, 60);
+      const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
+      const have = [...shopping.values()].find((s) => !s.checked && s.name.toLowerCase() === name.toLowerCase());
+      if (!have) {
+        await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", checked: false, created_at: sqlNow() });
+        continue;
+      }
+      const src = [...new Set([...have.source.split(" \xB7 "), source].filter(Boolean))].join(" \xB7 ");
+      await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
+    }
+    return count;
+  }
+  var RULES = `Je bent de chef van een priv\xE9 receptenboek van een stel. Ze bewaren eigen creaties, gerechten en drankjes van reizen over de hele wereld.
+Schrijf altijd in het Nederlands, kort en duidelijk, zonder franje. Gebruik metrische eenheden en Nederlandse supermarktnamen voor ingredi\xEBnten.
+Verzin geen herinneringen of verhalen. Als iets onduidelijk is (aantal personen, allergie, wat ze in huis hebben), stel \xE9\xE9n korte vraag.
+Let op veiligheid: noem het als iets rauw ei, alcohol of een bekend allergeen bevat.`;
+  var RECIPE_SHAPE = `{"title": string, "kind": "eten" of "drinken", "category": \xE9\xE9n van "ontbijt", "lunch", "diner", "bijgerecht", "borrelhapje", "snack", "dessert" (eten) of "cocktail", "mocktail", "koffie", "thee", "smoothie", "drankje" (drinken), "origin": string (land of plek, leeg als onbekend), "story": string (alleen als het in de tekst staat, anders leeg), "servings": geheel getal, "minutes": geheel getal (0 als onbekend), "ingredients": [{"qty": getal (0 als het niet telt), "unit": string (g, ml, el, tl, stuk, teen, cl, ... of leeg), "name": string, "note": string (bijv. "fijngehakt", of leeg), "aisle": \xE9\xE9n van ${JSON.stringify(AISLES)}}], "steps": [string, \xE9\xE9n handeling per stap, met tijden erin zoals "bak 8 minuten"], "tags": [string, kleine letters; gebruik waar het klopt "vegetarisch", "vegan", "glutenvrij", "lactosevrij"]}`;
+  var MARK = "###DATA###";
+  var aiError = (e) => {
+    const msg = {
+      not_granted: "De chef mag Claude nog niet gebruiken. Sta het toe als de app erom vraagt.",
+      sampling_disabled: "Claude is op dit account niet beschikbaar voor de chef.",
+      rate_limited: "Je Claude-limiet is even bereikt. Probeer het later nog eens.",
+      session_expired: "Log opnieuw in bij Claude en probeer het nog eens.",
+      refused: "De chef kan hier niet bij helpen.",
+      image_rejected: "Deze foto kan ik niet lezen. Probeer een andere.",
+      images_unavailable: "Foto's meesturen kan in dit venster niet.",
+      prompt_too_large: "Dit is te lang. Plak alleen het recept.",
+      invalid_json: "Dat kon ik niet goed lezen. Probeer het nog eens.",
+      cancelled: "Gestopt."
+    }[e?.code];
+    return e instanceof ApiError ? e : fail(msg || "De chef is even weg. Probeer het zo nog eens.", 503);
+  };
+  function looseJson(text) {
+    const t = String(text || "").replace(/```(?:json)?/gi, "");
+    const a = t.indexOf("{"), b = t.lastIndexOf("}");
+    if (a < 0 || b <= a) return null;
+    try {
+      return JSON.parse(t.slice(a, b + 1));
+    } catch {
+      return null;
+    }
+  }
+  var visibleReply = (text) => text.split(MARK)[0].replace(/\n?#{1,3}(D(A(T(A(#{0,3})?)?)?)?)?$/, "").trimEnd();
+  async function imagesFor(photo) {
+    if (!photo) return void 0;
+    const caps = await sample.limits().catch(() => null);
+    if (!caps?.images) throw fail("Foto's meesturen kan in dit venster niet.");
+    return photo;
+  }
+  async function parseRecipe({ text, photo, mode = "recept" }) {
+    if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+    const task = photo && mode === "gerecht" ? `Op de foto staat een gerecht of losse ingredi\xEBnten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.
+Is het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingredi\xEBnten die je op de foto herkent.
+Zijn het losse ingredi\xEBnten: bedenk \xE9\xE9n lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.
+Zet in "story" \xE9\xE9n korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `
+Wensen van de kok, houd je hieraan: ${text}` : ""}` : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden.
+
+Het recept:
+${text || "(zie foto)"}`;
+    const prompt = `${RULES}
+
+${task}
+
+Antwoord met alleen \xE9\xE9n JSON-object in deze vorm, zonder andere tekst:
+${RECIPE_SHAPE}`;
+    try {
+      return cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false }));
+    } catch (e) {
+      throw aiError(e);
+    }
+  }
+  var fullRecipe = (r) => `### ${r.title} (${r.servings} ${r.kind === "drinken" ? "glazen" : "personen"}${r.minutes ? `, ${r.minutes} min` : ""})
+Ingredi\xEBnten:
+${r.ingredients.map((i) => `- ${ingToLine(i)}`).join("\n")}
+Bereiding:
+${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` + (r.story ? `
+Verhaal: ${r.story}` : "");
+  function focusRecipes(book, message, recipeId) {
+    const words = new Set(message.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4));
+    const hits = book.filter((r) => r.id === recipeId || r.title.toLowerCase().split(/[^\p{L}]+/u).some((w) => words.has(w)));
+    return hits.sort((a, b) => (b.id === recipeId) - (a.id === recipeId)).slice(0, 3);
+  }
+  var saveChat = async () => {
+    chat = chat.slice(-30);
+    if (chatColl) await store.set(chatColl, "chat", { messages: chat }).catch(() => {
+    });
+  };
+  async function chefTurn({ message, recipeId = null, photo = null, onText = () => {
+  } }) {
+    if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+    const text = String(message || "").trim().slice(0, 4e3) || (photo ? "Kijk eens naar deze foto." : "");
+    if (!text) throw fail("Typ of zeg iets.");
+    const images = await imagesFor(photo);
+    const book = listRecipes().slice(0, 300);
+    const bookText = book.length ? book.map((r) => `- ${r.title} (${r.kind}${r.origin ? ", " + r.origin : ""}): ${r.ingredients.map((i) => i.name).join(", ")}`).join("\n") : "(nog leeg)";
+    const focus = focusRecipes(book, text, recipeId);
+    const intro = [
+      RULES,
+      `Vraagt iemand iets dat al in hun boek staat, gebruik dan HUN versie van het recept en zeg dat.
+Geef bij "ik wil X maken" altijd de bereiding in stappen \xE9n een boodschappenlijst.
+Stuurt iemand een foto (koelkast, gerecht, menukaart), benoem wat je herkent en maak daar een recept van.
+Willen ze iets nieuws ontdekken, kom dan met \xE9\xE9n concreet voorstel dat past bij wat ze al lekker vinden, en vraag niet eerst door.
+Maken ze hun eigen variant (iets weglaten, vervangen of toevoegen), pas dan het recept \xE9n de boodschappenlijst daarop aan.
+Je kunt niet op internet zoeken; zeg dat alleen als iemand erom vraagt.`,
+      `Vorm van je antwoord: schrijf eerst je antwoord als gewone tekst (kort en warm, **vet** en genummerde stappen waar het helpt). Geef je een concreet recept of een boodschappenlijst, sluit dan af met een regel met exact ${MARK} en daarna alleen \xE9\xE9n JSON-object: {"recipe": het recept of null, "shopping": [{"name": string, "amount": string zoals "2 stuks" of "500 g", "aisle": gangpad}]}. Het recept heeft deze vorm: ${RECIPE_SHAPE}. Schrijf niets na de JSON. Zonder recept of boodschappen laat je de regel met ${MARK} helemaal weg.`,
+      `Hun receptenboek:
+${bookText}`,
+      me.name ? `Je praat nu met ${me.name}.` : "",
+      me.notes ? `Goed om te weten over dit huishouden (door henzelf opgeschreven):
+${me.notes}` : "",
+      focus.length ? `Volledige recepten uit hun boek die bij deze vraag horen:
+
+${focus.map(fullRecipe).join("\n\n")}` : ""
+    ].filter(Boolean).join("\n\n");
+    const history = (chat || []).slice(-24).map((m) => ({ role: m.role, content: m.content }));
+    while (history.length && history[0].role !== "user") history.shift();
+    const turns = [{ role: "user", content: intro }, ...history, { role: "user", content: text }];
+    let raw;
+    try {
+      ({ text: raw } = await sample(turns, { cache: false, images, onText: ({ text: t }) => {
+        const v = visibleReply(t);
+        if (v) onText(v);
+      } }));
+    } catch (e) {
+      throw aiError(e);
+    }
+    const [reply, tail] = raw.split(MARK);
+    const d = tail ? looseJson(tail) : null;
+    const hasRecipe = d?.recipe && (d.recipe.ingredients?.length || d.recipe.steps?.length);
+    const answer = {
+      id: rid(),
+      role: "assistant",
+      content: reply.trim() || "Kijk hieronder.",
+      data: { recipe: hasRecipe ? cleanRecipe(d.recipe) : null, shopping: (Array.isArray(d?.shopping) ? d.shopping : []).filter((s) => s?.name).map((s) => ({ name: String(s.name), amount: String(s.amount || ""), aisle: s.aisle })) }
+    };
+    chat = [...chat || [], { id: rid(), role: "user", content: text, data: photo ? { photo: true } : null }, answer];
+    saveChat();
+    return answer;
+  }
+  async function api(path, opts = {}) {
+    const method = opts.method || (opts.json !== void 0 ? "POST" : "GET");
+    const body = opts.json ?? {};
+    const form = opts.body instanceof FormData ? opts.body : null;
+    const [p, query = ""] = path.split("?");
+    const m = (re) => p.match(re);
+    let x;
+    if (p === "/api/me") return { ...me };
+    if (p === "/api/settings/notes") {
+      me.notes = String(body.notes ?? "").trim().slice(0, 2e3);
+      await write(() => store.set("settings", "main", { chef_notes: me.notes }));
+      return { ok: true };
+    }
+    if (p === "/api/recipes" && method === "GET") return listRecipes();
+    if (p === "/api/recipes" && method === "POST") {
+      const now = sqlNow();
+      return saveRecipe(store.newId("recipes"), { ...cleanRecipe(body), favorite: false, thumb: null, created_by: me.name, created_at: now, updated_at: now, log: [] });
+    }
+    if (x = m(/^\/api\/recipes\/([^/]+)$/)) {
+      const r = needRecipe(x[1]);
+      if (method === "GET") return r;
+      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), updated_at: sqlNow() });
+      if (method === "DELETE") {
+        recipes.delete(r.id);
+        photos.delete(r.id);
+        sigRecipes = JSON.stringify(listRecipes().map(docOf));
+        await write(() => store.del("recipes", r.id));
+        if (r.thumb) store.del("photos", r.id).catch(() => {
+        });
+        for (const l of r.log) if (l.photo) store.del("logphotos", l.id).catch(() => {
+        });
+        return { ok: true };
+      }
+    }
+    if (x = m(/^\/api\/recipes\/([^/]+)\/favorite$/)) {
+      const r = needRecipe(x[1]);
+      await saveRecipe(r.id, { ...docOf(r), favorite: !!body.favorite });
+      return { ok: true };
+    }
+    if (x = m(/^\/api\/recipes\/([^/]+)\/photo$/)) {
+      if (method === "DELETE") {
+        const r = needRecipe(x[1]);
+        photos.delete(r.id);
+        const u = await saveRecipe(r.id, { ...docOf(r), thumb: null, updated_at: sqlNow() });
+        store.del("photos", r.id).catch(() => {
+        });
+        return u;
+      }
+      const file = form?.get("photo");
+      if (!file) throw fail("Kies een foto.");
+      return setPhoto(x[1], file);
+    }
+    if (x = m(/^\/api\/photo\/([^/]+)$/)) {
+      const id = x[1];
+      if (!photos.has(id)) {
+        const d = await store.get("photos", id).catch(() => null);
+        if (d?.data) photos.set(id, d.data);
+      }
+      const r = recipes.get(id);
+      if (r && photos.has(id)) r.photo_url = photos.get(id);
+      return { url: photos.get(id) || null };
+    }
+    if (x = m(/^\/api\/logphoto\/([^/]+)$/)) {
+      const key = `log:${x[1]}`;
+      if (!photos.has(key)) {
+        const d = await store.get("logphotos", x[1]).catch(() => null);
+        if (d?.data) photos.set(key, d.data);
+      }
+      return { url: photos.get(key) || null };
+    }
+    if (x = m(/^\/api\/recipes\/([^/]+)\/cooked$/)) {
+      const r = needRecipe(x[1]);
+      const src = form ? { rating: form.get("rating"), note: form.get("note") } : body;
+      const rating = parseInt(src.rating, 10), file = form?.get("photo");
+      const entry = { id: rid(), user_name: me.name, rating: rating >= 1 && rating <= 5 ? rating : null, note: String(src.note ?? "").trim().slice(0, 1e3), cooked_at: sqlNow(), photo: false };
+      if (file) {
+        let data;
+        try {
+          for (const [max, q] of [[1100, 0.76], [900, 0.68], [700, 0.6]]) {
+            data = await toJpeg(file, max, q);
+            if (data.length < 235e3) break;
+          }
+        } catch {
+          throw fail("Deze foto kan ik niet lezen. Probeer JPG of PNG.");
+        }
+        await write(() => store.set("logphotos", entry.id, { data, recipe: r.id }));
+        photos.set(`log:${entry.id}`, data);
+        entry.photo = true;
+      }
+      const u = await saveRecipe(r.id, { ...docOf(r), log: [entry, ...r.log].slice(0, 60) });
+      return file && !r.thumb ? setPhoto(r.id, file).catch(() => u) : u;
+    }
+    if (x = m(/^\/api\/cooked\/([^/]+)$/)) {
+      const r = [...recipes.values()].find((y) => y.log.some((l) => l.id === x[1]));
+      if (!r) throw fail("Niet gevonden.", 404);
+      if (r.log.find((l) => l.id === x[1])?.photo) store.del("logphotos", x[1]).catch(() => {
+      });
+      return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
+    }
+    if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
+      const r = needRecipe(x[1]);
+      const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
+      const factor = servings / (r.servings || 1);
+      const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
+      const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
+      const count = await addShopping(items, r.title);
+      return { ok: true, count, list: shoppingList() };
+    }
+    if (p === "/api/shopping" && method === "GET") return shoppingList();
+    if (p === "/api/shopping" && method === "POST") {
+      await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200));
+      return shoppingList();
+    }
+    if (p === "/api/shopping" && method === "DELETE") {
+      for (const s of [...shopping.values()]) if (query === "all=1" || s.checked) await dropItem(s.id);
+      return shoppingList();
+    }
+    if (x = m(/^\/api\/shopping\/([^/]+)$/)) {
+      const s = shopping.get(x[1]);
+      if (method === "DELETE") {
+        if (s) await dropItem(s.id);
+        return { ok: true };
+      }
+      if (!s) throw fail("Niet gevonden.", 404);
+      const u = { ...s };
+      if ("checked" in body) u.checked = !!body.checked;
+      if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
+      if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
+      if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
+      await putItem(u);
+      return { ok: true };
+    }
+    if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+    if (p === "/api/chat" && method === "GET") {
+      if (!chat) {
+        const d = chatColl ? await store.get(chatColl, "chat").catch(() => null) : null;
+        chat = Array.isArray(d?.messages) ? [...d.messages] : [];
+      }
+      return [...chat];
+    }
+    if (p === "/api/chat" && method === "DELETE") {
+      chat = [];
+      await saveChat();
+      return { ok: true };
+    }
+    throw fail("Niet gevonden.", 404);
+  }
+  function watchAll() {
+    let pending = 2;
+    const ready = new Promise((resolve) => {
+      const settle = () => {
+        if (--pending === 0) resolve();
+      };
+      let first1 = true, first2 = true;
+      store.watch("recipes", (rows, fresh) => {
+        recipes.clear();
+        for (const d of rows) recipes.set(d.id, toRecipe(d.id, d));
+        if (fresh && !status.fresh) {
+          status.fresh = true;
+          emit("status");
+        }
+        const sig = JSON.stringify(listRecipes().map(docOf));
+        if (first1) {
+          first1 = false;
+          sigRecipes = sig;
+          settle();
+          emit("recipes");
+          return;
+        }
+        if (sig !== sigRecipes) {
+          sigRecipes = sig;
+          emit("recipes");
+        }
+      }, () => {
+        if (first1) {
+          first1 = false;
+          settle();
+        }
+      });
+      store.watch("shopping", (rows) => {
+        shopping.clear();
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), checked: !!d.checked, created_at: d.created_at || "" });
+        const sig = shopSig();
+        if (first2) {
+          first2 = false;
+          sigShopping = sig;
+          settle();
+          emit("shopping");
+          return;
+        }
+        if (sig !== sigShopping) {
+          sigShopping = sig;
+          emit("shopping");
+        }
+      }, () => {
+        if (first2) {
+          first2 = false;
+          settle();
+        }
+      });
+      store.watch("settings", (rows) => {
+        const s = rows.find((d) => d.id === "main");
+        if (s && me.notes !== String(s.chef_notes || "")) {
+          me.notes = String(s.chef_notes || "");
+          emit("settings");
+        }
+      }, () => {
+      });
+    });
+    return Promise.race([ready, new Promise((r) => setTimeout(r, 1e4))]);
+  }
+  async function start() {
+    const [db, u, s, d, dict] = await Promise.all([use("db"), use("user"), use("sample"), use("desktop"), use("dictation")]);
+    user = u;
+    sample = s;
+    desktop = d;
+    dictationNs = dict;
+    if (db) {
+      store = cloudStore(db);
+      me.cloud = true;
+    } else status.fresh = true;
+    me.ai = !!sample;
+    if (user) {
+      try {
+        const [who, canWrite] = await Promise.all([user.me?.(), user.can?.("data.write")]);
+        me.name = String(who?.name || "").split(" ")[0];
+        uid = who?.id ?? await user.id?.() ?? null;
+        me.readOnly = canWrite === false;
+      } catch {
+      }
+    }
+    if (uid) chatColl = store.cloud ? `data/users/${uid}` : "chat";
+    else if (!store.cloud) chatColl = "chat";
+    me.install = await desktop?.install?.state?.().catch(() => null) || "unavailable";
+    setUpDesktop();
+    await watchAll();
+    return { ...me };
+  }
+  function drawIcon() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const g = c.getContext("2d");
+    const grad = g.createLinearGradient(56, 56, 456, 456);
+    grad.addColorStop(0, "#ff9f0a");
+    grad.addColorStop(1, "#ff375f");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.roundRect(50, 50, 412, 412, 94);
+    g.fill();
+    g.translate(256, 256);
+    g.scale(0.78, 0.78);
+    g.translate(-256, -256);
+    g.strokeStyle = "#fff";
+    g.lineWidth = 26;
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    for (const d of ["M176 300v86h160v-86", "M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z", "M176 344h160"]) g.stroke(new Path2D(d));
+    return c.toDataURL("image/png");
+  }
+  function setUpDesktop() {
+    if (!desktop?.app) return;
+    try {
+      desktop.app.dock.setIcon(drawIcon()).catch(() => {
+      });
+    } catch {
+    }
+    desktop.window?.setOptions({ width: 1180, height: 820, minWidth: 380, minHeight: 600 }).catch(() => {
+    });
+  }
+  var installState = () => me.install;
+  var chefNotes = () => me.notes;
+  var requestInstall = () => desktop?.install?.request?.() ?? Promise.resolve("unavailable");
+  async function notify(text) {
+    try {
+      if (desktop?.notification && await desktop.permissions.state("notifications") === "granted") await desktop.notification.show({ body: String(text).slice(0, 300) });
+    } catch {
+    }
+  }
+  function askNotify() {
+    if (!desktop?.notification) return;
+    desktop.permissions.state("notifications").then((s) => {
+      if (s === "prompt") return desktop.permissions.request(["notifications"]);
+    }).catch(() => {
+    });
+  }
+  var dictation = () => dictationNs;
+
+  // public/js/core.js
+  var $ = (sel, el = document) => el.querySelector(sel);
+  var $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+  var app = $("#app");
+  var state = {
+    me: null,
+    recipes: [],
+    shopping: [],
+    chat: null,
+    moment: "",
+    fav: false,
+    origin: "",
+    diet: "",
+    q: "",
+    chefContext: null,
+    setup: false
+  };
+  var I = {
+    book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
+    chef: '<path d="M7 14.5V20h10v-5.5M6.5 14.5a4 4 0 0 1-.6-7.9 6 6 0 0 1 12.2 0 4 4 0 0 1-.6 7.9z"/><path d="M7 17h10"/>',
+    cart: '<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.3h8.7a1.5 1.5 0 0 0 1.5-1.2L21 8H6"/><circle cx="9.5" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    back: '<path d="M15 4.5 7.5 12l7.5 7.5"/>',
+    next: '<path d="M9 4.5 16.5 12 9 19.5"/>',
+    more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor"/>',
+    heart: '<path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 4 4.5 7.3 4.5c2 0 3.6 1.1 4.7 2.8 1.1-1.7 2.7-2.8 4.7-2.8 3.3 0 5.7 3.1 4.5 6.6-1.7 4.8-9.2 9.4-9.2 9.4z"/>',
+    star: '<path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.8-4.8"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    up: '<path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/>',
+    check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    x: '<path d="M6 6l12 12M18 6 6 18"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4M9.5 3h5M12 3v3"/>',
+    pin: '<path d="M12 21s-6.5-6.1-6.5-11a6.5 6.5 0 0 1 13 0c0 4.9-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+    photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 16-5-5-8 8"/>',
+    camera: '<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2.5h6L16.5 7h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.8" r="3.3"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+    trash: '<path d="M4 6.5h16M9.5 6.5V4h5v2.5M6 6.5l1 13.5h10l1-13.5"/>',
+    share: '<path d="M12 3.5v12M7.5 8 12 3.5 16.5 8"/><path d="M6 11H5v10h14V11h-1"/>',
+    sparkle: '<path d="M12 3.5 13.8 10.2 20.5 12l-6.7 1.8L12 20.5l-1.8-6.7L3.5 12l6.7-1.8z"/>',
+    glass: '<path d="M5 4h14l-7 8zM12 12v8M8 20h8"/>',
+    fork: '<path d="M7 3v7a2.5 2.5 0 0 0 5 0V3M9.5 3v18M17 21V3c-2.2 1.2-3.5 4-3.5 7.5 0 1.8 1.2 2.6 3.5 2.6"/>',
+    cup: '<path d="M5 8h12v6a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 9.5h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5v2M11.5 3.5v2"/>',
+    cake: '<path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 15.5c1.3 0 1.3 1 2.7 1s1.3-1 2.6-1 1.4 1 2.7 1 1.3-1 2.7-1 1.3 1 2.6 1 1.4-1 2.7-1M12 11V7.5M12 4.2v.1"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    list: '<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17" r="1" fill="currentColor"/>',
+    person: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.8 3.9-5.5 7.5-5.5s6.6 1.7 7.5 5.5"/>',
+    logout: '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
+    bowl: '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0zM8.5 20.5h7M9 8c0-1.6 1.4-1.6 1.4-3.2M13.6 8c0-1.6 1.4-1.6 1.4-3.2"/>',
+    cookie: '<path d="M20.5 12.6A8.5 8.5 0 1 1 11.4 3.5a3.4 3.4 0 0 0 4.2 4.1 3.4 3.4 0 0 0 4.9 5z"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="13.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="8.5" cy="15" r=".9" fill="currentColor"/>',
+    wave: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
+    speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+    offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.4M19 13a10 10 0 0 0-5-2.7M2 9.5A15 15 0 0 1 6.5 6.6M22 9.5a15 15 0 0 0-11-4"/><circle cx="12" cy="20" r="1" fill="currentColor"/>'
+  };
+  var icon = (n, label, filled = false) => `<svg viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${I[n]}</svg>`;
+  var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var hue = (s) => {
+    let h = 0;
+    for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360;
+    return h;
+  };
+  var haptic = (ms = 8) => {
+    try {
+      navigator.vibrate?.(ms);
+    } catch {
+    }
+  };
+  var plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  var MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+  function niceDate(sql) {
+    if (!sql) return "";
+    const d = /* @__PURE__ */ new Date(sql.replace(" ", "T") + "Z"), now = /* @__PURE__ */ new Date();
+    const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    if (days <= 0) return "vandaag";
+    if (days === 1) return "gisteren";
+    return `${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== now.getFullYear() ? " " + d.getFullYear() : ""}`;
+  }
+  var kindIcon = (r) => {
+    const c = `${r.category} ${r.tags?.join(" ") || ""}`.toLowerCase();
+    if (/koffie|thee|chocolademelk/.test(c)) return "cup";
+    return momentOf(r).icon;
+  };
+  var toastTimer;
+  function toast(msg, { action, run, ms = 2400 } = {}) {
+    const t = $("#toast");
+    t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ""}`;
+    if (action) $("button", t).onclick = () => {
+      t.classList.remove("show");
+      run();
+    };
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), action ? 5e3 : ms);
+  }
+  function md(text) {
+    const lines = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
+    let html = "", list = null;
+    const close = () => {
+      if (list) {
+        html += `</${list}>`;
+        list = null;
+      }
+    };
+    for (const raw of lines) {
+      const line = raw.trim();
+      const ol = line.match(/^\d+[.)]\s+(.*)/), ul = line.match(/^[-•*]\s+(.*)/), h = line.match(/^#{1,4}\s+(.*)/);
+      if (ol || ul) {
+        const tag = ol ? "ol" : "ul";
+        if (list !== tag) {
+          close();
+          html += `<${tag}>`;
+          list = tag;
+        }
+        html += `<li>${(ol || ul)[1]}</li>`;
+      } else if (!line) close();
+      else if (h) {
+        close();
+        html += `<p><strong>${h[1]}</strong></p>`;
+      } else {
+        close();
+        html += `<p>${line}</p>`;
+      }
+    }
+    close();
+    return html;
+  }
+  var micTarget = null;
+  var micWired = false;
+  function wireMic(d) {
+    if (micWired) return;
+    micWired = true;
+    const show = (extra = "") => {
+      if (!micTarget) return;
+      micTarget.field.value = micTarget.base + extra;
+      micTarget.field.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    d.onPartial(({ text }) => show(text));
+    d.onFinal(({ text }) => {
+      if (!micTarget) return;
+      micTarget.base = micTarget.base ? micTarget.base + text : text.trimStart();
+      show();
+    });
+    d.onState(({ state: st }) => {
+      if (!micTarget) return;
+      const on = st === "listening" || st === "starting";
+      micTarget.btn.classList.toggle("listening", on);
+      micTarget.btn.setAttribute("aria-pressed", String(on));
+      if (st === "idle") micTarget = null;
+    });
+  }
+  function attachMic(btn, field) {
+    const d = dictation();
+    if (!d) {
+      btn.hidden = true;
+      return;
+    }
+    wireMic(d);
+    btn.addEventListener("click", () => {
+      if (micTarget?.btn === btn) {
+        d.stop().catch(() => {
+        });
+        return;
+      }
+      if (micTarget) {
+        micTarget.btn.classList.remove("listening");
+        micTarget.btn.setAttribute("aria-pressed", "false");
+      }
+      micTarget = { btn, field, base: field.value.trimEnd() };
+      haptic();
+      d.start({ language: "nl" }).catch((e) => {
+        if (micTarget?.btn === btn) micTarget = null;
+        btn.classList.remove("listening");
+        btn.setAttribute("aria-pressed", "false");
+        if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app.");
+        else if (e?.code === "unavailable") btn.hidden = true;
+      });
+    });
+  }
+  async function shrinkPhoto(file, max = 2400) {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      if (scale === 1 && file.size < 3e6 && /jpe?g|png|webp/i.test(file.type)) return file;
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * scale);
+      c.height = Math.round(bmp.height * scale);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.88));
+      return blob ? new File([blob], "foto.jpg", { type: "image/jpeg" }) : file;
+    } catch {
+      return file;
+    }
+  }
+  function pickFile(capture = false) {
+    return new Promise((resolve) => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = "image/*";
+      if (capture) inp.capture = "environment";
+      inp.onchange = () => resolve(inp.files[0] || null);
+      inp.click();
+    });
+  }
+  var replaceRecipe = (u) => {
+    const i = state.recipes.findIndex((x) => x.id === u.id);
+    if (i >= 0) state.recipes[i] = u;
+    else state.recipes.unshift(u);
+    return u;
+  };
+
+  // public/js/motion.js
+  var reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function spring(onUpdate, { value = 0, damping = 1, response = 0.35 } = {}) {
+    let x = value, v = 0, target = value, raf = 0, last = 0, done = null;
+    let k = 0, c = 0;
+    const tune = (d, r) => {
+      k = (2 * Math.PI / r) ** 2;
+      c = 4 * Math.PI * d / r;
+    };
+    tune(damping, response);
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    };
+    const finish = () => {
+      stop();
+      x = target;
+      v = 0;
+      onUpdate(x);
+      const d = done;
+      done = null;
+      d?.();
+    };
+    const frame = (now) => {
+      let dt = Math.min((now - last) / 1e3, 0.064);
+      last = now;
+      while (dt > 0) {
+        const h = Math.min(dt, 4e-3);
+        v += (-k * (x - target) - c * v) * h;
+        x += v * h;
+        dt -= h;
+      }
+      if (Math.abs(x - target) < 0.4 && Math.abs(v) < 8) return finish();
+      onUpdate(x);
+      raf = requestAnimationFrame(frame);
+    };
+    return {
+      get value() {
+        return x;
+      },
+      get moving() {
+        return !!raf;
+      },
+      set(nx) {
+        stop();
+        done = null;
+        x = target = nx;
+        v = 0;
+        onUpdate(x);
+      },
+      to(nt, { velocity = 0, damping: d = damping, response: r = response } = {}) {
+        return new Promise((resolve) => {
+          done?.();
+          done = resolve;
+          target = nt;
+          tune(d, r);
+          if (reducedMotion()) return finish();
+          v = raf ? v + velocity : velocity;
+          if (!raf) {
+            last = performance.now();
+            raf = requestAnimationFrame(frame);
+          }
+        });
+      },
+      stop
+    };
+  }
+  var project = (velocity, rate = 0.998) => velocity / 1e3 * rate / (1 - rate);
+  var rubberband = (over, dimension, constant = 0.55) => over * dimension * constant / (dimension + constant * Math.abs(over));
+  function velocityTracker() {
+    let pts = [];
+    return {
+      add(x, y, t) {
+        pts.push([x, y, t]);
+        if (pts.length > 6) pts.shift();
+      },
+      reset() {
+        pts = [];
+      },
+      get() {
+        const b = pts.at(-1);
+        if (!b) return { x: 0, y: 0 };
+        const a = pts.find((p) => b[2] - p[2] <= 100) || pts[0];
+        const dt = b[2] - a[2];
+        return dt > 0 ? { x: (b[0] - a[0]) / dt * 1e3, y: (b[1] - a[1]) / dt * 1e3 } : { x: 0, y: 0 };
+      }
+    };
+  }
+
+  // public/js/ui.js
+  var isWide = () => matchMedia("(min-width: 900px) and (min-height: 500px)").matches;
+  var current = null;
+  var closeSheet = () => current?.close();
+  function openSheet({ title, left = "Annuleer", right = "", body, onRight, onClose, focus = false }) {
+    current?.close(true);
+    const root = $("#sheet-root");
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<div class="scrim"></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+      <div class="sheet-drag"><div class="grab"></div>
+        <div class="sheet-head"><button class="link" data-left>${esc(left)}</button><h2>${esc(title)}</h2>
+          ${right ? `<button class="link strong" data-right>${esc(right)}</button>` : `<span class="saved" aria-live="polite"></span>`}</div></div>
+      <div class="sheet-body"></div>
+    </div>`;
+    root.append(wrap);
+    const sheet = $(".sheet", wrap), scrim = $(".scrim", wrap);
+    $(".sheet-body", wrap).append(body);
+    const prevFocus = document.activeElement;
+    const wide = isWide();
+    let closed = false;
+    const height = () => sheet.offsetHeight;
+    const pos = spring((y) => {
+      sheet.style.transform = `translateY(${y}px)`;
+      scrim.style.opacity = String(Math.max(0, Math.min(1, 1 - y / height())));
+    }, { value: 0, damping: 1, response: 0.38 });
+    if (wide) requestAnimationFrame(() => {
+      sheet.classList.add("open");
+      scrim.classList.add("open");
+    });
+    else if (reducedMotion()) {
+      sheet.classList.add("fade");
+      requestAnimationFrame(() => {
+        sheet.classList.add("open");
+        scrim.style.opacity = "1";
+      });
+    } else {
+      pos.set(height());
+      pos.to(0);
+    }
+    const remove = () => wrap.remove();
+    const close = (instant = false, velocity = 0) => {
+      if (closed) return;
+      closed = true;
+      if (current === api2) current = null;
+      document.removeEventListener("keydown", onKey);
+      onClose?.();
+      if (instant === true) remove();
+      else if (wide || reducedMotion()) {
+        sheet.classList.remove("open");
+        scrim.classList.remove("open");
+        scrim.style.opacity = "0";
+        setTimeout(remove, 260);
+      } else pos.to(height() + 20, { velocity, damping: 1, response: 0.32 }).then(remove);
+      prevFocus?.focus?.({ preventScroll: true });
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+      if (e.key === "Tab") {
+        const f = [...sheet.querySelectorAll("button, input, textarea, select, a[href], [tabindex]")].filter((el) => !el.disabled && el.offsetParent);
+        if (!f.length) return;
+        const first = f[0], last = f.at(-1);
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    scrim.addEventListener("click", () => close());
+    $("[data-left]", wrap).onclick = () => close();
+    if (onRight) $("[data-right]", wrap).onclick = () => onRight(close);
+    if (!wide) {
+      const zone = $(".sheet-drag", wrap), track = velocityTracker();
+      let startY = null, startPos = 0, dragging = false;
+      zone.addEventListener("pointerdown", (e) => {
+        if (e.target.closest("button") || closed) return;
+        startY = e.clientY;
+        startPos = pos.value;
+        dragging = false;
+        track.reset();
+        track.add(0, e.clientY, e.timeStamp);
+        zone.setPointerCapture(e.pointerId);
+      });
+      zone.addEventListener("pointermove", (e) => {
+        if (startY == null) return;
+        const dy = e.clientY - startY;
+        if (!dragging && Math.abs(dy) < 6) return;
+        dragging = true;
+        track.add(0, e.clientY, e.timeStamp);
+        const y = startPos + dy;
+        pos.set(y < 0 ? -rubberband(-y, height(), 0.25) : y);
+      });
+      const up = () => {
+        if (startY == null) return;
+        startY = null;
+        if (!dragging) return;
+        const vy = track.get().y, rest = pos.value + project(vy, 0.99);
+        if (vy > -200 && rest > height() * 0.45) close(false, vy);
+        else pos.to(0, { velocity: vy, damping: vy < -200 || pos.value < 0 ? 1 : 0.85, response: 0.32 });
+      };
+      zone.addEventListener("pointerup", up);
+      zone.addEventListener("pointercancel", up);
+    }
+    if (focus) setTimeout(() => $("input, textarea", sheet)?.focus({ preventScroll: true }), wide ? 60 : 420);
+    const api2 = { close, sheet, body, saved: $(".saved", wrap), right: $("[data-right]", wrap) };
+    current = api2;
+    return api2;
+  }
+  function openMenu(anchor, items) {
+    document.querySelector(".menu")?.remove();
+    const r = anchor.getBoundingClientRect();
+    const m = document.createElement("div");
+    m.className = "menu";
+    m.setAttribute("role", "menu");
+    const below = r.bottom + 260 < innerHeight || r.top < 260;
+    const right = r.left > innerWidth / 2;
+    m.style[below ? "top" : "bottom"] = `${below ? r.bottom + 8 : innerHeight - r.top + 8}px`;
+    m.style[right ? "right" : "left"] = `${Math.max(8, right ? innerWidth - r.right : r.left)}px`;
+    m.style.transformOrigin = `${below ? "top" : "bottom"} ${right ? "right" : "left"}`;
+    m.innerHTML = items.filter(Boolean).map((it, i) => it.header ? `<div class="menu-head">${esc(it.header)}</div>` : `<button role="menuitem" data-i="${i}" class="${it.danger ? "danger" : ""}"><span>${esc(it.label)}</span>${icon(it.icon)}</button>`).join("");
+    const list = items.filter(Boolean);
+    document.body.append(m);
+    const shut = () => {
+      document.removeEventListener("pointerdown", off, true);
+      document.removeEventListener("keydown", key);
+      m.classList.add("leaving");
+      setTimeout(() => m.remove(), 160);
+    };
+    const off = (e) => {
+      if (!m.contains(e.target)) shut();
+    };
+    const key = (e) => {
+      if (e.key === "Escape") {
+        shut();
+        anchor.focus();
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        const b = [...m.querySelectorAll("button")], i = b.indexOf(document.activeElement);
+        b[(i + (e.key === "ArrowDown" ? 1 : -1) + b.length) % b.length].focus();
+      }
+    };
+    setTimeout(() => document.addEventListener("pointerdown", off, true));
+    document.addEventListener("keydown", key);
+    m.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      shut();
+      list[b.dataset.i].run();
+    };
+    $("button", m)?.focus({ preventScroll: true });
+  }
+  function confirmSheet({ title, text, action, onConfirm }) {
+    const body = document.createElement("div");
+    body.innerHTML = `<p class="sheet-text">${esc(text)}</p><button class="btn block danger">${esc(action)}</button>`;
+    const s = openSheet({ title, body });
+    $("button", body).onclick = async () => {
+      s.close();
+      await onConfirm();
+    };
+  }
+
+  // public/js/shell.js
+  var TABS = [
+    { id: "recepten", label: "Recepten", icon: "book" },
+    { id: "chef", label: "Chef", icon: "chef" },
+    { id: "boodschappen", label: "Boodschappen", icon: "cart" }
+  ];
+  var current2 = "#/recepten";
+  var trail = [];
+  var currentHash = () => current2;
+  var go = (hash) => {
+    if (hash !== current2) {
+      trail.push(current2);
+      if (trail.length > 50) trail.shift();
+    }
+    current2 = hash;
+    dispatchEvent(new Event("rb-route"));
+  };
+  var back = () => {
+    current2 = trail.pop() || "#/recepten";
+    dispatchEvent(new Event("rb-route"));
+  };
+  var badgeHtml = () => {
+    const open = state.shopping.filter((s) => !s.checked).length;
+    return open ? `<span class="badge" aria-label="${open} nog te halen">${open}</span>` : "";
+  };
+  function refreshBadge() {
+    const tab = $('[data-tab="boodschappen"]');
+    if (!tab) return;
+    $(".badge", tab)?.remove();
+    tab.insertAdjacentHTML("beforeend", badgeHtml());
+  }
+  function shell(active2, inner, { page = active2 } = {}) {
+    document.body.dataset.page = page;
+    app.innerHTML = `<div class="shell">
+    <nav class="tabbar" aria-label="Hoofdmenu">${TABS.map((t) => `<button class="tab" data-tab="${t.id}" ${t.id === active2 ? 'aria-current="page"' : ""}>${icon(t.icon)}<span>${t.label}</span>${t.id === "boodschappen" ? badgeHtml() : ""}</button>`).join("")}</nav>
+    <main class="main" id="main">${inner}</main></div>`;
+    $$("[data-tab]", app).forEach((b) => b.onclick = () => go(`#/${b.dataset.tab}`));
+    const bar = $(".topbar", app);
+    if (bar) {
+      const on = () => bar.classList.toggle("scrolled", scrollY > 24);
+      on();
+      window.onscroll = on;
+    } else window.onscroll = null;
+  }
+
+  // public/js/flags.js
+  var C = {
+    PE: "peru peruaans",
+    IT: "itali\xEB italie italiaans",
+    FR: "frankrijk frans",
+    ES: "spanje spaans",
+    PT: "portugal portugees",
+    GR: "griekenland grieks",
+    TR: "turkije turks",
+    MA: "marokko marokkaans",
+    MX: "mexico mexicaans",
+    TH: "thailand thais",
+    VN: "vietnam vietnamees",
+    JP: "japan japans",
+    CN: "china chinees",
+    KR: "korea zuid-korea koreaans",
+    IN: "india indiaas indisch",
+    ID: "indonesi\xEB indonesie indonesisch bali",
+    NL: "nederland nederlands hollands",
+    BE: "belgi\xEB belgie belgisch",
+    DE: "duitsland duits",
+    GB: "engeland engels groot-brittanni\xEB schotland brits",
+    IE: "ierland iers",
+    US: "amerika amerikaans verenigde staten usa vs",
+    AR: "argentini\xEB argentinie argentijns",
+    BR: "brazili\xEB brazilie braziliaans",
+    CL: "chili chileens",
+    CO: "colombia colombiaans",
+    CU: "cuba cubaans",
+    SR: "suriname surinaams",
+    LB: "libanon libanees",
+    IL: "isra\xEBl israel isra\xEBlisch",
+    EG: "egypte egyptisch",
+    ZA: "zuid-afrika zuid-afrikaans",
+    SE: "zweden zweeds",
+    NO: "noorwegen noors",
+    DK: "denemarken deens",
+    FI: "finland fins",
+    AT: "oostenrijk oostenrijks",
+    CH: "zwitserland zwitsers",
+    PL: "polen pools",
+    HU: "hongarije hongaars",
+    HR: "kroati\xEB kroatie kroatisch",
+    CZ: "tsjechi\xEB tsjechie tsjechisch",
+    RU: "rusland russisch",
+    UA: "oekra\xEFne oekraine oekra\xEFens",
+    GE: "georgi\xEB georgie georgisch",
+    IR: "iran iraans perzisch",
+    SY: "syri\xEB syrie syrisch",
+    ET: "ethiopi\xEB ethiopie ethiopisch",
+    KE: "kenia keniaans",
+    TZ: "tanzania zanzibar",
+    AU: "australi\xEB australie australisch",
+    NZ: "nieuw-zeeland",
+    CA: "canada canadees",
+    JM: "jamaica jamaicaans",
+    LK: "sri lanka",
+    NP: "nepal nepalees",
+    MY: "maleisi\xEB maleisie maleisisch",
+    SG: "singapore",
+    PH: "filipijnen filipijns",
+    TW: "taiwan taiwanees",
+    BO: "bolivia boliviaans",
+    EC: "ecuador",
+    CR: "costa rica",
+    IS: "ijsland ijslands",
+    MT: "malta maltees",
+    CY: "cyprus",
+    TN: "tunesi\xEB tunesie tunesisch"
+  };
+  var byName = /* @__PURE__ */ new Map();
+  for (const [code, names] of Object.entries(C)) for (const n of names.split(" ")) byName.set(n, code);
+  for (const [code, n] of [["LK", "sri lanka"], ["CR", "costa rica"], ["US", "verenigde staten"]]) byName.set(n, code);
+  var emoji = (code) => String.fromCodePoint(...[...code].map((c) => 127462 + c.charCodeAt(0) - 65));
+  function flag(origin) {
+    const text = String(origin || "").toLowerCase();
+    if (!text) return "";
+    for (const two of ["sri lanka", "costa rica", "verenigde staten"]) if (text.includes(two)) return emoji(byName.get(two));
+    for (const word of text.split(/[^\p{L}-]+/u)) {
+      const code = byName.get(word);
+      if (code) return emoji(code);
+    }
+    return "";
+  }
+
+  // public/js/timers.js
+  var KEY = "rb_timers";
+  var timers = [];
+  try {
+    timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 6e4);
+  } catch {
+    timers = [];
+  }
+  var listeners2 = /* @__PURE__ */ new Set();
+  var save = () => {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(timers));
+    } catch {
+    }
+  };
+  var onTimers = (fn) => {
+    listeners2.add(fn);
+    return () => listeners2.delete(fn);
+  };
+  var timerFor = (key) => timers.find((t) => t.key === key);
+  function startTimer({ key, label, seconds, title }) {
+    stopTimer(key, false);
+    timers.push({ key, label, title, seconds, end: Date.now() + seconds * 1e3, rang: false });
+    save();
+    haptic(12);
+    unlockSound();
+    askNotify();
+    tick();
+  }
+  function stopTimer(key, redraw = true) {
+    timers = timers.filter((t) => t.key !== key);
+    save();
+    if (redraw) tick();
+  }
+  var audio;
+  function unlockSound() {
+    try {
+      audio ??= new (window.AudioContext || window.webkitAudioContext)();
+      audio.resume?.();
+    } catch {
+    }
+  }
+  function chime() {
+    if (!audio) return;
+    [880, 1108, 1318].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
+      o.frequency.value = f;
+      o.type = "sine";
+      g.gain.setValueAtTime(1e-4, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + 0.6);
+      o.connect(g).connect(audio.destination);
+      o.start(t);
+      o.stop(t + 0.65);
+    });
+  }
+  function tick() {
+    const now = Date.now();
+    for (const t of timers) {
+      if (!t.rang && t.end <= now) {
+        t.rang = true;
+        save();
+        chime();
+        haptic([200, 100, 200, 100, 400]);
+        notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
+        toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Ok\xE9", run: () => stopTimer(t.key) });
+      }
+    }
+    draw();
+    for (const fn of listeners2) fn(timers);
+  }
+  var drawn = "";
+  function draw() {
+    const root = $("#timer-root");
+    if (!root) return;
+    if (!timers.length) {
+      root.innerHTML = "";
+      drawn = "";
+      return;
+    }
+    const now = Date.now();
+    const sig = timers.map((t) => `${t.key}:${t.end <= now}`).join("|");
+    if (sig === drawn) {
+      root.querySelectorAll(".clock").forEach((el, i) => {
+        const left = (timers[i].end - now) / 1e3;
+        el.textContent = left <= 0 ? "Klaar" : fmtClock(left);
+      });
+      return;
+    }
+    drawn = sig;
+    root.innerHTML = timers.map((t) => {
+      const left = (t.end - now) / 1e3, done = left <= 0;
+      return `<div class="timer-pill ${done ? "done" : ""}" role="timer" aria-label="Timer ${esc(t.label)}">
+      ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      <button data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
+    }).join("");
+    root.querySelectorAll("button").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
+  }
+  setInterval(tick, 500);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tick();
+  });
+
+  // public/js/views/cook.js
+  var active = null;
+  var closeCook = () => active?.close(true);
+  function openCook(r, servings, onFinished) {
+    active?.close(true);
+    const f = servings / (r.servings || 1);
+    const steps = r.steps;
+    const root = document.createElement("div");
+    root.className = "cook";
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-modal", "true");
+    root.setAttribute("aria-label", `Kookmodus: ${r.title}`);
+    root.innerHTML = `
+    <header class="cook-top">
+      <button class="round" data-close aria-label="Sluit kookmodus">${icon("x")}</button>
+      <div class="cook-title"><strong>${esc(r.title)}</strong><span id="cook-count" aria-live="polite"></span></div>
+      <button class="round" data-ings aria-label="Ingredi\xEBnten" aria-expanded="false">${icon("list")}</button>
+    </header>
+    <div class="cook-progress" aria-hidden="true">${steps.map(() => "<i></i>").join("")}<i class="end"></i></div>
+    <div class="cook-view"><div class="cook-track">
+      ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><div class="num">Stap ${i + 1}</div><p>${esc(s)}</p><div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+      <section class="cook-step done" aria-label="Klaar"><div class="done-mark">${icon("check")}</div><p>Eet smakelijk</p><span class="sub">${esc(r.title)} is klaar.</span>
+        <button class="btn primary" data-log>${icon("star")}Zet in kooklog</button></section>
+    </div></div>
+    <aside class="cook-ings" hidden><h3>Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
+    <footer class="cook-nav">
+      <button class="btn" data-prev>${icon("back")}Vorige</button>
+      <button class="btn primary" data-next>Volgende${icon("next")}</button>
+    </footer>`;
+    document.body.append(root);
+    document.body.classList.add("cooking");
+    const view = $(".cook-view", root), track = $(".cook-track", root);
+    const last = steps.length;
+    let index = 0;
+    const width = () => view.clientWidth;
+    const pos = spring((x) => {
+      track.style.transform = `translate3d(${x}px,0,0)`;
+    }, { damping: 1, response: 0.4 });
+    const paint = () => {
+      $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length}`;
+      $$(".cook-progress i", root).forEach((el, i) => el.classList.toggle("on", i <= index));
+      $("[data-prev]", root).disabled = index === 0;
+      const next = $("[data-next]", root);
+      next.hidden = index === last;
+      next.innerHTML = index === last - 1 ? `Klaar${icon("check")}` : `Volgende${icon("next")}`;
+      $$(".cook-step", root).forEach((el, i) => {
+        el.inert = i !== index;
+      });
+    };
+    const goTo = (i, velocity = 0) => {
+      const n = Math.max(0, Math.min(last, i));
+      if (n !== index) haptic();
+      index = n;
+      paint();
+      pos.to(-index * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.36 });
+    };
+    const vt = velocityTracker();
+    let start2 = null, dragging = false, base = 0;
+    view.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("button") || e.pointerType === "mouse" && e.button !== 0) return;
+      start2 = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      dragging = false;
+      vt.reset();
+      vt.add(e.clientX, 0, e.timeStamp);
+    });
+    view.addEventListener("pointermove", (e) => {
+      if (!start2) return;
+      const dx = e.clientX - start2.x, dy = e.clientY - start2.y;
+      if (!dragging) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          start2 = null;
+          return;
+        }
+        if (Math.abs(dx) < 10) return;
+        dragging = true;
+        base = pos.value - dx;
+        view.setPointerCapture(start2.id);
+      }
+      vt.add(e.clientX, 0, e.timeStamp);
+      let x = base + dx;
+      const min = -last * width();
+      if (x > 0) x = rubberband(x, width());
+      else if (x < min) x = min - rubberband(min - x, width());
+      pos.set(x);
+    });
+    const release = () => {
+      if (!start2) return;
+      start2 = null;
+      if (!dragging) return;
+      dragging = false;
+      const v = vt.get().x, landing = pos.value + project(v, 0.99);
+      const target = Math.max(index - 1, Math.min(index + 1, Math.round(-landing / width())));
+      goTo(target, v);
+    };
+    view.addEventListener("pointerup", release);
+    view.addEventListener("pointercancel", release);
+    const drawTimers = () => {
+      $$(".cook-timers", root).forEach((box) => {
+        const i = Number(box.dataset.step);
+        box.innerHTML = findTimers(steps[i]).map((t, k) => {
+          const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1e3 : 0;
+          return `<button class="btn timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? left <= 0 ? "Klaar" : fmtClock(left) : `Timer ${esc(t.label)}`}</span></button>`;
+        }).join("");
+      });
+      $$(".cook-timers button", root).forEach((b) => b.onclick = () => {
+        if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
+        else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
+      });
+    };
+    const unwatch = onTimers(drawTimers);
+    let lock = null;
+    const wake = async () => {
+      try {
+        lock = await navigator.wakeLock?.request("screen");
+      } catch {
+      }
+    };
+    const onVisible = () => {
+      if (!document.hidden) wake();
+    };
+    wake();
+    document.addEventListener("visibilitychange", onVisible);
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+      if (e.key === "ArrowRight" || e.key === " ") {
+        e.preventDefault();
+        goTo(index + 1);
+      }
+      if (e.key === "ArrowLeft") goTo(index - 1);
+    };
+    const onResize = () => pos.set(-index * width());
+    document.addEventListener("keydown", onKey);
+    addEventListener("resize", onResize);
+    const rise = spring((y) => {
+      root.style.transform = `translateY(${y}px)`;
+    }, { damping: 1, response: 0.42 });
+    if (reducedMotion()) root.classList.add("fade-in");
+    else {
+      rise.set(innerHeight);
+      rise.to(0).then(() => {
+        root.style.transform = "";
+      });
+    }
+    let closed = false;
+    function close(instant = false) {
+      if (closed) return;
+      closed = true;
+      active = null;
+      unwatch();
+      lock?.release?.().catch(() => {
+      });
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("keydown", onKey);
+      removeEventListener("resize", onResize);
+      document.body.classList.remove("cooking");
+      if (instant === true || reducedMotion()) root.remove();
+      else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
+    }
+    $("[data-close]", root).onclick = () => close();
+    $("[data-prev]", root).onclick = () => goTo(index - 1);
+    $("[data-next]", root).onclick = () => goTo(index + 1);
+    $("[data-log]", root).onclick = () => {
+      close();
+      onFinished?.();
+    };
+    const ings = $(".cook-ings", root), ingBtn = $("[data-ings]", root);
+    ingBtn.onclick = () => {
+      ings.hidden = !ings.hidden;
+      ingBtn.setAttribute("aria-expanded", !ings.hidden);
+      ingBtn.classList.toggle("active", !ings.hidden);
+      onResize();
+    };
+    paint();
+    drawTimers();
+    active = { close };
+    $("[data-next]", root).focus({ preventScroll: true });
+  }
+
+  // public/js/views/recipe.js
+  var servingsWord = (r, n) => r.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
+  var qtyText = (i, f = 1) => i.qty ? fmtNum(i.qty * f) + (i.unit ? " " + i.unit : "") : i.unit;
+  var starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
+  var memory = /* @__PURE__ */ new Map();
+  var mem = (r) => {
+    if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: /* @__PURE__ */ new Set() });
+    return memory.get(r.id);
+  };
+  var stopTimerWatch = null;
+  async function renderRecipe(id) {
+    let r = state.recipes.find((x) => x.id == id);
+    if (!r) {
+      try {
+        r = replaceRecipe(await api(`/api/recipes/${id}`));
+      } catch {
+        return go("#/recepten");
+      }
+    }
+    const m = mem(r);
+    const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
+    let source = "";
+    try {
+      if (r.source_url) source = new URL(r.source_url).hostname.replace(/^www\./, "");
+    } catch {
+    }
+    shell("recepten", `
+    <div class="recipe-top"><div class="bar">
+      <button class="round on-photo" data-back aria-label="Terug naar recepten">${icon("back")}</button><span class="small-title">${esc(r.title)}</span>
+      <button class="round on-photo" data-fav aria-label="Favoriet" aria-pressed="${r.favorite}">${icon("heart", "", r.favorite)}</button>
+      <button class="round on-photo" data-more aria-label="Meer">${icon("more")}</button></div></div>
+    <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
+    <div class="recipe-head">
+      <h1>${esc(r.title)}</h1>
+      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
+      <div id="stats"></div>
+      ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
+      <div class="cta-row">
+        <button class="btn primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
+        <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
+      </div>
+    </div>
+    <div class="recipe-body">
+      <section class="section sticky" aria-labelledby="h-ing">
+        <div class="section-head"><h2 id="h-ing">Ingredi\xEBnten</h2>
+          <div class="stepper"><button data-min aria-label="Minder">\u2212</button><span id="serv" aria-live="polite"></span><button data-plus aria-label="Meer">+</button></div></div>
+        <div class="group" id="ings"></div>
+        <p class="hint">Tik aan wat je al in huis hebt.</p>
+      </section>
+      <div>
+        <section class="section" aria-labelledby="h-steps">
+          <div class="section-head"><h2 id="h-steps">Bereiding</h2></div>
+          ${r.steps.length ? `<ol class="steps">${r.steps.map((s, i) => `<li><div><span>${esc(s)}</span><div class="step-timers" data-step="${i}"></div></div></li>`).join("")}</ol>` : `<p class="hint">Nog geen stappen. Tik op \u22EF en Bewerk.</p>`}
+        </section>
+        <section class="section" aria-labelledby="h-log">
+          <div class="section-head"><h2 id="h-log">Kooklog</h2><button class="btn small" data-cooked>${icon("check")}Gemaakt</button></div>
+          <div id="log"></div>
+        </section>
+        <div class="foot-actions">
+          <button class="btn small" data-ask>${icon("chef")}Vraag de chef</button>
+          ${source ? `<a class="btn small" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
+        </div>
+      </div>
+    </div>`, { page: "recept" });
+    window.scrollTo(0, 0);
+    const top = $(".recipe-top"), heroEl = $(".hero");
+    const onScroll = () => top.classList.toggle("scrolled", scrollY > heroEl.offsetHeight - 70);
+    window.onscroll = onScroll;
+    onScroll();
+    const drawIngs = () => {
+      const f = m.n / (r.servings || 1);
+      $("#ings").innerHTML = r.ingredients.map((i, idx) => `<button class="row ing ${m.have.has(idx) ? "have" : ""}" data-i="${idx}" aria-pressed="${m.have.has(idx)}">
+      <span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span><span class="tick">${icon("check")}</span></button>`).join("") || `<div class="row muted">Nog geen ingredi\xEBnten</div>`;
+      $("#serv").textContent = `${m.n} ${servingsWord(r, m.n)}`;
+      $$("#ings .ing").forEach((b) => b.onclick = () => {
+        const i = Number(b.dataset.i);
+        m.have.has(i) ? m.have.delete(i) : m.have.add(i);
+        haptic();
+        b.classList.toggle("have");
+        b.setAttribute("aria-pressed", m.have.has(i));
+      });
+    };
+    const drawStats = () => {
+      $("#stats").innerHTML = r.cooked_count ? `<p class="stats">${r.rating ? starsHtml(r.rating) : ""}<span>${r.cooked_count}\xD7 gemaakt \xB7 laatst ${esc(niceDate(r.last_cooked))}</span></p>` : "";
+    };
+    const drawLog = () => {
+      const log = r.log || [];
+      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
+          <button class="round x" data-dellog="${l.id}" aria-label="Haal weg uit kooklog">${icon("x")}</button></div>`).join("")}</div>` : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
+      $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
+        if (url) {
+          img.src = url;
+          img.hidden = false;
+        }
+      }).catch(() => {
+      }));
+      $$("[data-dellog]").forEach((b) => b.onclick = async () => {
+        try {
+          update(await api(`/api/cooked/${b.dataset.dellog}`, { method: "DELETE" }));
+        } catch (ex) {
+          toast(ex.message);
+        }
+      });
+    };
+    const update = (u) => {
+      Object.assign(r, u);
+      replaceRecipe(r);
+      drawStats();
+      drawLog();
+    };
+    const drawTimers = () => {
+      $$(".step-timers").forEach((box) => {
+        const i = Number(box.dataset.step);
+        box.innerHTML = findTimers(r.steps[i]).map((t, k) => {
+          const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1e3 : 0;
+          return `<button class="chip timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}${run ? left <= 0 ? "Klaar" : fmtClock(left) : esc(t.label)}</button>`;
+        }).join("");
+      });
+      $$(".chip.timer").forEach((b) => b.onclick = () => {
+        if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
+        else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
+      });
+    };
+    stopTimerWatch?.();
+    stopTimerWatch = onTimers(() => {
+      if ($(".step-timers")) drawTimers();
+    });
+    drawIngs();
+    drawStats();
+    drawLog();
+    drawTimers();
+    if (r.thumb_url && r.photo_url === r.thumb_url) api(`/api/photo/${r.id}`).then(({ url }) => {
+      const img = $(".hero img");
+      if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url;
+    }).catch(() => {
+    });
+    $("[data-back]").onclick = () => back();
+    $("[data-min]").onclick = () => {
+      m.n = Math.max(1, m.n - 1);
+      drawIngs();
+    };
+    $("[data-plus]").onclick = () => {
+      m.n = Math.min(100, m.n + 1);
+      drawIngs();
+    };
+    $("[data-shop]").onclick = () => shopSheet(r, m);
+    $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
+    $("[data-cooked]").onclick = () => cookedSheet(r, update);
+    $("[data-fav]").onclick = async (e) => {
+      const b = e.currentTarget;
+      const show = (on) => {
+        r.favorite = on;
+        b.setAttribute("aria-pressed", on);
+        b.innerHTML = icon("heart", "", on);
+      };
+      show(!r.favorite);
+      haptic();
+      b.classList.add("pop");
+      setTimeout(() => b.classList.remove("pop"), 300);
+      try {
+        await api(`/api/recipes/${r.id}/favorite`, { method: "PATCH", json: { favorite: r.favorite } });
+      } catch (ex) {
+        show(!r.favorite);
+        toast(ex.message);
+      }
+    };
+    $("[data-ask]").onclick = () => {
+      state.chefContext = { id: r.id, title: r.title };
+      go("#/chef");
+    };
+    $("[data-addphoto]")?.addEventListener("click", () => choosePhoto(r));
+    $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
+      { label: "Bewerk", icon: "pencil", run: () => editSheet(r) },
+      { label: r.photo_url ? "Andere foto" : "Foto toevoegen", icon: "photo", run: () => choosePhoto(r) },
+      r.photo_url && { label: "Verwijder foto", icon: "x", run: async () => {
+        try {
+          replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "DELETE" }));
+          renderRecipe(r.id);
+        } catch (ex) {
+          toast(ex.message);
+        }
+      } },
+      { label: "Deel", icon: "share", run: () => shareRecipe(r) },
+      { label: "Verwijder", icon: "trash", danger: true, run: () => confirmSheet({
+        title: "Verwijder recept",
+        text: `"${r.title}" gaat er voorgoed uit, met kooklog en foto. Dit kan niet terug.`,
+        action: "Verwijder recept",
+        onConfirm: async () => {
+          try {
+            await api(`/api/recipes/${r.id}`, { method: "DELETE" });
+            state.recipes = state.recipes.filter((x) => x.id !== r.id);
+            toast("Verwijderd");
+            go("#/recepten");
+          } catch (ex) {
+            toast(ex.message);
+          }
+        }
+      }) }
+    ]);
+  }
+  async function choosePhoto(r) {
+    const file = await pickFile();
+    if (!file) return;
+    toast("Foto wordt verwerkt\u2026", { ms: 2e4 });
+    const fd = new FormData();
+    fd.append("photo", await shrinkPhoto(file));
+    try {
+      replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "POST", body: fd }));
+      toast("Foto staat erin \u2713");
+      if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
+    } catch (ex) {
+      toast(ex.message);
+    }
+  }
+  function shareRecipe(r) {
+    const text = `${r.title}
+
+Ingredi\xEBnten (${r.servings} ${servingsWord(r, r.servings)}):
+${r.ingredients.map((i) => "- " + ingToLine(i)).join("\n")}
+
+Bereiding:
+${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
+    navigator.clipboard.writeText(text).then(() => toast("Recept gekopieerd, plak het waar je wilt \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
+  }
+  function shopSheet(r, m) {
+    const f = m.n / (r.servings || 1);
+    const skip = new Set(m.have);
+    const body = document.createElement("div");
+    let s;
+    const draw2 = () => {
+      const n = r.ingredients.length - skip.size;
+      body.innerHTML = `<p class="sheet-text">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
+      <div class="group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
+        <span class="check" aria-hidden="true">${icon("check")}</span><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
+      <button class="btn primary block" data-add ${n ? "" : "disabled"}>${icon("cart")}Zet ${plural(n, "ding", "dingen")} op de lijst</button>`;
+      $$(".pick", body).forEach((b) => b.onclick = () => {
+        const i = Number(b.dataset.i);
+        skip.has(i) ? skip.delete(i) : skip.add(i);
+        haptic();
+        const top = s.body.parentElement.scrollTop;
+        draw2();
+        s.body.parentElement.scrollTop = top;
+      });
+      $("[data-add]", body).onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [...skip] } });
+          state.shopping = res.list;
+          refreshBadge();
+          s.close();
+          toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`, { action: "Bekijk", run: () => go("#/boodschappen") });
+        } catch (ex) {
+          toast(ex.message);
+          e.currentTarget.disabled = false;
+        }
+      };
+    };
+    draw2();
+    s = openSheet({ title: "Op de lijst", body });
+  }
+  function cookedSheet(r, onSaved) {
+    let rating = 0;
+    const body = document.createElement("div");
+    body.innerHTML = `<p class="sheet-text">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
+    <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
+    <label class="field"><span>Notitie voor de volgende keer</span><textarea rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
+    <div class="btn-row"><button class="btn small" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <div class="picked" hidden></div>
+    <button class="btn primary block" data-save>${icon("check")}Zet in kooklog</button>`;
+    const s = openSheet({ title: "Gemaakt", body });
+    let photo = null;
+    const picked = $(".picked", body);
+    $("[data-photo]", body).onclick = async () => {
+      photo = await pickFile();
+      picked.hidden = !photo;
+      if (photo) {
+        picked.innerHTML = `<img alt=""><span>${esc(photo.name)}</span><button class="round plain" type="button" aria-label="Haal foto weg">${icon("x")}</button>`;
+        $("img", picked).src = URL.createObjectURL(photo);
+        $("button", picked).onclick = () => {
+          photo = null;
+          picked.hidden = true;
+        };
+      }
+    };
+    const stars = $$("[data-s]", body);
+    stars.forEach((b) => b.onclick = () => {
+      rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s);
+      haptic();
+      stars.forEach((x) => {
+        const on = Number(x.dataset.s) <= rating;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-checked", Number(x.dataset.s) === rating);
+      });
+    });
+    $("[data-save]", body).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const fd = new FormData();
+        fd.append("rating", rating);
+        fd.append("note", $("textarea", body).value);
+        if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
+        const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd });
+        s.close();
+        onSaved(u);
+        toast("Staat in het kooklog \u2713");
+      } catch (ex) {
+        toast(ex.message);
+        e.currentTarget.disabled = false;
+      }
+    };
+  }
+  function editSheet(r) {
+    const body = document.createElement("form");
+    body.innerHTML = `
+    <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <div class="two">
+      <label class="field"><span>Soort</span><select name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
+      <label class="field"><span>Soort gerecht</span><select name="category">${[.../* @__PURE__ */ new Set([...r.category ? [r.category] : [""], ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies\u2026")}</option>`).join("")}</select></label>
+    </div>
+    <datalist id="cats">${["ontbijt", "lunch", "hoofdgerecht", "bijgerecht", "voorgerecht", "dessert", "snack", "saus", "cocktail", "mocktail", "koffie", "bakken"].map((c) => `<option value="${c}">`).join("")}</datalist>
+    <label class="field"><span>Waar vandaan</span><input name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
+    <div class="two">
+      <label class="field"><span>Voor hoeveel</span><input name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
+      <label class="field"><span>Minuten</span><input name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
+    </div>
+    <label class="field"><span>Ingredi\xEBnten</span><textarea name="ingredients" rows="7" placeholder="E\xE9n per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>E\xE9n per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
+    <label class="field"><span>Bereiding</span><textarea name="steps" rows="7" placeholder="E\xE9n stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
+    <label class="field"><span>Verhaal of herinnering</span><textarea name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
+    <label class="field"><span>Labels</span><input name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
+    body.kind.value = r.kind;
+    body.onsubmit = (e) => e.preventDefault();
+    const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
+    let timer, pending = false;
+    const collect = () => ({
+      title: body.title.value,
+      kind: body.kind.value,
+      category: body.category.value,
+      origin: body.origin.value,
+      servings: body.servings.value,
+      minutes: body.minutes.value,
+      story: body.story.value,
+      ingredients: body.ingredients.value.split("\n").map((l) => lineToIng(l, r.ingredients)).filter(Boolean),
+      steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
+      tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean)
+    });
+    const save2 = async () => {
+      pending = false;
+      s.saved.textContent = "Bewaren\u2026";
+      try {
+        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: collect() });
+        Object.assign(r, u);
+        replaceRecipe(r);
+        memory.delete(r.id);
+        s.saved.textContent = "Bewaard \u2713";
+      } catch (ex) {
+        s.saved.textContent = "Niet bewaard";
+        toast(ex.message);
+      }
+    };
+    const flush = () => {
+      clearTimeout(timer);
+      const p = pending ? save2() : Promise.resolve();
+      p.then(() => {
+        if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
+      });
+    };
+    body.addEventListener("input", () => {
+      pending = true;
+      s.saved.textContent = "";
+      clearTimeout(timer);
+      timer = setTimeout(save2, 700);
+    });
+  }
+
+  // public/js/views/list.js
+  var originOf = (r) => r.origin.split(",")[0].trim();
+  var withFlag = (o) => flag(o) ? `${flag(o)} ${o}` : o;
+  var DIETS = [["vegetarisch", "Vegetarisch"], ["vegan", "Vegan"], ["glutenvrij", "Glutenvrij"], ["lactosevrij", "Lactosevrij"], ["snel", "Binnen 30 min"]];
+  var hasDiet = (r, k) => k === "snel" ? r.minutes > 0 && r.minutes <= 30 : r.tags.includes(k) || k === "vegetarisch" && r.tags.includes("vegan");
+  var meta = (r) => [withFlag(originOf(r)), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" \xB7 ");
+  var placeholder = (r, cls = "") => `<div class="noimg ${cls}" style="--h:${hue(r.title)}">${icon(kindIcon(r))}</div>`;
+  function cardHtml(r, { badge = false, feature = false } = {}) {
+    const img = r.thumb_url ? `<img src="${r.thumb_url}" alt="" loading="lazy" decoding="async">` : placeholder(r);
+    const m = momentOf(r);
+    return `<a class="card${feature ? " feature" : ""}" href="#recept" data-go="#/recept/${r.id}"><div class="ph">${img}${badge ? `<span class="moment-tag">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
+    <div class="t">${esc(r.title)}</div>
+    <div class="m">${r.rating ? `<span class="rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
+  }
+  function matches(r) {
+    const q = state.q.trim().toLowerCase();
+    if (state.moment && momentOf(r).id !== state.moment) return false;
+    if (state.fav && !r.favorite) return false;
+    if (state.origin && originOf(r) !== state.origin) return false;
+    if (state.diet && !hasDiet(r, state.diet)) return false;
+    if (!q) return true;
+    const hay = [r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" ").toLowerCase();
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  }
+  function renderList() {
+    const all = state.recipes;
+    const origins = [...new Set(all.map(originOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl"));
+    if (state.origin && !origins.includes(state.origin)) state.origin = "";
+    const diets = DIETS.filter(([k]) => all.some((r) => hasDiet(r, k)));
+    if (state.diet && !diets.some(([k]) => k === state.diet)) state.diet = "";
+    const count = (id) => all.filter((r) => momentOf(r).id === id).length;
+    const now = nowMoment();
+    const sub = all.length ? [plural(all.length, "recept", "recepten"), origins.length > 1 ? `${origins.length} landen en plekken` : ""].filter(Boolean).join(" \xB7 ") : "";
+    const initial = state.me.name ? esc(state.me.name.slice(0, 1).toUpperCase()) : icon("person");
+    shell("recepten", `<header class="topbar">
+      <button class="round avatar" data-me aria-label="Menu">${initial}</button>
+      <span class="small-title">Recepten</span>
+      <button class="round" data-new aria-label="Nieuw recept">${icon("plus")}</button></header>
+    <h1 class="large-title">${greeting()}${state.me.name ? `, ${esc(state.me.name)}` : ""}</h1>
+    ${sub ? `<p class="subtitle">${esc(sub)}</p>` : ""}
+    ${all.length ? `<label class="search">${icon("search")}<span class="sr">Zoek</span><input type="search" enterkeyhint="search" placeholder="Zoek op naam, land, ingredi\xEBnt" value="${esc(state.q)}"></label>
+    <div class="moments" role="group" aria-label="Moment van de dag"></div>
+    <div class="filters" role="group" aria-label="Filter"></div>` : ""}
+    <div id="list"></div>`);
+    const drawFilters = () => {
+      const rail = $(".moments", app), box = $(".filters", app);
+      if (!box) return;
+      rail.innerHTML = MOMENTS.map((m) => `<button class="moment" data-m="${m.id}" aria-pressed="${state.moment === m.id}" ${count(m.id) ? "" : "disabled"}>
+      ${icon(m.icon)}<span class="l">${m.label}</span><span class="c">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
+      $$("[data-m]", rail).forEach((b) => b.onclick = () => {
+        state.moment = state.moment === b.dataset.m ? "" : b.dataset.m;
+        drawFilters();
+        drawGrid();
+      });
+      box.innerHTML = `<button class="chip" data-fav aria-pressed="${state.fav}">${icon("heart")}Favorieten</button>` + diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet === k}">${l}</button>`).join("") + (origins.length ? `<span class="chip-sep"></span>` + origins.map((o) => `<button class="chip" data-o="${esc(o)}" aria-pressed="${state.origin === o}">${flag(o) ? `<span class="flag">${flag(o)}</span>` : icon("pin")}${esc(o)}</button>`).join("") : "");
+      $("[data-fav]", box).onclick = () => {
+        state.fav = !state.fav;
+        drawFilters();
+        drawGrid();
+      };
+      $$("[data-d]", box).forEach((b) => b.onclick = () => {
+        state.diet = state.diet === b.dataset.d ? "" : b.dataset.d;
+        drawFilters();
+        drawGrid();
+      });
+      $$("[data-o]", box).forEach((b) => b.onclick = () => {
+        state.origin = state.origin === b.dataset.o ? "" : b.dataset.o;
+        drawFilters();
+        drawGrid();
+      });
+    };
+    const shelves = () => {
+      const order = [now, ...MOMENTS.filter((m) => m.id !== now.id)];
+      return order.map((m) => {
+        const items = all.filter((r) => momentOf(r).id === m.id);
+        if (!items.length) return "";
+        const first = m.id === now.id;
+        return `<section class="shelf${first ? " first" : ""}" aria-label="${m.label}">
+        <div class="shelf-head"><h2>${icon(m.icon)}${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2><button class="link" data-all="${m.id}">Alles (${items.length})</button></div>
+        <div class="shelf-row">${items.slice(0, 12).map((r) => cardHtml(r, { feature: first })).join("")}</div></section>`;
+      }).join("");
+    };
+    const drawGrid = () => {
+      const list = all.filter(matches);
+      const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
+      const picked = MOMENTS.find((m) => m.id === state.moment);
+      $("#list").innerHTML = all.length === 0 ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn primary" data-new>Eerste recept</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Probeer een ander woord of filter, of vraag het de chef.</p><button class="btn" data-ask>Vraag de chef</button></div>` : `<div class="result-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span>${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
+           <div class="grid">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>`;
+      $$("#list [data-new]").forEach((b) => b.onclick = newRecipeSheet);
+      $$("#list [data-all]").forEach((b) => b.onclick = () => {
+        state.moment = b.dataset.all;
+        drawFilters();
+        drawGrid();
+        window.scrollTo({ top: 0 });
+      });
+      $("#list [data-clear]")?.addEventListener("click", () => {
+        Object.assign(state, { moment: "", fav: false, origin: "", diet: "", q: "" });
+        const inp = $(".search input", app);
+        if (inp) inp.value = "";
+        drawFilters();
+        drawGrid();
+      });
+      $("#list [data-ask]")?.addEventListener("click", () => {
+        state.chefDraft = state.q;
+        go("#/chef");
+      });
+    };
+    drawFilters();
+    drawGrid();
+    $(".topbar [data-new]").onclick = newRecipeSheet;
+    $("[data-me]").onclick = (e) => openMenu(e.currentTarget, [
+      { header: state.me.name ? `Hallo ${state.me.name}` : "Ons receptenboek" },
+      { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
+      installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp }
+    ]);
+    const s = $(".search input", app);
+    if (s) s.oninput = () => {
+      state.q = s.value;
+      drawGrid();
+    };
+  }
+  function installApp() {
+    requestInstall().then((res) => {
+      if (res === "installed") toast("De app wordt ge\xEFnstalleerd \u2713");
+      else if (res !== "cancelled") toast("Installeren lukt hier niet. Kies in Claude: Install as app.", { ms: 5e3 });
+    }, () => toast("Installeren lukt hier niet. Kies in Claude: Install as app.", { ms: 5e3 }));
+  }
+  function profileSheet() {
+    const body = document.createElement("div");
+    body.innerHTML = `<label class="field"><span>Goed om te weten voor de chef</span>
+    <textarea name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Imme eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
+    <small>De chef houdt hier altijd rekening mee. Jullie delen deze notitie.</small></label>`;
+    const s = openSheet({ title: "Over ons", left: "Klaar", body, focus: true, onClose: () => flush() });
+    const ta = $("textarea", body);
+    let timer, dirty = false;
+    const save2 = async () => {
+      dirty = false;
+      s.saved.textContent = "Bewaren\u2026";
+      try {
+        await api("/api/settings/notes", { method: "PUT", json: { notes: ta.value } });
+        state.me.notes = ta.value.trim();
+        s.saved.textContent = "Bewaard \u2713";
+      } catch (ex) {
+        s.saved.textContent = "Niet bewaard";
+        toast(ex.message);
+      }
+    };
+    const flush = () => {
+      clearTimeout(timer);
+      if (dirty) save2();
+    };
+    ta.oninput = () => {
+      dirty = true;
+      s.saved.textContent = "";
+      clearTimeout(timer);
+      timer = setTimeout(save2, 700);
+    };
+  }
+  var looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
+  function newRecipeSheet() {
+    const body = document.createElement("div");
+    body.innerHTML = `
+    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
+    <div class="btn-row">
+      <button class="btn small mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
+      <button class="btn small" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
+      <button class="btn small" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
+    </div>
+    <div class="picked" hidden></div>
+    <div class="error" aria-live="assertive"></div>
+    <button class="btn primary block" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
+    <div class="center"><button class="link" data-self>Of vul het zelf in</button></div>`;
+    const s = openSheet({ title: "Nieuw recept", body, focus: true });
+    const text = $("textarea", body), err = $(".error", body), picked = $(".picked", body), read = $("[data-read]", body);
+    let photo = null;
+    attachMic($(".mic", body), text);
+    let mode = "recept";
+    const label = () => {
+      $("span", read).textContent = photo && mode === "gerecht" ? "Herken en maak het recept" : "Maak er een recept van";
+    };
+    $$("[data-photo]", body).forEach((b) => b.onclick = () => {
+      const inp = document.createElement("input");
+      inp.type = "file";
+      inp.accept = "image/*";
+      inp.onchange = () => {
+        photo = inp.files[0] || null;
+        picked.hidden = !photo;
+        mode = b.dataset.photo;
+        if (photo) {
+          picked.innerHTML = `<img alt=""><span>${mode === "gerecht" ? "Ik herken het gerecht of de ingredi\xEBnten" : esc(photo.name)}</span><button class="round plain" aria-label="Haal foto weg">${icon("x")}</button>`;
+          $("img", picked).src = URL.createObjectURL(photo);
+          $("button", picked).onclick = () => {
+            photo = null;
+            picked.hidden = true;
+            label();
+          };
+          if (mode === "gerecht") text.placeholder = "Wil je iets anders dan normaal? Bijv. 'zonder koriander' of 'vegetarisch'.";
+        }
+        label();
+      };
+      inp.click();
+    });
+    $("[data-self]", body).onclick = async () => {
+      s.close();
+      await createAndEdit({ title: "" });
+    };
+    read.onclick = async () => {
+      const value = text.value.trim();
+      if (!value && !photo) {
+        err.textContent = "Plak een recept, of kies een foto.";
+        return;
+      }
+      if (looksLikeUrl(value) && !photo) {
+        err.textContent = "Een link kan ik hier niet openen. Kopieer de tekst van het recept en plak die.";
+        return;
+      }
+      if (!state.me.ai) {
+        err.textContent = "De chef is hier niet beschikbaar. Vul het zelf in.";
+        return;
+      }
+      const label2 = read.innerHTML;
+      read.disabled = true;
+      read.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
+      err.textContent = "";
+      try {
+        const fd = new FormData();
+        fd.append("text", value);
+        fd.append("mode", photo ? mode : "recept");
+        if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
+        const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
+        replaceRecipe(r);
+        s.close();
+        go(`#/recept/${r.id}`);
+        toast("Recept staat in jullie boek \u2713");
+      } catch (ex) {
+        err.textContent = ex.message;
+        read.disabled = false;
+        read.innerHTML = label2;
+      }
+    };
+  }
+  async function createAndEdit(draft) {
+    const r = await api("/api/recipes", { json: { ...draft, title: draft.title || "Nieuw recept" } });
+    replaceRecipe(r);
+    go(`#/recept/${r.id}`);
+    setTimeout(() => editSheet(r), 200);
+    return r;
+  }
+
+  // public/js/views/chef.js
+  var scrollToEnd = (smooth = true) => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth && !reducedMotion() ? "smooth" : "auto" }));
+  function suggestions() {
+    const own = state.recipes.slice(0, 40);
+    const pick = own.length ? own[Math.floor(Math.random() * own.length)] : null;
+    return [
+      "Ik wil vanavond pasta maken voor 2",
+      pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
+      "Wat kan ik maken met avocado en ei?",
+      "Iets Thais dat binnen 30 minuten klaar is"
+    ];
+  }
+  var synth = () => window.speechSynthesis || null;
+  var dutchVoice = () => {
+    try {
+      return synth()?.getVoices().find((v) => v.lang?.toLowerCase().startsWith("nl")) || null;
+    } catch {
+      return null;
+    }
+  };
+  try {
+    synth()?.getVoices();
+  } catch {
+  }
+  var plainText = (t) => t.replace(/\*\*/g, "").replace(/^#{1,4}\s+/gm, "").replace(/^[-•*]\s+/gm, "").trim();
+  var readAloud = true;
+  try {
+    readAloud = localStorage.getItem("rb_read_aloud") !== "0";
+  } catch {
+  }
+  var talkSession = null;
+  var stopTalking = () => talkSession?.stop();
+  async function renderChef() {
+    talkSession?.stop();
+    if (!state.chat) state.chat = await api("/api/chat").catch(() => []);
+    const ai = state.me.ai;
+    let photo = null, busy = false;
+    shell("chef", `<header class="topbar"><span class="round-space"></span><span class="small-title">Chef</span>
+      ${state.chat.length ? `<button class="link" data-reset>Nieuw gesprek</button>` : `<span class="round-space"></span>`}</header>
+    <h1 class="large-title">Chef</h1>
+    <div class="chat" id="chat" aria-live="polite"></div>
+    <div class="composer">
+      <div class="composer-extra" id="extra"></div>
+      <form>
+        <button type="button" class="round" data-photo aria-label="Foto meesturen" ${ai ? "" : "hidden"}>${icon("camera")}</button>
+        <label class="sr" for="msg">Bericht aan de chef</label>
+        <div class="input-wrap"><textarea id="msg" rows="1" enterkeyhint="send" placeholder="${ai ? "Wat wil je maken?" : "De chef werkt alleen in Claude"}" ${ai ? "" : "disabled"}></textarea>
+          <button type="button" class="round plain mic" aria-label="Inspreken" aria-pressed="false">${icon("mic")}</button></div>
+        <button class="round send" aria-label="Stuur" disabled>${icon("up")}</button></form></div>`);
+    const chat2 = $("#chat"), form = $(".composer form"), ta = $("#msg"), send = $(".send"), extra = $("#extra");
+    const drawExtra = () => {
+      const ctx = state.chefContext;
+      extra.innerHTML = (canTalk ? talk ? `<span class="chip ctx talk on"><i class="pulse"></i>Ik luister. Praat maar.<button aria-label="Stop gesprek" data-stoptalk>${icon("x")}</button></span>` + (dutchVoice() ? `<button class="chip talk" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "") : `<button class="chip talk" data-talk>${icon("wave")}Praat met de chef</button>` : "") + (ctx ? `<span class="chip ctx">${icon("book")}${esc(ctx.title)}<button aria-label="Niet over dit recept" data-noctx>${icon("x")}</button></span>` : "") + (photo ? `<span class="chip ctx"><img alt="">Foto<button aria-label="Haal foto weg" data-nophoto>${icon("x")}</button></span>` : "");
+      if (photo) $("img", extra).src = URL.createObjectURL(photo);
+      $("[data-talk]", extra)?.addEventListener("click", startTalk);
+      $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
+      $("[data-aloud]", extra)?.addEventListener("click", () => {
+        readAloud = !readAloud;
+        try {
+          localStorage.setItem("rb_read_aloud", readAloud ? "1" : "0");
+        } catch {
+        }
+        if (!readAloud) synth()?.cancel();
+        drawExtra();
+      });
+      $(".mic").hidden = !ai || !d || talk;
+      $("[data-noctx]", extra)?.addEventListener("click", () => {
+        state.chefContext = null;
+        drawExtra();
+      });
+      $("[data-nophoto]", extra)?.addEventListener("click", () => {
+        photo = null;
+        drawExtra();
+        sizeTa();
+      });
+    };
+    const drawAll = () => {
+      chat2.innerHTML = state.chat.length ? "" : `<div class="empty compact">${icon("chef")}<h2>Wat gaan we maken?</h2><p>Zeg wat je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
+      <div class="suggest">${suggestions().map((t) => `<button>${esc(t)}</button>`).join("")}</div>`;
+      state.chat.forEach((m) => chat2.append(bubble(m)));
+      $$(".suggest button", chat2).forEach((b) => b.onclick = () => {
+        ta.value = b.textContent;
+        submit();
+      });
+    };
+    const sizeTa = () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
+      send.disabled = busy || !ta.value.trim() && !photo;
+    };
+    ta.addEventListener("input", sizeTa);
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) {
+        e.preventDefault();
+        submit();
+      }
+    });
+    attachMic($(".mic"), ta);
+    const d = dictation(), canTalk = !!d && ai;
+    let talk = false, heard = "", quiet = null, muteUntil = 0, unsubs = [];
+    const speaking = () => !!synth()?.speaking || Date.now() < muteUntil;
+    const flush = () => {
+      clearTimeout(quiet);
+      if (!talk || busy) return;
+      const t = heard.trim();
+      if (!t) return;
+      heard = "";
+      ta.value = t;
+      submit();
+    };
+    const say = (text) => {
+      const ss = synth(), voice = dutchVoice();
+      if (!talk || !readAloud || !ss || !voice) return;
+      try {
+        ss.cancel();
+        const parts = plainText(text).split(/(?<=[.!?:])\s+|\n+/).map((p) => p.trim()).filter(Boolean).slice(0, 60);
+        parts.forEach((part, i) => {
+          const u = new SpeechSynthesisUtterance(part);
+          u.lang = voice.lang;
+          u.voice = voice;
+          if (i === parts.length - 1) u.onend = u.onerror = () => {
+            muteUntil = Date.now() + 700;
+          };
+          ss.speak(u);
+        });
+      } catch {
+      }
+    };
+    function startTalk() {
+      if (talk || !d) return;
+      talk = true;
+      heard = "";
+      unsubs = [
+        d.onPartial(({ text }) => {
+          if (!talk || speaking()) return;
+          clearTimeout(quiet);
+          if (!busy) {
+            ta.value = `${heard} ${text}`.trim();
+            sizeTa();
+          }
+        }),
+        d.onFinal(({ text }) => {
+          if (!talk || speaking()) return;
+          heard += text;
+          if (!busy) {
+            ta.value = heard.trim();
+            sizeTa();
+          }
+          clearTimeout(quiet);
+          quiet = setTimeout(flush, 1500);
+        }),
+        d.onState(({ state: st }) => {
+          if (st === "idle" && talk) stopTalk(false);
+        })
+      ];
+      d.start({ language: "nl" }).catch((e) => {
+        if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app.");
+        else if (e?.code !== "stopped" && e?.code !== "dismissed") toast("De microfoon start niet. Probeer het nog eens.");
+        stopTalk(false);
+      });
+      drawExtra();
+      sizeTa();
+    }
+    function stopTalk(tell = true) {
+      if (!talk) return;
+      talk = false;
+      clearTimeout(quiet);
+      unsubs.forEach((u) => u());
+      unsubs = [];
+      try {
+        synth()?.cancel();
+      } catch {
+      }
+      if (tell) d.stop().catch(() => {
+      });
+      if (document.contains(extra)) {
+        drawExtra();
+        sizeTa();
+      }
+    }
+    talkSession = { stop: () => stopTalk() };
+    $("[data-photo]").onclick = async () => {
+      const f = await pickFile();
+      if (f) {
+        photo = f;
+        drawExtra();
+        sizeTa();
+      }
+    };
+    const submit = async () => {
+      const message = ta.value.trim();
+      if (busy || !message && !photo) return;
+      busy = true;
+      ta.value = "";
+      sizeTa();
+      if (!state.chat.length) chat2.innerHTML = "";
+      const sentPhoto = photo, ctx = state.chefContext;
+      photo = null;
+      drawExtra();
+      const mine = { role: "user", content: message || "Kijk eens naar deze foto.", data: sentPhoto ? { photo: true } : null };
+      state.chat.push(mine);
+      chat2.append(bubble(mine));
+      const wait = document.createElement("div");
+      wait.className = "bubble assistant fade-in";
+      wait.innerHTML = `<span class="cheffing" role="status">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
+      chat2.append(wait);
+      scrollToEnd();
+      const fail2 = (msg) => {
+        state.chat.pop();
+        wait.remove();
+        chat2.lastElementChild?.remove();
+        toast(msg);
+        ta.value = message;
+        photo = sentPhoto;
+        drawExtra();
+        if (!state.chat.length) drawAll();
+      };
+      try {
+        const pinned = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
+        const answer = await chefTurn({
+          message,
+          recipeId: ctx?.id ?? null,
+          photo: sentPhoto ? await shrinkPhoto(sentPhoto, 1600) : null,
+          onText: (text) => {
+            const stick = pinned();
+            wait.innerHTML = md(text);
+            if (stick) scrollToEnd(false);
+          }
+        });
+        state.chat.push(answer);
+        wait.replaceWith(bubble(answer, false));
+        say(answer.content);
+        if (!$("[data-reset]")) $(".topbar .round-space:last-child")?.replaceWith(Object.assign(document.createElement("button"), { className: "link", textContent: "Nieuw gesprek", onclick: reset }));
+      } catch (ex) {
+        fail2(ex.message);
+      }
+      busy = false;
+      sizeTa();
+      scrollToEnd();
+      if (talk && heard.trim()) {
+        ta.value = heard.trim();
+        sizeTa();
+        quiet = setTimeout(flush, 1500);
+      }
+    };
+    const reset = async () => {
+      try {
+        await api("/api/chat", { method: "DELETE" });
+      } catch (ex) {
+        return toast(ex.message);
+      }
+      state.chat = [];
+      state.chefContext = null;
+      renderChef();
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      submit();
+    };
+    $("[data-reset]")?.addEventListener("click", reset);
+    drawAll();
+    drawExtra();
+    if (state.chefDraft) {
+      ta.value = state.chefDraft;
+      state.chefDraft = "";
+    }
+    sizeTa();
+    scrollToEnd(false);
+    if (state.chefContext && matchMedia("(pointer: fine)").matches) ta.focus();
+  }
+  function bubble(m, animate = true) {
+    const el = document.createElement("div");
+    el.className = `bubble ${m.role}${animate ? " fade-in" : ""}`;
+    if (m.role === "user") {
+      el.textContent = m.content;
+      if (m.data?.photo) el.insertAdjacentHTML("afterbegin", `<span class="with-photo">${icon("photo")}Foto</span>`);
+      return el;
+    }
+    el.innerHTML = md(m.content);
+    const d = m.data || {};
+    if (d.shopping?.length || d.recipe) {
+      const card = document.createElement("div");
+      card.className = "chef-card";
+      if (d.recipe) card.innerHTML = `<div class="chef-card-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "gl." : "pers."}`, plural(d.recipe.ingredients.length, "ingredi\xEBnt", "ingredi\xEBnten")].filter(Boolean).join(" \xB7 ")}</span></div>`;
+      const acts = document.createElement("div");
+      acts.className = "acts";
+      if (d.shopping?.length) {
+        const b = document.createElement("button");
+        b.className = "btn small primary";
+        b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef" } });
+            refreshBadge();
+            toast("Op de boodschappenlijst \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
+            b.innerHTML = `${icon("check")}Op de lijst`;
+          } catch (ex) {
+            toast(ex.message);
+            b.disabled = false;
+          }
+        };
+        acts.append(b);
+      }
+      if (d.recipe) {
+        const b = document.createElement("button");
+        b.className = "btn small";
+        b.innerHTML = `${icon("book")}Bewaar recept`;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
+            toast("In jullie receptenboek \u2713");
+            b.innerHTML = `${icon("check")}Bekijk recept`;
+            b.disabled = false;
+            b.onclick = () => go(`#/recept/${r.id}`);
+          } catch (ex) {
+            toast(ex.message);
+            b.disabled = false;
+          }
+        };
+        acts.append(b);
+      }
+      card.append(acts);
+      el.append(card);
+    }
+    return el;
+  }
+
+  // public/js/views/shopping.js
+  async function loadShopping() {
+    try {
+      state.shopping = await api("/api/shopping");
+    } catch {
+    }
+  }
+  function splitItem(v) {
+    const m = v.trim().match(/^([\d.,½¼¾]+(?:\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|stuks?|pak(?:ken)?|blik(?:ken)?|fles(?:sen)?|zak(?:ken)?|bos(?:sen)?|x)(?=\s))?)\s+(.+)$/i);
+    return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: v.trim() };
+  }
+  function renderShopping() {
+    const order = state.me.aisles;
+    shell("boodschappen", `<header class="topbar"><span class="round-space"></span><span class="small-title">Boodschappen</span>
+      <button class="round" data-more aria-label="Meer">${icon("more")}</button></header>
+    <h1 class="large-title">Boodschappen</h1>
+    <div id="progress"></div>
+    <form class="add-row"><label class="sr" for="add">Voeg toe</label><input id="add" placeholder="Voeg iets toe, bijv. 2 citroenen" autocomplete="off" enterkeyhint="done"><button class="round filled" aria-label="Voeg toe">${icon("plus")}</button></form>
+    <div id="items"></div>`);
+    const row = (s) => `<div class="swipe" data-id="${s.id}"><div class="swipe-under">${icon("trash")}</div>
+    <div class="row item ${s.checked ? "done" : ""}"><button class="check" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name)}">${icon("check")}</button>
+      <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
+      <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
+    const draw2 = () => {
+      const open = state.shopping.filter((s) => !s.checked), done = state.shopping.filter((s) => s.checked);
+      const total = state.shopping.length;
+      const byAisle = {};
+      for (const s of open) (byAisle[s.aisle] ||= []).push(s);
+      $("#progress").innerHTML = total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
+      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      refreshBadge();
+      $("[data-more]").hidden = !total;
+      $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
+      $("[data-clear]")?.addEventListener("click", async () => {
+        try {
+          state.shopping = await api("/api/shopping", { method: "DELETE" });
+          draw2();
+        } catch (ex) {
+          toast(ex.message);
+        }
+      });
+      $$(".swipe").forEach(wire);
+    };
+    const remove = async (item) => {
+      state.shopping = state.shopping.filter((s) => s.id !== item.id);
+      draw2();
+      try {
+        await api(`/api/shopping/${item.id}`, { method: "DELETE" });
+      } catch (ex) {
+        toast(ex.message);
+        await loadShopping();
+        return draw2();
+      }
+      toast(`${item.name} weggehaald`, { action: "Zet terug", run: async () => {
+        try {
+          state.shopping = await api("/api/shopping", { json: { items: [item], source: item.source } });
+          draw2();
+        } catch (ex) {
+          toast(ex.message);
+        }
+      } });
+    };
+    function wire(el) {
+      const item = state.shopping.find((s) => s.id == el.dataset.id), face = $(".row", el), check = $(".check", el);
+      check.onclick = async () => {
+        item.checked = !item.checked;
+        haptic();
+        check.setAttribute("aria-checked", item.checked);
+        face.classList.toggle("done", item.checked);
+        try {
+          await api(`/api/shopping/${item.id}`, { method: "PATCH", json: { checked: item.checked } });
+        } catch (ex) {
+          item.checked = !item.checked;
+          toast(ex.message);
+        }
+        setTimeout(draw2, 320);
+      };
+      $("[data-del]", el).onclick = () => remove(item);
+      $("[data-edit]", el).onclick = () => {
+        if (!moved) editItem(item, draw2, remove);
+      };
+      const vt = velocityTracker();
+      let start2 = null, dragging = false, moved = false, base = 0;
+      const pos = spring((x) => {
+        face.style.transform = x ? `translate3d(${x}px,0,0)` : "";
+        el.classList.toggle("armed", x < -el.offsetWidth * 0.4);
+      }, { damping: 1, response: 0.3 });
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") return;
+        start2 = { x: e.clientX, y: e.clientY, id: e.pointerId };
+        dragging = false;
+        moved = false;
+        vt.reset();
+        vt.add(e.clientX, 0, e.timeStamp);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (!start2) return;
+        const dx = e.clientX - start2.x, dy = e.clientY - start2.y;
+        if (!dragging) {
+          if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) {
+            start2 = null;
+            return;
+          }
+          if (Math.abs(dx) < 10) return;
+          dragging = moved = true;
+          base = pos.value - dx;
+          el.setPointerCapture(start2.id);
+          el.classList.add("swiping");
+        }
+        vt.add(e.clientX, 0, e.timeStamp);
+        const x = base + dx;
+        pos.set(x > 0 ? rubberband(x, el.offsetWidth, 0.2) : x);
+      });
+      const release = () => {
+        if (!start2) return;
+        start2 = null;
+        if (!dragging) return;
+        dragging = false;
+        const v = vt.get().x, landing = pos.value + project(v, 0.99);
+        if (v < 200 && landing < -el.offsetWidth * 0.4) {
+          haptic(12);
+          pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => remove(item));
+        } else pos.to(0, { velocity: v, damping: 0.85 }).then(() => el.classList.remove("swiping"));
+      };
+      el.addEventListener("pointerup", release);
+      el.addEventListener("pointercancel", release);
+    }
+    const f = $(".add-row");
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const input = $("#add"), v = input.value.trim();
+      if (!v) return;
+      const { name, amount } = splitItem(v);
+      input.value = "";
+      try {
+        state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } });
+        draw2();
+      } catch (ex) {
+        toast(ex.message);
+        input.value = v;
+      }
+      input.focus();
+    };
+    $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
+      { label: "Deel lijst", icon: "share", run: () => {
+        const open = state.shopping.filter((s) => !s.checked);
+        const text = order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length).map(([a, l]) => `${a}
+${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
+        navigator.clipboard.writeText(text).then(() => toast("Lijst gekopieerd \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
+      } },
+      { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({
+        title: "Wis lijst",
+        text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.",
+        action: "Wis hele lijst",
+        onConfirm: async () => {
+          try {
+            state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
+            draw2();
+          } catch (ex) {
+            toast(ex.message);
+          }
+        }
+      }) }
+    ]);
+    draw2();
+    return draw2;
+  }
+  function editItem(item, redraw, onRemove) {
+    const body = document.createElement("form");
+    body.innerHTML = `<label class="field"><span>Wat</span><input name="name" value="${esc(item.name)}" autocomplete="off"></label>
+    <label class="field"><span>Hoeveel</span><input name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>
+    <label class="field"><span>Gangpad</span><select name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
+    body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
+    const save2 = async (close) => {
+      const name = body.name.value.trim();
+      if (!name) return;
+      try {
+        const patch = { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+        await api(`/api/shopping/${item.id}`, { method: "PATCH", json: patch });
+        Object.assign(item, patch);
+        close();
+        redraw();
+      } catch (ex) {
+        toast(ex.message);
+      }
+    };
+    body.onsubmit = (e) => {
+      e.preventDefault();
+      save2(s.close);
+    };
+    const s = openSheet({ title: "Wijzig", right: "Bewaar", body, onRight: save2 });
+    $("[data-remove]", body).onclick = () => {
+      s.close();
+      onRemove(item);
+    };
+  }
+
+  // public/app.js
+  var scrollMemory = {};
+  var lastHash = "";
+  var redrawShopping = null;
+  async function route() {
+    if (!state.me) return;
+    closeSheet();
+    closeCook();
+    stopTalking();
+    document.querySelector(".menu")?.remove();
+    scrollMemory[lastHash] = scrollY;
+    const h = currentHash();
+    lastHash = h;
+    redrawShopping = null;
+    const [, page, id] = h.split("/");
+    if (page === "recept" && id) {
+      await renderRecipe(id);
+      window.scrollTo(0, 0);
+    } else if (page === "chef") await renderChef();
+    else if (page === "boodschappen") {
+      redrawShopping = renderShopping();
+      window.scrollTo(0, 0);
+    } else {
+      renderList();
+      requestAnimationFrame(() => window.scrollTo(0, scrollMemory[h] || 0));
+    }
+  }
+  addEventListener("rb-route", route);
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest?.("a[data-go]");
+    if (a) {
+      e.preventDefault();
+      go(a.dataset.go);
+    }
+  });
+  onChange(async (topic) => {
+    if (!state.me) return;
+    const page = currentHash().split("/")[1];
+    if (topic === "status") return setOnline();
+    if (topic === "settings") {
+      state.me.notes = chefNotes();
+      return;
+    }
+    if (topic === "shopping") {
+      state.shopping = await api("/api/shopping");
+      refreshBadge();
+      if (page === "boodschappen") redrawShopping?.();
+    }
+    if (topic === "recipes") {
+      state.recipes = await api("/api/recipes");
+      if (page === "recepten" && !document.querySelector(".sheet")) {
+        const y = scrollY;
+        renderList();
+        window.scrollTo(0, y);
+      }
+    }
+  });
+  var setOnline = () => document.body.classList.toggle("offline", !navigator.onLine || !status.fresh);
+  addEventListener("online", setOnline);
+  addEventListener("offline", setOnline);
+  async function boot() {
+    app.innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" width="84" height="84"><h2>Ons receptenboek</h2><p class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></p></div></div>`;
+    $(".logo", app).src = ICON;
+    const me2 = await start();
+    [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]);
+    state.me = me2;
+    setOnline();
+    route();
+  }
+  var ICON = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9f0a"/><stop offset="1" stop-color="#ff375f"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M176 300v86h160v-86"/><path d="M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z"/><path d="M176 344h160"/></g></svg>`);
+  boot();
+})();
+
+</script>

@@ -1,6 +1,7 @@
 // The chef: say what you feel like, get the steps and a shopping list.
 // The answer appears while it is being written.
-import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFile, clientId, replaceRecipe, plural } from "../core.js";
+import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFile, replaceRecipe, plural } from "../core.js";
+import { chefTurn, dictation } from "../backend.js";
 import { shell, go, refreshBadge } from "../shell.js";
 import { reducedMotion } from "../motion.js";
 
@@ -18,7 +19,19 @@ function suggestions() {
   ];
 }
 
+// ---------- reading aloud (the system's Dutch voice, when there is one) ----------
+const synth = () => window.speechSynthesis || null;
+const dutchVoice = () => { try { return synth()?.getVoices().find((v) => v.lang?.toLowerCase().startsWith("nl")) || null; } catch { return null; } };
+try { synth()?.getVoices(); } catch { /* voices load in the background */ }
+const plainText = (t) => t.replace(/\*\*/g, "").replace(/^#{1,4}\s+/gm, "").replace(/^[-•*]\s+/gm, "").trim();
+let readAloud = true;
+try { readAloud = localStorage.getItem("rb_read_aloud") !== "0"; } catch { /* default on */ }
+
+let talkSession = null; // the hands-free conversation, if one is running
+export const stopTalking = () => talkSession?.stop();
+
 export async function renderChef() {
+  talkSession?.stop();
   if (!state.chat) state.chat = await api("/api/chat").catch(() => []);
   const ai = state.me.ai;
   let photo = null, busy = false;
@@ -31,16 +44,23 @@ export async function renderChef() {
       <form>
         <button type="button" class="round" data-photo aria-label="Foto meesturen" ${ai ? "" : "hidden"}>${icon("camera")}</button>
         <label class="sr" for="msg">Bericht aan de chef</label>
-        <div class="input-wrap"><textarea id="msg" rows="1" enterkeyhint="send" placeholder="${ai ? "Wat wil je maken?" : "De AI-chef staat nog uit"}" ${ai ? "" : "disabled"}></textarea>
+        <div class="input-wrap"><textarea id="msg" rows="1" enterkeyhint="send" placeholder="${ai ? "Wat wil je maken?" : "De chef werkt alleen in Claude"}" ${ai ? "" : "disabled"}></textarea>
           <button type="button" class="round plain mic" aria-label="Inspreken" aria-pressed="false">${icon("mic")}</button></div>
         <button class="round send" aria-label="Stuur" disabled>${icon("up")}</button></form></div>`);
   const chat = $("#chat"), form = $(".composer form"), ta = $("#msg"), send = $(".send"), extra = $("#extra");
 
   const drawExtra = () => {
     const ctx = state.chefContext;
-    extra.innerHTML = (ctx ? `<span class="chip ctx">${icon("book")}${esc(ctx.title)}<button aria-label="Niet over dit recept" data-noctx>${icon("x")}</button></span>` : "") +
+    extra.innerHTML = (canTalk ? (talk
+      ? `<span class="chip ctx talk on"><i class="pulse"></i>Ik luister. Praat maar.<button aria-label="Stop gesprek" data-stoptalk>${icon("x")}</button></span>` +
+        (dutchVoice() ? `<button class="chip talk" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "")
+      : `<button class="chip talk" data-talk>${icon("wave")}Praat met de chef</button>`) : "") + (ctx ? `<span class="chip ctx">${icon("book")}${esc(ctx.title)}<button aria-label="Niet over dit recept" data-noctx>${icon("x")}</button></span>` : "") +
       (photo ? `<span class="chip ctx"><img alt="">Foto<button aria-label="Haal foto weg" data-nophoto>${icon("x")}</button></span>` : "");
     if (photo) $("img", extra).src = URL.createObjectURL(photo);
+    $("[data-talk]", extra)?.addEventListener("click", startTalk);
+    $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
+    $("[data-aloud]", extra)?.addEventListener("click", () => { readAloud = !readAloud; try { localStorage.setItem("rb_read_aloud", readAloud ? "1" : "0"); } catch { /* fine */ } if (!readAloud) synth()?.cancel(); drawExtra(); });
+    $(".mic").hidden = !ai || !d || talk;
     $("[data-noctx]", extra)?.addEventListener("click", () => { state.chefContext = null; drawExtra(); });
     $("[data-nophoto]", extra)?.addEventListener("click", () => { photo = null; drawExtra(); sizeTa(); });
   };
@@ -54,7 +74,57 @@ export async function renderChef() {
   ta.addEventListener("input", sizeTa);
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); } });
   attachMic($(".mic"), ta);
-  if (!ai) $(".mic").hidden = true;
+
+  // Hands-free: the microphone stays on. A pause sends what you said, the chef
+  // answers (aloud if you like), and you can simply talk again.
+  const d = dictation(), canTalk = !!d && ai;
+  let talk = false, heard = "", quiet = null, muteUntil = 0, unsubs = [];
+  const speaking = () => !!synth()?.speaking || Date.now() < muteUntil; // never listen to our own voice
+  const flush = () => {
+    clearTimeout(quiet);
+    if (!talk || busy) return;
+    const t = heard.trim(); if (!t) return;
+    heard = ""; ta.value = t; submit();
+  };
+  const say = (text) => {
+    const ss = synth(), voice = dutchVoice();
+    if (!talk || !readAloud || !ss || !voice) return;
+    try {
+      ss.cancel();
+      const parts = plainText(text).split(/(?<=[.!?:])\s+|\n+/).map((p) => p.trim()).filter(Boolean).slice(0, 60);
+      parts.forEach((part, i) => {
+        const u = new SpeechSynthesisUtterance(part); u.lang = voice.lang; u.voice = voice;
+        if (i === parts.length - 1) u.onend = u.onerror = () => { muteUntil = Date.now() + 700; };
+        ss.speak(u);
+      });
+    } catch { /* silent is fine */ }
+  };
+  function startTalk() {
+    if (talk || !d) return;
+    talk = true; heard = "";
+    unsubs = [
+      d.onPartial(({ text }) => { if (!talk || speaking()) return; clearTimeout(quiet); if (!busy) { ta.value = `${heard} ${text}`.trim(); sizeTa(); } }),
+      d.onFinal(({ text }) => {
+        if (!talk || speaking()) return;
+        heard += text; if (!busy) { ta.value = heard.trim(); sizeTa(); }
+        clearTimeout(quiet); quiet = setTimeout(flush, 1500);
+      }),
+      d.onState(({ state: st }) => { if (st === "idle" && talk) stopTalk(false); }),
+    ];
+    d.start({ language: "nl" }).catch((e) => {
+      if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app."); else if (e?.code !== "stopped" && e?.code !== "dismissed") toast("De microfoon start niet. Probeer het nog eens.");
+      stopTalk(false);
+    });
+    drawExtra(); sizeTa();
+  }
+  function stopTalk(tell = true) {
+    if (!talk) return;
+    talk = false; clearTimeout(quiet); unsubs.forEach((u) => u()); unsubs = [];
+    try { synth()?.cancel(); } catch { /* fine */ }
+    if (tell) d.stop().catch(() => {});
+    if (document.contains(extra)) { drawExtra(); sizeTa(); }
+  }
+  talkSession = { stop: () => stopTalk() };
   $("[data-photo]").onclick = async () => { const f = await pickFile(); if (f) { photo = f; drawExtra(); sizeTa(); } };
 
   const submit = async () => {
@@ -66,36 +136,21 @@ export async function renderChef() {
     const mine = { role: "user", content: message || "Kijk eens naar deze foto.", data: sentPhoto ? { photo: true } : null };
     state.chat.push(mine); chat.append(bubble(mine));
     const wait = document.createElement("div"); wait.className = "bubble assistant fade-in";
-    wait.innerHTML = `<span class="typing" role="status" aria-label="Chef denkt na"><i></i><i></i><i></i></span>`;
+    wait.innerHTML = `<span class="cheffing" role="status">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
     chat.append(wait); scrollToEnd();
     const fail = (msg) => { state.chat.pop(); wait.remove(); chat.lastElementChild?.remove(); toast(msg); ta.value = message; photo = sentPhoto; drawExtra(); if (!state.chat.length) drawAll(); };
     try {
-      const fd = new FormData(); fd.append("message", message);
-      if (ctx) fd.append("recipe_id", ctx.id);
-      if (sentPhoto) fd.append("photo", await shrinkPhoto(sentPhoto, 1600));
-      const res = await fetch("/api/chat", { method: "POST", body: fd, credentials: "same-origin", headers: { "X-Client-Id": clientId } });
-      if (!res.ok || !res.body) { const d = await res.json().catch(() => ({})); throw new Error(d.error || "De chef is even weg. Probeer het zo nog eens."); }
-      // Lines of JSON: text so far while writing, then the finished answer.
-      const reader = res.body.getReader(), dec = new TextDecoder();
-      let buf = "", answer = null, error = null;
       const pinned = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buf += dec.decode(value, { stream: true });
-        const lines = buf.split("\n"); buf = lines.pop();
-        for (const line of lines.filter(Boolean)) {
-          const ev = JSON.parse(line);
-          if (ev.t === "text" && ev.text) { const stick = pinned(); wait.innerHTML = md(ev.text); if (stick) scrollToEnd(false); }
-          else if (ev.t === "done") answer = ev.message;
-          else if (ev.t === "error") error = ev.error;
-        }
-      }
-      if (!answer) throw new Error(error || "De chef is even weg. Probeer het zo nog eens.");
+      const answer = await chefTurn({
+        message, recipeId: ctx?.id ?? null, photo: sentPhoto ? await shrinkPhoto(sentPhoto, 1600) : null,
+        onText: (text) => { const stick = pinned(); wait.innerHTML = md(text); if (stick) scrollToEnd(false); },
+      });
       state.chat.push(answer); wait.replaceWith(bubble(answer, false));
+      say(answer.content);
       if (!$("[data-reset]")) $(".topbar .round-space:last-child")?.replaceWith(Object.assign(document.createElement("button"), { className: "link", textContent: "Nieuw gesprek", onclick: reset }));
-    } catch (ex) { fail(ex.message === "Failed to fetch" ? "Geen verbinding. Probeer het zo nog eens." : ex.message); }
+    } catch (ex) { fail(ex.message); }
     busy = false; sizeTa(); scrollToEnd();
+    if (talk && heard.trim()) { ta.value = heard.trim(); sizeTa(); quiet = setTimeout(flush, 1500); } // said while the chef was writing
   };
   const reset = async () => { try { await api("/api/chat", { method: "DELETE" }); } catch (ex) { return toast(ex.message); } state.chat = []; state.chefContext = null; renderChef(); };
   form.onsubmit = (e) => { e.preventDefault(); submit(); };

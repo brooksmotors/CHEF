@@ -1,10 +1,12 @@
 // One recipe: photo, ingredients that scale, steps with timers, and the cooking log.
 import { $, $$, app, state, api, esc, icon, niceDate, plural, toast, haptic, shrinkPhoto, pickFile, replaceRecipe } from "../core.js";
 import { fmtNum, ingToLine, lineToIng, findTimers, fmtClock } from "../ingredients.js";
-import { shell, go, refreshBadge } from "../shell.js";
+import { shell, go, back, currentHash, refreshBadge } from "../shell.js";
 import { openSheet, openMenu, confirmSheet } from "../ui.js";
 import { startTimer, stopTimer, timerFor, onTimers } from "../timers.js";
 import { placeholder } from "./list.js";
+import { flag } from "../flags.js";
+import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
 
 const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
@@ -33,7 +35,7 @@ export async function renderRecipe(id) {
     <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1>${esc(r.title)}</h1>
-      <div class="chips">${r.origin ? `<span class="chip">${icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}${r.category ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
+      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="cta-row">
@@ -84,9 +86,10 @@ export async function renderRecipe(id) {
   const drawLog = () => {
     const log = r.log || [];
     $("#log").innerHTML = log.length
-      ? `<div class="group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}</div>
+      ? `<div class="group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
           <button class="round x" data-dellog="${l.id}" aria-label="Haal weg uit kooklog">${icon("x")}</button></div>`).join("")}</div>`
       : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
+    $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
     $$("[data-dellog]").forEach((b) => (b.onclick = async () => { try { update(await api(`/api/cooked/${b.dataset.dellog}`, { method: "DELETE" })); } catch (ex) { toast(ex.message); } }));
   };
   const update = (u) => { Object.assign(r, u); replaceRecipe(r); drawStats(); drawLog(); };
@@ -109,9 +112,10 @@ export async function renderRecipe(id) {
 
   drawIngs(); drawStats(); drawLog(); drawTimers();
   // The list only knows the summary; fetch the log in the background.
-  if (!r.log) api(`/api/recipes/${r.id}`).then((full) => { if (location.hash === `#/recept/${r.id}`) update(full); }).catch(() => {});
+  // The book carries a small photo; swap in the large one when it arrives.
+  if (r.thumb_url && r.photo_url === r.thumb_url) api(`/api/photo/${r.id}`).then(({ url }) => { const img = $(".hero img"); if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url; }).catch(() => {});
 
-  $("[data-back]").onclick = () => (history.length > 1 ? history.back() : go("#/recepten"));
+  $("[data-back]").onclick = () => back();
   $("[data-min]").onclick = () => { m.n = Math.max(1, m.n - 1); drawIngs(); };
   $("[data-plus]").onclick = () => { m.n = Math.min(100, m.n + 1); drawIngs(); };
   $("[data-shop]").onclick = () => shopSheet(r, m);
@@ -145,14 +149,13 @@ async function choosePhoto(r) {
   try {
     replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "POST", body: fd }));
     toast("Foto staat erin ✓");
-    if (location.hash === `#/recept/${r.id}`) renderRecipe(r.id);
+    if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
   } catch (ex) { toast(ex.message); }
 }
 
 function shareRecipe(r) {
   const text = `${r.title}\n\nIngrediënten (${r.servings} ${servingsWord(r, r.servings)}):\n${r.ingredients.map((i) => "- " + ingToLine(i)).join("\n")}\n\nBereiding:\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
-  if (navigator.share) navigator.share({ title: r.title, text }).catch(() => {});
-  else navigator.clipboard.writeText(text).then(() => toast("Gekopieerd"));
+  navigator.clipboard.writeText(text).then(() => toast("Recept gekopieerd, plak het waar je wilt ✓"), () => toast("Kopiëren lukt hier niet."));
 }
 
 // ---------- to the shopping list: leave out what you already have ----------
@@ -188,8 +191,16 @@ export function cookedSheet(r, onSaved) {
   body.innerHTML = `<p class="sheet-text">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
     <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
     <label class="field"><span>Notitie voor de volgende keer</span><textarea rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
+    <div class="btn-row"><button class="btn small" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <div class="picked" hidden></div>
     <button class="btn primary block" data-save>${icon("check")}Zet in kooklog</button>`;
   const s = openSheet({ title: "Gemaakt", body });
+  let photo = null;
+  const picked = $(".picked", body);
+  $("[data-photo]", body).onclick = async () => {
+    photo = await pickFile(); picked.hidden = !photo;
+    if (photo) { picked.innerHTML = `<img alt=""><span>${esc(photo.name)}</span><button class="round plain" type="button" aria-label="Haal foto weg">${icon("x")}</button>`; $("img", picked).src = URL.createObjectURL(photo); $("button", picked).onclick = () => { photo = null; picked.hidden = true; }; }
+  };
   const stars = $$("[data-s]", body);
   stars.forEach((b) => (b.onclick = () => {
     rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s); haptic();
@@ -197,7 +208,9 @@ export function cookedSheet(r, onSaved) {
   }));
   $("[data-save]", body).onclick = async (e) => {
     e.currentTarget.disabled = true;
-    try { const u = await api(`/api/recipes/${r.id}/cooked`, { json: { rating, note: $("textarea", body).value } }); s.close(); onSaved(u); toast("Staat in het kooklog ✓"); }
+    try { const fd = new FormData(); fd.append("rating", rating); fd.append("note", $("textarea", body).value);
+      if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
+      const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); s.close(); onSaved(u); toast("Staat in het kooklog ✓"); }
     catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
   };
 }
@@ -209,7 +222,7 @@ export function editSheet(r) {
     <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
     <div class="two">
       <label class="field"><span>Soort</span><select name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
-      <label class="field"><span>Categorie</span><input name="category" value="${esc(r.category)}" placeholder="ontbijt, cocktail…" list="cats" autocapitalize="none"></label>
+      <label class="field"><span>Soort gerecht</span><select name="category">${[...new Set([...(r.category ? [r.category] : [""]), ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies…")}</option>`).join("")}</select></label>
     </div>
     <datalist id="cats">${["ontbijt", "lunch", "hoofdgerecht", "bijgerecht", "voorgerecht", "dessert", "snack", "saus", "cocktail", "mocktail", "koffie", "bakken"].map((c) => `<option value="${c}">`).join("")}</datalist>
     <label class="field"><span>Waar vandaan</span><input name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
@@ -237,6 +250,6 @@ export function editSheet(r) {
     try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: collect() }); Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); s.saved.textContent = "Bewaard ✓"; }
     catch (ex) { s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
-  const flush = () => { clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(() => { if (location.hash === `#/recept/${r.id}`) renderRecipe(r.id); }); };
+  const flush = () => { clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(() => { if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id); }); };
   body.addEventListener("input", () => { pending = true; s.saved.textContent = ""; clearTimeout(timer); timer = setTimeout(save, 700); });
 }

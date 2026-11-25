@@ -1,0 +1,485 @@
+// The app's "server", inside the page. As a Claude artifact there is no backend
+// of our own: recipes and the shopping list live in the artifact's shared database,
+// the chef is Claude on the viewer's account, photos are stored as small JPEGs.
+// Outside Claude (a plain browser, tests) everything falls back to this device.
+import { AISLES, ingToLine } from "./ingredients.js";
+
+export class ApiError extends Error {}
+const fail = (msg, status = 400) => Object.assign(new ApiError(msg), { status });
+
+const claude = () => window.claude;
+const use = async (name) => { try { return (await claude()?.use?.(name)) ?? null; } catch { return null; } };
+
+const sqlNow = () => new Date().toISOString().slice(0, 19).replace("T", " ");
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// ---------- two stores with one shape ----------
+function cloudStore(db) {
+  const queues = new Map(); // one write at a time per document
+  const serial = (key, fn) => { const p = (queues.get(key) || Promise.resolve()).catch(() => {}).then(fn); queues.set(key, p); return p; };
+  return {
+    cloud: true,
+    newId: (coll) => db.collection(coll).doc().id,
+    set: (coll, id, data) => serial(`${coll}/${id}`, () => db.collection(coll).doc(id).set(data)),
+    del: (coll, id) => serial(`${coll}/${id}`, () => db.collection(coll).doc(id).delete()),
+    get: async (coll, id) => { const s = await db.collection(coll).doc(id).get(); return s.exists ? s.data() : null; },
+    watch: (coll, cb, onError) => db.collection(coll).onSnapshot(
+      (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })), !snap.metadata.fromCache), onError),
+  };
+}
+
+function localStore() {
+  const KEY = "rb_local_v1";
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { all = {}; }
+  const watchers = new Map();
+  const rows = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ id, ...d }));
+  const changed = (coll) => {
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* full or private: keep in memory */ }
+    for (const cb of watchers.get(coll) || []) cb(rows(coll), true);
+  };
+  return {
+    cloud: false,
+    newId: rid,
+    set: async (coll, id, data) => { (all[coll] ||= {})[id] = structuredClone(data); changed(coll); },
+    del: async (coll, id) => { delete all[coll]?.[id]; changed(coll); },
+    get: async (coll, id) => all[coll]?.[id] ?? null,
+    watch: (coll, cb) => { (watchers.get(coll) || watchers.set(coll, new Set()).get(coll)).add(cb); queueMicrotask(() => cb(rows(coll), true)); return () => watchers.get(coll).delete(cb); },
+  };
+}
+
+// ---------- state ----------
+let store = localStore(), sample = null, user = null, desktop = null, dictationNs = null;
+let uid = null, chatColl = null;
+const me = { name: "", ai: false, aisles: AISLES, notes: "", cloud: false, readOnly: false, install: "unavailable" };
+const recipes = new Map(), shopping = new Map(), photos = new Map();
+let chat = null, sigRecipes = "", sigShopping = "";
+const listeners = new Set();
+export const onChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+const emit = (topic) => { for (const fn of listeners) fn(topic); };
+export const status = { fresh: false };
+
+const writeError = (e) => {
+  if (e instanceof ApiError) return e;
+  if (e?.code === "quota_exceeded") return fail("De opslag is vol. Verwijder eerst iets.", 507);
+  if (e?.code === "invalid_argument") { return fail(me.readOnly ? "Je kunt hier alleen meelezen. Vraag de eigenaar om bewerkrechten." : "Bewaren lukte niet. Misschien is dit te groot, of mag je hier niet schrijven.", 403); }
+  return fail("Bewaren lukte niet. Probeer het zo nog eens.", 503);
+};
+const write = async (fn) => { try { return await fn(); } catch (e) { throw writeError(e); } };
+
+// ---------- recipes ----------
+// Keep only what the app understands, so nothing odd is ever stored.
+export function cleanRecipe(input = {}) {
+  const str = (v, max = 5000) => String(v ?? "").trim().slice(0, max);
+  const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? Math.min(n, 10000) : d; };
+  const ingredients = (Array.isArray(input.ingredients) ? input.ingredients : [])
+    .map((i) => ({
+      qty: Number.isFinite(Number(i?.qty)) && Number(i.qty) > 0 ? Number(i.qty) : null,
+      unit: str(i?.unit, 30), name: str(i?.name, 200), note: str(i?.note, 200),
+      aisle: AISLES.includes(i?.aisle) ? i.aisle : "Overig",
+    }))
+    .filter((i) => i.name).slice(0, 200);
+  const steps = (Array.isArray(input.steps) ? input.steps : []).map((s) => str(s, 2000)).filter(Boolean).slice(0, 100);
+  const tags = [...new Set((Array.isArray(input.tags) ? input.tags : []).map((s) => str(s, 40).toLowerCase()).filter(Boolean))].slice(0, 12);
+  const url = str(input.source_url, 500);
+  return {
+    title: str(input.title, 200) || "Naamloos recept",
+    kind: input.kind === "drinken" ? "drinken" : "eten",
+    category: str(input.category, 60).toLowerCase(),
+    origin: str(input.origin, 120), story: str(input.story, 4000),
+    servings: Math.min(int(input.servings, 2) || 1, 100), minutes: int(input.minutes, 0),
+    ingredients, steps, tags,
+    source_url: /^https?:\/\//i.test(url) ? url : "",
+  };
+}
+
+const RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log"];
+const docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
+
+function toRecipe(id, d) {
+  const log = Array.isArray(d.log) ? d.log : [];
+  const rated = log.filter((l) => l.rating);
+  return {
+    ...cleanRecipe(d), id, favorite: !!d.favorite, thumb: d.thumb || null,
+    created_by: d.created_by || "", created_at: d.created_at || "", updated_at: d.updated_at || "",
+    log, cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
+    rating: rated.length ? Math.round((rated.reduce((s, l) => s + l.rating, 0) / rated.length) * 2) / 2 : null,
+    thumb_url: d.thumb || null, photo_url: d.thumb ? photos.get(id) || d.thumb : null,
+  };
+}
+const listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
+const needRecipe = (id) => { const r = recipes.get(String(id)); if (!r) throw fail("Recept niet gevonden.", 404); return r; };
+
+async function saveRecipe(id, doc) {
+  const r = toRecipe(id, doc);
+  recipes.set(id, r); sigRecipes = JSON.stringify(listRecipes().map(docOf));
+  await write(() => store.set("recipes", id, docOf(r)));
+  return r;
+}
+
+// ---------- photos: a small thumbnail inside the recipe, the large one beside it ----------
+async function toJpeg(blob, max, quality) {
+  const bmp = await createImageBitmap(blob, { imageOrientation: "from-image" });
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", quality);
+}
+async function setPhoto(id, blob) {
+  const r = needRecipe(id);
+  let thumb, full;
+  try {
+    thumb = await toJpeg(blob, 420, 0.68);
+    // A document holds at most 256 KiB: step down until the photo fits.
+    for (const [max, q] of [[1400, 0.8], [1200, 0.72], [1000, 0.66], [800, 0.6]]) { full = await toJpeg(blob, max, q); if (full.length < 235_000) break; }
+  } catch { throw fail("Deze foto kan ik niet lezen. Probeer JPG of PNG."); }
+  if (full.length >= 250_000) full = thumb;
+  await write(() => store.set("photos", id, { data: full }));
+  photos.set(id, full);
+  return saveRecipe(id, { ...docOf(r), thumb, updated_at: sqlNow() });
+}
+
+// ---------- shopping ----------
+const parseAmount = (s) => {
+  const m = String(s || "").trim().replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
+  return m ? { n: Number(m[1]), unit: m[2].trim().toLowerCase() } : null;
+};
+const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
+/** Same item already on the list: add the amounts up when the unit matches. */
+export function mergeAmounts(have, add) {
+  const a = parseAmount(have), b = parseAmount(add);
+  if (a && b && a.unit === b.unit) return `${fmt(a.n + b.n)} ${a.unit}`.trim();
+  if (!add) return have;
+  return have ? `${have} + ${add}` : add;
+}
+const shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at"];
+const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
+const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
+
+async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
+async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
+
+async function addShopping(items, source) {
+  let count = 0;
+  for (const it of items) {
+    const name = String(it?.name || "").trim().slice(0, 200);
+    if (!name) continue;
+    count++;
+    const amount = String(it.amount || "").trim().slice(0, 60);
+    const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
+    const have = [...shopping.values()].find((s) => !s.checked && s.name.toLowerCase() === name.toLowerCase());
+    if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", checked: false, created_at: sqlNow() }); continue; }
+    const src = [...new Set([...have.source.split(" · "), source].filter(Boolean))].join(" · ");
+    await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
+  }
+  return count;
+}
+
+// ---------- the chef: Claude, on the viewer's own account ----------
+const RULES = `Je bent de chef van een privé receptenboek van een stel. Ze bewaren eigen creaties, gerechten en drankjes van reizen over de hele wereld.
+Schrijf altijd in het Nederlands, kort en duidelijk, zonder franje. Gebruik metrische eenheden en Nederlandse supermarktnamen voor ingrediënten.
+Verzin geen herinneringen of verhalen. Als iets onduidelijk is (aantal personen, allergie, wat ze in huis hebben), stel één korte vraag.
+Let op veiligheid: noem het als iets rauw ei, alcohol of een bekend allergeen bevat.`;
+
+const RECIPE_SHAPE = `{"title": string, "kind": "eten" of "drinken", "category": één van "ontbijt", "lunch", "diner", "bijgerecht", "borrelhapje", "snack", "dessert" (eten) of "cocktail", "mocktail", "koffie", "thee", "smoothie", "drankje" (drinken), "origin": string (land of plek, leeg als onbekend), "story": string (alleen als het in de tekst staat, anders leeg), "servings": geheel getal, "minutes": geheel getal (0 als onbekend), "ingredients": [{"qty": getal (0 als het niet telt), "unit": string (g, ml, el, tl, stuk, teen, cl, ... of leeg), "name": string, "note": string (bijv. "fijngehakt", of leeg), "aisle": één van ${JSON.stringify(AISLES)}}], "steps": [string, één handeling per stap, met tijden erin zoals "bak 8 minuten"], "tags": [string, kleine letters; gebruik waar het klopt "vegetarisch", "vegan", "glutenvrij", "lactosevrij"]}`;
+
+const MARK = "###DATA###";
+const aiError = (e) => {
+  const msg = {
+    not_granted: "De chef mag Claude nog niet gebruiken. Sta het toe als de app erom vraagt.",
+    sampling_disabled: "Claude is op dit account niet beschikbaar voor de chef.",
+    rate_limited: "Je Claude-limiet is even bereikt. Probeer het later nog eens.",
+    session_expired: "Log opnieuw in bij Claude en probeer het nog eens.",
+    refused: "De chef kan hier niet bij helpen.",
+    image_rejected: "Deze foto kan ik niet lezen. Probeer een andere.",
+    images_unavailable: "Foto's meesturen kan in dit venster niet.",
+    prompt_too_large: "Dit is te lang. Plak alleen het recept.",
+    invalid_json: "Dat kon ik niet goed lezen. Probeer het nog eens.",
+    cancelled: "Gestopt.",
+  }[e?.code];
+  return e instanceof ApiError ? e : fail(msg || "De chef is even weg. Probeer het zo nog eens.", 503);
+};
+
+function looseJson(text) {
+  const t = String(text || "").replace(/```(?:json)?/gi, "");
+  const a = t.indexOf("{"), b = t.lastIndexOf("}");
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+/** The part of a half-written answer that may be shown: everything before the data marker. */
+export const visibleReply = (text) => text.split(MARK)[0].replace(/\n?#{1,3}(D(A(T(A(#{0,3})?)?)?)?)?$/, "").trimEnd();
+
+async function imagesFor(photo) {
+  if (!photo) return undefined;
+  const caps = await sample.limits().catch(() => null);
+  if (!caps?.images) throw fail("Foto's meesturen kan in dit venster niet.");
+  return photo;
+}
+
+async function parseRecipe({ text, photo, mode = "recept" }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const task = photo && mode === "gerecht"
+    ? `Op de foto staat een gerecht of losse ingrediënten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.\nIs het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingrediënten die je op de foto herkent.\nZijn het losse ingrediënten: bedenk één lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.\nZet in "story" één korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `\nWensen van de kok, houd je hieraan: ${text}` : ""}`
+    : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden.\n\nHet recept:\n${text || "(zie foto)"}`;
+  const prompt = `${RULES}\n\n${task}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
+  try { return cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false })); }
+  catch (e) { throw aiError(e); }
+}
+
+const fullRecipe = (r) =>
+  `### ${r.title} (${r.servings} ${r.kind === "drinken" ? "glazen" : "personen"}${r.minutes ? `, ${r.minutes} min` : ""})\n` +
+  `Ingrediënten:\n${r.ingredients.map((i) => `- ${ingToLine(i)}`).join("\n")}\nBereiding:\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` +
+  (r.story ? `\nVerhaal: ${r.story}` : "");
+
+/** Recipes from the book this question is about: the one they are looking at, plus title matches. */
+export function focusRecipes(book, message, recipeId) {
+  const words = new Set(message.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4));
+  const hits = book.filter((r) => r.id === recipeId || r.title.toLowerCase().split(/[^\p{L}]+/u).some((w) => words.has(w)));
+  return hits.sort((a, b) => (b.id === recipeId) - (a.id === recipeId)).slice(0, 3);
+}
+
+const saveChat = async () => {
+  chat = chat.slice(-30);
+  if (chatColl) await store.set(chatColl, "chat", { messages: chat }).catch(() => {});
+};
+
+/** One chef turn. onText gets the reply so far, while it is being written. */
+export async function chefTurn({ message, recipeId = null, photo = null, onText = () => {} }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const text = String(message || "").trim().slice(0, 4000) || (photo ? "Kijk eens naar deze foto." : "");
+  if (!text) throw fail("Typ of zeg iets.");
+  const images = await imagesFor(photo);
+  const book = listRecipes().slice(0, 300);
+  const bookText = book.length ? book.map((r) => `- ${r.title} (${r.kind}${r.origin ? ", " + r.origin : ""}): ${r.ingredients.map((i) => i.name).join(", ")}`).join("\n") : "(nog leeg)";
+  const focus = focusRecipes(book, text, recipeId);
+  const intro = [
+    RULES,
+    `Vraagt iemand iets dat al in hun boek staat, gebruik dan HUN versie van het recept en zeg dat.\nGeef bij "ik wil X maken" altijd de bereiding in stappen én een boodschappenlijst.\nStuurt iemand een foto (koelkast, gerecht, menukaart), benoem wat je herkent en maak daar een recept van.\nWillen ze iets nieuws ontdekken, kom dan met één concreet voorstel dat past bij wat ze al lekker vinden, en vraag niet eerst door.\nMaken ze hun eigen variant (iets weglaten, vervangen of toevoegen), pas dan het recept én de boodschappenlijst daarop aan.\nJe kunt niet op internet zoeken; zeg dat alleen als iemand erom vraagt.`,
+    `Vorm van je antwoord: schrijf eerst je antwoord als gewone tekst (kort en warm, **vet** en genummerde stappen waar het helpt). Geef je een concreet recept of een boodschappenlijst, sluit dan af met een regel met exact ${MARK} en daarna alleen één JSON-object: {"recipe": het recept of null, "shopping": [{"name": string, "amount": string zoals "2 stuks" of "500 g", "aisle": gangpad}]}. Het recept heeft deze vorm: ${RECIPE_SHAPE}. Schrijf niets na de JSON. Zonder recept of boodschappen laat je de regel met ${MARK} helemaal weg.`,
+    `Hun receptenboek:\n${bookText}`,
+    me.name ? `Je praat nu met ${me.name}.` : "",
+    me.notes ? `Goed om te weten over dit huishouden (door henzelf opgeschreven):\n${me.notes}` : "",
+    focus.length ? `Volledige recepten uit hun boek die bij deze vraag horen:\n\n${focus.map(fullRecipe).join("\n\n")}` : "",
+  ].filter(Boolean).join("\n\n");
+
+  const history = (chat || []).slice(-24).map((m) => ({ role: m.role, content: m.content }));
+  while (history.length && history[0].role !== "user") history.shift();
+  const turns = [{ role: "user", content: intro }, ...history, { role: "user", content: text }];
+
+  let raw;
+  try {
+    ({ text: raw } = await sample(turns, { cache: false, images, onText: ({ text: t }) => { const v = visibleReply(t); if (v) onText(v); } }));
+  } catch (e) { throw aiError(e); }
+  const [reply, tail] = raw.split(MARK);
+  const d = tail ? looseJson(tail) : null;
+  const hasRecipe = d?.recipe && (d.recipe.ingredients?.length || d.recipe.steps?.length);
+  const answer = {
+    id: rid(), role: "assistant", content: reply.trim() || "Kijk hieronder.",
+    data: { recipe: hasRecipe ? cleanRecipe(d.recipe) : null, shopping: (Array.isArray(d?.shopping) ? d.shopping : []).filter((s) => s?.name).map((s) => ({ name: String(s.name), amount: String(s.amount || ""), aisle: s.aisle })) },
+  };
+  chat = [...(chat || []), { id: rid(), role: "user", content: text, data: photo ? { photo: true } : null }, answer];
+  saveChat();
+  return answer;
+}
+
+// ---------- the calls the screens make (same paths as the hosted version) ----------
+export async function api(path, opts = {}) {
+  const method = opts.method || (opts.json !== undefined ? "POST" : "GET");
+  const body = opts.json ?? {};
+  const form = opts.body instanceof FormData ? opts.body : null;
+  const [p, query = ""] = path.split("?");
+  const m = (re) => p.match(re);
+  let x;
+
+  if (p === "/api/me") return { ...me };
+  if (p === "/api/settings/notes") {
+    me.notes = String(body.notes ?? "").trim().slice(0, 2000);
+    await write(() => store.set("settings", "main", { chef_notes: me.notes }));
+    return { ok: true };
+  }
+
+  if (p === "/api/recipes" && method === "GET") return listRecipes();
+  if (p === "/api/recipes" && method === "POST") {
+    const now = sqlNow();
+    return saveRecipe(store.newId("recipes"), { ...cleanRecipe(body), favorite: false, thumb: null, created_by: me.name, created_at: now, updated_at: now, log: [] });
+  }
+  if ((x = m(/^\/api\/recipes\/([^/]+)$/))) {
+    const r = needRecipe(x[1]);
+    if (method === "GET") return r;
+    if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), updated_at: sqlNow() });
+    if (method === "DELETE") {
+      recipes.delete(r.id); photos.delete(r.id); sigRecipes = JSON.stringify(listRecipes().map(docOf));
+      await write(() => store.del("recipes", r.id));
+      if (r.thumb) store.del("photos", r.id).catch(() => {});
+      for (const l of r.log) if (l.photo) store.del("logphotos", l.id).catch(() => {});
+      return { ok: true };
+    }
+  }
+  if ((x = m(/^\/api\/recipes\/([^/]+)\/favorite$/))) { const r = needRecipe(x[1]); await saveRecipe(r.id, { ...docOf(r), favorite: !!body.favorite }); return { ok: true }; }
+  if ((x = m(/^\/api\/recipes\/([^/]+)\/photo$/))) {
+    if (method === "DELETE") {
+      const r = needRecipe(x[1]); photos.delete(r.id);
+      const u = await saveRecipe(r.id, { ...docOf(r), thumb: null, updated_at: sqlNow() });
+      store.del("photos", r.id).catch(() => {});
+      return u;
+    }
+    const file = form?.get("photo");
+    if (!file) throw fail("Kies een foto.");
+    return setPhoto(x[1], file);
+  }
+  if ((x = m(/^\/api\/photo\/([^/]+)$/))) {
+    const id = x[1];
+    if (!photos.has(id)) { const d = await store.get("photos", id).catch(() => null); if (d?.data) photos.set(id, d.data); }
+    const r = recipes.get(id); if (r && photos.has(id)) r.photo_url = photos.get(id);
+    return { url: photos.get(id) || null };
+  }
+  if ((x = m(/^\/api\/logphoto\/([^/]+)$/))) {
+    const key = `log:${x[1]}`;
+    if (!photos.has(key)) { const d = await store.get("logphotos", x[1]).catch(() => null); if (d?.data) photos.set(key, d.data); }
+    return { url: photos.get(key) || null };
+  }
+  if ((x = m(/^\/api\/recipes\/([^/]+)\/cooked$/))) {
+    const r = needRecipe(x[1]);
+    const src = form ? { rating: form.get("rating"), note: form.get("note") } : body;
+    const rating = parseInt(src.rating, 10), file = form?.get("photo");
+    const entry = { id: rid(), user_name: me.name, rating: rating >= 1 && rating <= 5 ? rating : null, note: String(src.note ?? "").trim().slice(0, 1000), cooked_at: sqlNow(), photo: false };
+    if (file) {
+      let data;
+      try { for (const [max, q] of [[1100, 0.76], [900, 0.68], [700, 0.6]]) { data = await toJpeg(file, max, q); if (data.length < 235_000) break; } }
+      catch { throw fail("Deze foto kan ik niet lezen. Probeer JPG of PNG."); }
+      await write(() => store.set("logphotos", entry.id, { data, recipe: r.id }));
+      photos.set(`log:${entry.id}`, data); entry.photo = true;
+    }
+    const u = await saveRecipe(r.id, { ...docOf(r), log: [entry, ...r.log].slice(0, 60) });
+    // The first photo of a dish also becomes the picture of the recipe.
+    return file && !r.thumb ? setPhoto(r.id, file).catch(() => u) : u;
+  }
+  if ((x = m(/^\/api\/cooked\/([^/]+)$/))) {
+    const r = [...recipes.values()].find((y) => y.log.some((l) => l.id === x[1]));
+    if (!r) throw fail("Niet gevonden.", 404);
+    if (r.log.find((l) => l.id === x[1])?.photo) store.del("logphotos", x[1]).catch(() => {});
+    return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
+  }
+  if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
+    const r = needRecipe(x[1]);
+    const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
+    const factor = servings / (r.servings || 1);
+    const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
+    const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
+    const count = await addShopping(items, r.title);
+    return { ok: true, count, list: shoppingList() };
+  }
+
+  if (p === "/api/shopping" && method === "GET") return shoppingList();
+  if (p === "/api/shopping" && method === "POST") {
+    await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200));
+    return shoppingList();
+  }
+  if (p === "/api/shopping" && method === "DELETE") {
+    for (const s of [...shopping.values()]) if (query === "all=1" || s.checked) await dropItem(s.id);
+    return shoppingList();
+  }
+  if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
+    const s = shopping.get(x[1]);
+    if (method === "DELETE") { if (s) await dropItem(s.id); return { ok: true }; }
+    if (!s) throw fail("Niet gevonden.", 404);
+    const u = { ...s };
+    if ("checked" in body) u.checked = !!body.checked;
+    if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
+    if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
+    if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
+    await putItem(u);
+    return { ok: true };
+  }
+
+  if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+  if (p === "/api/chat" && method === "GET") {
+    if (!chat) { const d = chatColl ? await store.get(chatColl, "chat").catch(() => null) : null; chat = Array.isArray(d?.messages) ? [...d.messages] : []; }
+    return [...chat];
+  }
+  if (p === "/api/chat" && method === "DELETE") { chat = []; await saveChat(); return { ok: true }; }
+  throw fail("Niet gevonden.", 404);
+}
+
+// ---------- start-up ----------
+function watchAll() {
+  let pending = 2;
+  const ready = new Promise((resolve) => {
+    const settle = () => { if (--pending === 0) resolve(); };
+    let first1 = true, first2 = true;
+    store.watch("recipes", (rows, fresh) => {
+      recipes.clear(); for (const d of rows) recipes.set(d.id, toRecipe(d.id, d));
+      if (fresh && !status.fresh) { status.fresh = true; emit("status"); }
+      const sig = JSON.stringify(listRecipes().map(docOf));
+      if (first1) { first1 = false; sigRecipes = sig; settle(); emit("recipes"); return; }
+      if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
+    }, () => { if (first1) { first1 = false; settle(); } });
+    store.watch("shopping", (rows) => {
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), checked: !!d.checked, created_at: d.created_at || "" });
+      const sig = shopSig();
+      if (first2) { first2 = false; sigShopping = sig; settle(); emit("shopping"); return; }
+      if (sig !== sigShopping) { sigShopping = sig; emit("shopping"); }
+    }, () => { if (first2) { first2 = false; settle(); } });
+    store.watch("settings", (rows) => { const s = rows.find((d) => d.id === "main"); if (s && me.notes !== String(s.chef_notes || "")) { me.notes = String(s.chef_notes || ""); emit("settings"); } }, () => {});
+  });
+  // Never wait longer than 10 s for the first answer: show what there is.
+  return Promise.race([ready, new Promise((r) => setTimeout(r, 10_000))]);
+}
+
+export async function start() {
+  const [db, u, s, d, dict] = await Promise.all([use("db"), use("user"), use("sample"), use("desktop"), use("dictation")]);
+  user = u; sample = s; desktop = d; dictationNs = dict;
+  if (db) { store = cloudStore(db); me.cloud = true; } else status.fresh = true;
+  me.ai = !!sample;
+  if (user) {
+    try {
+      const [who, canWrite] = await Promise.all([user.me?.(), user.can?.("data.write")]);
+      me.name = String(who?.name || "").split(" ")[0];
+      uid = who?.id ?? (await user.id?.()) ?? null;
+      me.readOnly = canWrite === false;
+    } catch { /* anonymous is fine */ }
+  }
+  if (uid) chatColl = store.cloud ? `data/users/${uid}` : "chat";
+  else if (!store.cloud) chatColl = "chat";
+  me.install = (await desktop?.install?.state?.().catch(() => null)) || "unavailable";
+  setUpDesktop();
+  await watchAll();
+  return { ...me };
+}
+
+// ---------- the Mac app ----------
+function drawIcon() {
+  const c = document.createElement("canvas"); c.width = c.height = 512;
+  const g = c.getContext("2d");
+  const grad = g.createLinearGradient(56, 56, 456, 456); grad.addColorStop(0, "#ff9f0a"); grad.addColorStop(1, "#ff375f");
+  g.fillStyle = grad; g.beginPath(); g.roundRect(50, 50, 412, 412, 94); g.fill();
+  g.translate(256, 256); g.scale(0.78, 0.78); g.translate(-256, -256);
+  g.strokeStyle = "#fff"; g.lineWidth = 26; g.lineCap = "round"; g.lineJoin = "round";
+  for (const d of ["M176 300v86h160v-86", "M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z", "M176 344h160"]) g.stroke(new Path2D(d));
+  return c.toDataURL("image/png");
+}
+function setUpDesktop() {
+  if (!desktop?.app) return;
+  try { desktop.app.dock.setIcon(drawIcon()).catch(() => {}); } catch { /* no icon is fine */ }
+  // Always the same options: different ones would rebuild the window.
+  desktop.window?.setOptions({ width: 1180, height: 820, minWidth: 380, minHeight: 600 }).catch(() => {});
+}
+export const installState = () => me.install;
+export const chefNotes = () => me.notes;
+/** Call straight from a click. */
+export const requestInstall = () => desktop?.install?.request?.() ?? Promise.resolve("unavailable");
+
+/** A system notification when a timer is done (only in the installed app). */
+export async function notify(text) {
+  try { if (desktop?.notification && (await desktop.permissions.state("notifications")) === "granted") await desktop.notification.show({ body: String(text).slice(0, 300) }); } catch { /* quiet */ }
+}
+/** Ask once, from a click, whether timers may notify. */
+export function askNotify() {
+  if (!desktop?.notification) return;
+  desktop.permissions.state("notifications").then((s) => { if (s === "prompt") return desktop.permissions.request(["notifications"]); }).catch(() => {});
+}
+
+export const dictation = () => dictationNs;
+export const inClaude = () => !!claude()?.use;

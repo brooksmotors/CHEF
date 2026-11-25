@@ -5,9 +5,8 @@ export const app = $("#app");
 
 export const state = {
   me: null, recipes: [], shopping: [], chat: null,
-  filter: "alles", origin: "", q: "", chefContext: null, setup: false,
+  moment: "", fav: false, origin: "", diet: "", q: "", chefContext: null, setup: false,
 };
-export const clientId = Math.random().toString(36).slice(2);
 
 // ---------- icons (SF Symbols-like, drawn inline) ----------
 const I = {
@@ -44,10 +43,16 @@ const I = {
   list: '<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17" r="1" fill="currentColor"/>',
   person: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.8 3.9-5.5 7.5-5.5s6.6 1.7 7.5 5.5"/>',
   logout: '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
+  bowl: '<path d="M3.5 11.5h17a8.5 8.5 0 0 1-17 0zM8.5 20.5h7M9 8c0-1.6 1.4-1.6 1.4-3.2M13.6 8c0-1.6 1.4-1.6 1.4-3.2"/>',
+  cookie: '<path d="M20.5 12.6A8.5 8.5 0 1 1 11.4 3.5a3.4 3.4 0 0 0 4.2 4.1 3.4 3.4 0 0 0 4.9 5z"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="13.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="8.5" cy="15" r=".9" fill="currentColor"/>',
+  wave: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
+  speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.4M19 13a10 10 0 0 0-5-2.7M2 9.5A15 15 0 0 1 6.5 6.6M22 9.5a15 15 0 0 0-11-4"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
 };
 export const icon = (n, label, filled = false) =>
   `<svg viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${I[n]}</svg>`;
+
+import { momentOf } from "./moments.js";
 
 // ---------- helpers ----------
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -69,27 +74,11 @@ export function niceDate(sql) {
 export const kindIcon = (r) => {
   const c = `${r.category} ${r.tags?.join(" ") || ""}`.toLowerCase();
   if (/koffie|thee|chocolademelk/.test(c)) return "cup";
-  if (r.kind === "drinken") return "glass";
-  if (/dessert|bakken|taart|cake|zoet/.test(c)) return "cake";
-  if (/ontbijt|brunch/.test(c)) return "sun";
-  return "fork";
+  return momentOf(r).icon;
 };
 
-export class ApiError extends Error {}
-let onUnauthorized = () => {};
-export const setUnauthorized = (fn) => { onUnauthorized = fn; };
-
-export async function api(path, opts = {}) {
-  const init = { credentials: "same-origin", ...opts, headers: { "X-Client-Id": clientId, ...(opts.headers || {}) } };
-  if (opts.json !== undefined) { init.body = JSON.stringify(opts.json); init.headers["Content-Type"] = "application/json"; init.method ||= "POST"; }
-  let res;
-  try { res = await fetch(path, init); }
-  catch { throw Object.assign(new ApiError("Geen verbinding. Probeer het zo nog eens."), { offline: true }); }
-  const data = await res.json().catch(() => ({}));
-  if (res.status === 401 && !path.includes("/login") && !path.endsWith("/me")) onUnauthorized();
-  if (!res.ok) throw Object.assign(new ApiError(data.error || "Er ging iets mis."), { data, status: res.status });
-  return data;
-}
+export { api, ApiError } from "./backend.js";
+import { dictation } from "./backend.js";
 
 let toastTimer;
 /** toast("Verwijderd", { action: "Zet terug", run }) */
@@ -122,20 +111,34 @@ export function md(text) {
 }
 
 // ---------- speech (dictate instead of type) ----------
-const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+// Claude holds the microphone and hands over the words; one field listens at a time.
+let micTarget = null, micWired = false;
+function wireMic(d) {
+  if (micWired) return; micWired = true;
+  const show = (extra = "") => { if (!micTarget) return; micTarget.field.value = micTarget.base + extra; micTarget.field.dispatchEvent(new Event("input", { bubbles: true })); };
+  d.onPartial(({ text }) => show(text));
+  d.onFinal(({ text }) => { if (!micTarget) return; micTarget.base = micTarget.base ? micTarget.base + text : text.trimStart(); show(); });
+  d.onState(({ state: st }) => {
+    if (!micTarget) return;
+    const on = st === "listening" || st === "starting";
+    micTarget.btn.classList.toggle("listening", on); micTarget.btn.setAttribute("aria-pressed", String(on));
+    if (st === "idle") micTarget = null;
+  });
+}
 export function attachMic(btn, field) {
-  if (!Speech) { btn.hidden = true; return; }
-  let rec = null;
+  const d = dictation();
+  if (!d) { btn.hidden = true; return; }
+  wireMic(d);
   btn.addEventListener("click", () => {
-    if (rec) { rec.stop(); return; }
-    rec = new Speech(); rec.lang = "nl-NL"; rec.interimResults = true; rec.continuous = true;
-    const start = field.value ? field.value.trimEnd() + " " : "";
-    rec.onresult = (e) => {
-      let txt = ""; for (const r of e.results) txt += r[0].transcript;
-      field.value = start + txt; field.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    rec.onend = rec.onerror = () => { rec = null; btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false"); };
-    rec.start(); btn.classList.add("listening"); btn.setAttribute("aria-pressed", "true"); haptic();
+    if (micTarget?.btn === btn) { d.stop().catch(() => {}); return; }
+    if (micTarget) { micTarget.btn.classList.remove("listening"); micTarget.btn.setAttribute("aria-pressed", "false"); }
+    micTarget = { btn, field, base: field.value.trimEnd() };
+    haptic();
+    d.start({ language: "nl" }).catch((e) => {
+      if (micTarget?.btn === btn) micTarget = null;
+      btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false");
+      if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app."); else if (e?.code === "unavailable") btn.hidden = true;
+    });
   });
 }
 

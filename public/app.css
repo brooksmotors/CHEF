@@ -10,8 +10,8 @@
   --stone: #6e6e73;
   --line: rgba(60, 60, 67, 0.29);
   --sep: rgba(60, 60, 67, 0.13);
-  --accent: #0071e3;
-  --accent-soft: #e8f1fd;
+  --accent: #d4481a;
+  --accent-soft: #fdeee7;
   --danger: #d70015;
   --success: #248a3d;
   --star: #ff9f0a;
@@ -46,8 +46,8 @@
     --stone: #a1a1a6;
     --line: rgba(84, 84, 88, 0.65);
     --sep: rgba(84, 84, 88, 0.36);
-    --accent: #0a84ff;
-    --accent-soft: #10233d;
+    --accent: #ff6a3d;
+    --accent-soft: #3b1c10;
     --danger: #ff6961;
     --success: #30d158;
     --glass: rgba(30, 30, 32, 0.7);
@@ -108,7 +108,7 @@ h1, h2, h3, p { margin: 0; }
 
 @media (min-width: 900px) and (min-height: 500px) {
   :root { --dock: 0px; --side: 240px; --gutter: 40px; }
-  .shell { display: grid; grid-template-columns: var(--side) 1fr; }
+  .shell { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); }
   .tabbar {
     position: sticky; top: 0; left: auto; bottom: auto; transform: none; width: auto; height: 100dvh;
     flex-direction: column; gap: 2px; padding: 56px 12px 12px; border-radius: 0;
@@ -119,7 +119,7 @@ h1, h2, h3, p { margin: 0; }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
   .badge { position: static; margin-left: auto; }
-  .main { padding-bottom: 48px; width: 100%; }
+  .main { padding-bottom: 48px; width: 100%; min-width: 0; }
 }
 
 /* ---------- Top bar: content scrolls under it and fades into a blur, no hard line ---------- */
@@ -527,7 +527,7 @@ button.check:active { transform: scale(0.85); }
 }
 #toast span { overflow: hidden; text-overflow: ellipsis; }
 #toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-#toast button { border: 0; background: none; color: #64b5ff; font-weight: 600; padding: 0 0 0 12px; min-height: 44px; margin-right: -6px; cursor: pointer; }
+#toast button { border: 0; background: none; color: #ffb08a; font-weight: 600; padding: 0 0 0 12px; min-height: 44px; margin-right: -6px; cursor: pointer; }
 @media (prefers-color-scheme: dark) { #toast button { color: var(--accent); } }
 body[data-page="chef"] #toast { bottom: calc(var(--dock) + 70px); }
 body:has(.timer-pill) #toast { bottom: calc(var(--dock) + 64px); }
@@ -562,3 +562,51 @@ body.offline::before {
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root { --stone: #d1d1d6; --line: rgba(255, 255, 255, 0.6); --sep: rgba(255, 255, 255, 0.4); }
 }
+
+/* ---------- The book by moment of the day ---------- */
+.moments { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr); gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--gutter)) 12px; padding: 2px var(--gutter); }
+.moments::-webkit-scrollbar { display: none; }
+.moment {
+  position: relative; display: grid; justify-items: start; gap: 2px; padding: 10px 12px 9px; min-height: 76px; border: 0; border-radius: var(--r); cursor: pointer; text-align: left;
+  background: var(--card); color: var(--ink); box-shadow: var(--shadow); transition: transform 100ms ease-out, background 160ms, color 160ms;
+}
+.moment:active { transform: scale(0.96); }
+.moment svg { width: 22px; height: 22px; color: var(--accent); stroke-width: 1.6; }
+.moment .l { font-size: 15px; font-weight: 600; letter-spacing: -0.012em; line-height: 1.2; margin-top: 4px; white-space: nowrap; }
+.moment .c { font-size: 12px; color: var(--stone); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.moment[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.moment[aria-pressed="true"] svg, .moment[aria-pressed="true"] .c { color: inherit; }
+.moment[disabled] { opacity: 0.45; cursor: default; box-shadow: none; background: var(--fill); }
+.now-dot { position: absolute; top: 10px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--star); box-shadow: 0 0 0 3px color-mix(in srgb, var(--star) 25%, transparent); }
+.flag { font-size: 16px; line-height: 1; letter-spacing: 0; }
+.chip.moment-chip { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip.moment-chip svg { color: inherit; }
+
+.shelf { margin-bottom: 26px; }
+.shelf-head, .result-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.shelf-head h2, .result-head h2 { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; flex: 1; min-width: 0; }
+.shelf-head h2 svg { width: 22px; height: 22px; color: var(--accent); flex: none; }
+.shelf-head .link, .result-head .link { font-size: 15px; padding: 6px 0 6px 8px; min-height: 36px; white-space: nowrap; }
+.result-head { margin-bottom: 12px; }
+.result-head h2 { flex: none; }
+.result-head span { flex: 1; color: var(--stone); font-size: 15px; }
+.shelf-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter) 6px; scroll-padding-left: var(--gutter); }
+.shelf-row::-webkit-scrollbar { display: none; }
+.shelf-row .card { flex: none; width: 148px; scroll-snap-align: start; }
+.shelf-row .card.feature { width: min(72vw, 300px); }
+.card.feature .ph { aspect-ratio: 4 / 3; }
+.card.feature .t { font-size: 20px; letter-spacing: -0.018em; }
+@media (min-width: 640px) { .shelf-row .card { width: 176px; } }
+.moment-tag { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px 0 7px; border-radius: 12px; font-size: 12px; font-weight: 600; letter-spacing: 0; color: #fff; background: rgba(30, 30, 32, 0.5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.moment-tag svg { width: 13px; height: 13px; }
+
+/* ---------- Talking with the chef ---------- */
+button.chip.talk { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+button.chip.talk svg { color: inherit; }
+.chip.talk.on { background: var(--danger); color: #fff; font-weight: 600; padding-left: 12px; }
+.chip.talk.on button { color: #fff; }
+.pulse { width: 9px; height: 9px; border-radius: 50%; background: #fff; animation: pulse 1.4s infinite; }
+.log-photo { margin-top: 8px; width: min(100%, 320px); border-radius: var(--r-sm); aspect-ratio: 4 / 3; object-fit: cover; }
+.cheffing { display: inline-flex; align-items: center; gap: 8px; color: var(--stone); font-weight: 500; }
+.btn .cheffing { color: inherit; }
+.empty.boot .cheffing { justify-content: center; }

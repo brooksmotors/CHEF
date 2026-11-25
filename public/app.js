@@ -1,93 +1,63 @@
-// Ons receptenboek — one small app, no framework. Routes live in the URL hash.
-import { $, app, state, api, clientId, setUnauthorized } from "./js/core.js";
+// Ons receptenboek — one small app, no framework. Runs as a Claude artifact:
+// the data lives in the artifact's database, the chef is Claude.
+import { $, app, state, api } from "./js/core.js";
 import { closeSheet } from "./js/ui.js";
-import { refreshBadge } from "./js/shell.js";
+import { refreshBadge, go, currentHash } from "./js/shell.js";
+import { start, onChange, status, chefNotes } from "./js/backend.js";
 import { renderList } from "./js/views/list.js";
 import { renderRecipe } from "./js/views/recipe.js";
 import { closeCook } from "./js/views/cook.js";
-import { renderChef } from "./js/views/chef.js";
-import { renderShopping, loadShopping } from "./js/views/shopping.js";
+import { renderChef, stopTalking } from "./js/views/chef.js";
+import { renderShopping } from "./js/views/shopping.js";
 import "./js/timers.js";
-
-// ---------- login ----------
-function renderLogin(setup) {
-  document.body.dataset.page = "login";
-  app.innerHTML = `<div class="login"><form class="fade-in" novalidate>
-    <img class="logo" src="/icon.svg" alt="" width="84" height="84">
-    <h1>Ons receptenboek</h1>
-    <p>Alleen voor ons tweeën.</p>
-    ${setup ? `<p class="error">Nog geen accounts ingesteld (ACCOUNTS in Railway).</p>` : ""}
-    <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" autocapitalize="none" required></label>
-    <label class="field"><span>Wachtwoord</span><input name="password" type="password" autocomplete="current-password" required></label>
-    <div class="error" id="login-error" aria-live="assertive"></div>
-    <button class="btn primary block">Log in</button></form></div>`;
-  const f = $("form", app);
-  f.onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = $("button", f); btn.disabled = true;
-    try {
-      await api("/api/login", { json: { email: f.email.value, password: f.password.value } });
-      await boot();
-    } catch (err) { $("#login-error").textContent = err.message; btn.disabled = false; }
-  };
-}
 
 // ---------- router ----------
 const scrollMemory = {};
 let lastHash = "", redrawShopping = null;
 async function route() {
-  if (!state.me) return renderLogin(state.setup);
-  closeSheet(); closeCook();
+  if (!state.me) return;
+  closeSheet(); closeCook(); stopTalking();
   document.querySelector(".menu")?.remove();
   scrollMemory[lastHash] = scrollY;
-  const h = location.hash || "#/recepten";
+  const h = currentHash();
   lastHash = h; redrawShopping = null;
   const [, page, id] = h.split("/");
-  if (page === "recept" && id) await renderRecipe(id);
+  if (page === "recept" && id) { await renderRecipe(id); window.scrollTo(0, 0); }
   else if (page === "chef") await renderChef();
-  else if (page === "boodschappen") { redrawShopping = renderShopping(); window.scrollTo(0, 0); loadShopping().then(() => redrawShopping?.()); }
+  else if (page === "boodschappen") { redrawShopping = renderShopping(); window.scrollTo(0, 0); }
   else { renderList(); requestAnimationFrame(() => window.scrollTo(0, scrollMemory[h] || 0)); }
 }
-addEventListener("hashchange", route);
-setUnauthorized(() => { state.me = null; route(); });
-
-// ---------- live updates from the other phone ----------
-let source = null;
-function listen() {
-  source?.close();
-  source = new EventSource("/api/events");
-  source.onmessage = async (e) => {
-    const { topic, cid } = JSON.parse(e.data);
-    if (cid === clientId) return; // our own change
-    const page = (location.hash || "#/recepten").split("/")[1];
-    if (topic === "shopping") { await loadShopping(); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); }
-    if (topic === "recipes") {
-      try { state.recipes = await api("/api/recipes"); } catch { return; }
-      if (page === "recepten" && !document.querySelector(".sheet")) { const y = scrollY; renderList(); window.scrollTo(0, y); }
-    }
-  };
-}
-// Coming back to the app (phone unlocked, tab switched): catch up quietly.
-document.addEventListener("visibilitychange", async () => {
-  if (document.hidden || !state.me) return;
-  if (source?.readyState === EventSource.CLOSED) listen();
-  await loadShopping(); refreshBadge();
-  if ((location.hash || "").startsWith("#/boodschappen")) redrawShopping?.();
+addEventListener("rb-route", route);
+// Tiles are links, so they work with the keyboard; the route itself stays in memory.
+document.addEventListener("click", (e) => {
+  const a = e.target.closest?.("a[data-go]");
+  if (a) { e.preventDefault(); go(a.dataset.go); }
 });
 
-const setOnline = () => document.body.classList.toggle("offline", !navigator.onLine);
-addEventListener("online", setOnline); addEventListener("offline", setOnline); setOnline();
+// ---------- live updates: the other phone, the other window ----------
+onChange(async (topic) => {
+  if (!state.me) return;
+  const page = currentHash().split("/")[1];
+  if (topic === "status") return setOnline();
+  if (topic === "settings") { state.me.notes = chefNotes(); return; }
+  if (topic === "shopping") { state.shopping = await api("/api/shopping"); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); }
+  if (topic === "recipes") {
+    state.recipes = await api("/api/recipes");
+    if (page === "recepten" && !document.querySelector(".sheet")) { const y = scrollY; renderList(); window.scrollTo(0, y); }
+  }
+});
+
+const setOnline = () => document.body.classList.toggle("offline", !navigator.onLine || !status.fresh);
+addEventListener("online", setOnline); addEventListener("offline", setOnline);
 
 async function boot() {
-  try { state.me = await api("/api/me"); }
-  catch (e) {
-    if (e.offline) { app.innerHTML = `<div class="login"><div class="empty"><h2>Geen verbinding</h2><p>Open de app opnieuw als je weer internet hebt.</p><button class="btn">Opnieuw</button></div></div>`; $("button", app).onclick = () => location.reload(); return; }
-    state.me = null; state.setup = e.data?.setup; return renderLogin(state.setup);
-  }
-  try { [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]); } catch { /* shown empty; live updates fill it in */ }
-  listen();
+  app.innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" width="84" height="84"><h2>Ons receptenboek</h2><p class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></p></div></div>`;
+  $(".logo", app).src = ICON;
+  const me = await start();
+  [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]);
+  state.me = me;
+  setOnline();
   route();
 }
+const ICON = "data:image/svg+xml," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9f0a"/><stop offset="1" stop-color="#ff375f"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"><path d="M176 300v86h160v-86"/><path d="M168 300a64 64 0 0 1-10-127 96 96 0 0 1 196 0 64 64 0 0 1-10 127z"/><path d="M176 344h160"/></g></svg>`);
 boot();
-
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

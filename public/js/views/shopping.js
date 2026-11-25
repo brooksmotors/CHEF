@@ -111,7 +111,7 @@ export function renderShopping() {
       const open = state.shopping.filter((s) => !s.checked);
       const text = order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
         .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
-      if (navigator.share) navigator.share({ title: "Boodschappen", text }).catch(() => {}); else navigator.clipboard.writeText(text).then(() => toast("Gekopieerd"));
+      navigator.clipboard.writeText(text).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
     } },
     { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({ title: "Wis lijst", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
       onConfirm: async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },

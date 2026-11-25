@@ -7,7 +7,12 @@ const TABS = [
   { id: "boodschappen", label: "Boodschappen", icon: "cart" },
 ];
 
-export const go = (hash) => { if (location.hash !== hash) location.hash = hash; else dispatchEvent(new HashChangeEvent("hashchange")); };
+// Routes live in memory: inside Claude only a plain #name survives in the address.
+let current = "#/recepten";
+const trail = [];
+export const currentHash = () => current;
+export const go = (hash) => { if (hash !== current) { trail.push(current); if (trail.length > 50) trail.shift(); } current = hash; dispatchEvent(new Event("rb-route")); };
+export const back = () => { current = trail.pop() || "#/recepten"; dispatchEvent(new Event("rb-route")); };
 
 const badgeHtml = () => {
   const open = state.shopping.filter((s) => !s.checked).length;
