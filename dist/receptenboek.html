@@ -674,6 +674,35 @@ body.cooking .chef-fab { display: none; }
 .shell:has(.chef-fab) .main { padding-bottom: calc(var(--dock) + 96px); }
 body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 
+/* ---------- Every moment its own colour ---------- */
+.m-ontbijt { --m: #c96a00; --m2: #ffb340; }
+.m-lunch { --m: #23873f; --m2: #5fd07a; }
+.m-snack { --m: #d6336c; --m2: #ff7aa5; }
+.m-diner { --m: #d4481a; --m2: #ff8a5c; }
+.m-dessert { --m: #9b51e0; --m2: #c99bff; }
+.m-drinken { --m: #0b7fa3; --m2: #4cc6e8; }
+.moment { background: color-mix(in srgb, var(--m) 13%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 22%, transparent); }
+.moment .ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, var(--m2), var(--m)); }
+.moment .ic svg { width: 20px; height: 20px; color: #fff; stroke-width: 1.8; }
+.moment .c { color: color-mix(in srgb, var(--m) 70%, var(--ink)); font-weight: 600; }
+.moment[aria-pressed="true"] { background: var(--m); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--m) 40%, transparent); }
+.moment[aria-pressed="true"] .ic { background: rgba(255, 255, 255, 0.24); }
+.moment[aria-pressed="true"] .c { color: #fff; }
+.moment[disabled] { background: var(--fill); box-shadow: none; }
+.moment[disabled] .ic { background: var(--stone); }
+.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
+.shelf .shelf-head .link { color: var(--m, var(--accent)); }
+.moment-tag[class*="m-"] { background: color-mix(in srgb, var(--m) 88%, transparent); }
+.chip.moment-chip, .chip[data-mo] { background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--m); }
+.chip[data-mo][aria-pressed="true"] { background: var(--m); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :root:not([data-theme="light"]) :is(.moment .c, :root:not([data-theme="light"]) .shelf .shelf-head .link, :root:not([data-theme="light"]) .chip.moment-chip, :root:not([data-theme="light"]) .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
+}
+:root[data-theme="dark"] :root:not([data-theme="light"]) :is(.moment .c, :root[data-theme="dark"] .shelf .shelf-head .link, :root[data-theme="dark"] .chip.moment-chip, :root[data-theme="dark"] .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
+:root[data-theme="dark"] :is(.moment .c, .shelf .shelf-head .link, .chip.moment-chip, .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
+.noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m2) 30%, var(--card)), color-mix(in srgb, var(--m) 22%, var(--card))); color: var(--m); }
+.noimg[class*="m-"] svg { color: inherit; }
+
 .empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
 </style>
 <div id="app"></div>
@@ -1591,11 +1620,6 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   };
   var icon = (n, label, filled = false) => `<svg viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${I[n]}</svg>`;
   var esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  var hue = (s) => {
-    let h = 0;
-    for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360;
-    return h;
-  };
   var haptic = (ms = 8) => {
     try {
       navigator.vibrate?.(ms);
@@ -2467,7 +2491,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1>${esc(r.title)}</h1>
-      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
+      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip m-${momentOf(r).id}">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="cta-row">
@@ -2781,7 +2805,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
   }
-  function editSheet(r) {
+  function editSheet(r, { fresh = false } = {}) {
     const body = document.createElement("form");
     body.innerHTML = `
     <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -2829,10 +2853,20 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         toast(ex.message);
       }
     };
+    const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
     const flush = () => {
       clearTimeout(timer);
       const p = pending ? save2() : Promise.resolve();
-      p.then(() => {
+      p.then(async () => {
+        if (untouched()) {
+          try {
+            await api(`/api/recipes/${r.id}`, { method: "DELETE" });
+          } catch {
+          }
+          state.recipes = state.recipes.filter((x) => x.id !== r.id);
+          if (currentHash() === `#/recept/${r.id}`) go("#/recepten");
+          return;
+        }
         if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
       });
     };
@@ -2850,11 +2884,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   var DIETS = [["vegetarisch", "Vegetarisch"], ["vegan", "Vegan"], ["glutenvrij", "Glutenvrij"], ["lactosevrij", "Lactosevrij"], ["snel", "Binnen 30 min"]];
   var hasDiet = (r, k) => k === "snel" ? r.minutes > 0 && r.minutes <= 30 : r.tags.includes(k) || k === "vegetarisch" && r.tags.includes("vegan");
   var meta = (r) => [withFlag(originOf(r)), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" \xB7 ");
-  var placeholder = (r, cls = "") => `<div class="noimg ${cls}" style="--h:${hue(r.title)}">${icon(kindIcon(r))}</div>`;
+  var placeholder = (r, cls = "") => `<div class="noimg m-${momentOf(r).id} ${cls}">${icon(kindIcon(r))}</div>`;
   function cardHtml(r, { badge = false, feature = false } = {}) {
     const img = r.thumb_url ? `<img src="${r.thumb_url}" alt="" loading="lazy" decoding="async">` : placeholder(r);
     const m = momentOf(r);
-    return `<a class="card${feature ? " feature" : ""}" href="#recept" data-go="#/recept/${r.id}"><div class="ph">${img}${badge ? `<span class="moment-tag">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
+    return `<a class="card${feature ? " feature" : ""}" href="#recept" data-go="#/recept/${r.id}"><div class="ph">${img}${badge ? `<span class="moment-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
     <div class="t">${esc(r.title)}</div>
     <div class="m">${r.rating ? `<span class="rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
   }
@@ -2891,8 +2925,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const drawFilters = () => {
       const rail = $(".moments", app), box = $(".filters", app);
       if (!box) return;
-      rail.innerHTML = MOMENTS.map((m) => `<button class="moment" data-m="${m.id}" aria-pressed="${state.moment === m.id}" ${count(m.id) ? "" : "disabled"}>
-      ${icon(m.icon)}<span class="l">${m.label}</span><span class="c">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
+      rail.innerHTML = MOMENTS.map((m) => `<button class="moment m-${m.id}" data-m="${m.id}" aria-pressed="${state.moment === m.id}" ${count(m.id) ? "" : "disabled"}>
+      <span class="ic">${icon(m.icon)}</span><span class="l">${m.label}</span><span class="c">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
       $$("[data-m]", rail).forEach((b) => b.onclick = () => {
         state.moment = state.moment === b.dataset.m ? "" : b.dataset.m;
         drawFilters();
@@ -2921,7 +2955,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const items = all.filter((r) => momentOf(r).id === m.id);
         if (!items.length) return "";
         const first = m.id === now.id;
-        return `<section class="shelf${first ? " first" : ""}" aria-label="${m.label}">
+        return `<section class="shelf m-${m.id}${first ? " first" : ""}" aria-label="${m.label}">
         <div class="shelf-head"><h2>${icon(m.icon)}${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2><button class="link" data-all="${m.id}">Alles (${items.length})</button></div>
         <div class="shelf-row">${items.slice(0, 12).map((r) => cardHtml(r, { feature: first })).join("")}</div></section>`;
       }).join("") + discoverBanner();
@@ -2973,7 +3007,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     body.innerHTML = `
     <div class="chips pickable" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
     <label class="field"><span>Ander land of een wens</span><input name="wish" placeholder="Bijv. Georgi\xEB, of: iets met vis, vegetarisch" autocomplete="off"></label>
-    <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
+    <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip m-${m.id}" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
     <div class="error" aria-live="assertive"></div>
     <button class="btn primary block" data-find>${icon("sparkle")}<span>Kom met idee\xEBn</span></button>
     <div class="ideas" aria-live="polite"></div>`;
@@ -3148,7 +3182,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const r = await api("/api/recipes", { json: { ...draft, title: draft.title || "Nieuw recept" } });
     replaceRecipe(r);
     go(`#/recept/${r.id}`);
-    setTimeout(() => editSheet(r), 200);
+    setTimeout(() => editSheet(r, { fresh: true }), 200);
     return r;
   }
 

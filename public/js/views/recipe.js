@@ -35,7 +35,7 @@ export async function renderRecipe(id) {
     <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1>${esc(r.title)}</h1>
-      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
+      <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip m-${momentOf(r).id}">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="cta-row">
@@ -244,7 +244,7 @@ export function cookedSheet(r, onSaved) {
 }
 
 // ---------- edit: everything saves itself ----------
-export function editSheet(r) {
+export function editSheet(r, { fresh = false } = {}) {
   const body = document.createElement("form");
   body.innerHTML = `
     <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -278,6 +278,16 @@ export function editSheet(r) {
     try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: collect() }); Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); s.saved.textContent = "Bewaard ✓"; }
     catch (ex) { s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
-  const flush = () => { clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(() => { if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id); }); };
+  // A new recipe that was closed without anything filled in does not belong in the book.
+  const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+  const flush = () => { clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
+    if (untouched()) {
+      try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); } catch {}
+      state.recipes = state.recipes.filter((x) => x.id !== r.id);
+      if (currentHash() === `#/recept/${r.id}`) go("#/recepten");
+      return;
+    }
+    if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
+  }); };
   body.addEventListener("input", () => { pending = true; s.saved.textContent = ""; clearTimeout(timer); timer = setTimeout(save, 700); });
 }

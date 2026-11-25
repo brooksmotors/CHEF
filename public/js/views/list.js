@@ -15,13 +15,13 @@ const hasDiet = (r, k) => (k === "snel" ? r.minutes > 0 && r.minutes <= 30 : r.t
 const meta = (r) => [withFlag(originOf(r)), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" · ");
 
 export const placeholder = (r, cls = "") =>
-  `<div class="noimg ${cls}" style="--h:${hue(r.title)}">${icon(kindIcon(r))}</div>`;
+  `<div class="noimg m-${momentOf(r).id} ${cls}">${icon(kindIcon(r))}</div>`;
 
 /** A tile. With `badge` it says on the photo which moment of the day it is for. */
 function cardHtml(r, { badge = false, feature = false } = {}) {
   const img = r.thumb_url ? `<img src="${r.thumb_url}" alt="" loading="lazy" decoding="async">` : placeholder(r);
   const m = momentOf(r);
-  return `<a class="card${feature ? " feature" : ""}" href="#recept" data-go="#/recept/${r.id}"><div class="ph">${img}${badge ? `<span class="moment-tag">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
+  return `<a class="card${feature ? " feature" : ""}" href="#recept" data-go="#/recept/${r.id}"><div class="ph">${img}${badge ? `<span class="moment-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
     <div class="t">${esc(r.title)}</div>
     <div class="m">${r.rating ? `<span class="rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
 }
@@ -61,8 +61,8 @@ export function renderList() {
 
   const drawFilters = () => {
     const rail = $(".moments", app), box = $(".filters", app); if (!box) return;
-    rail.innerHTML = MOMENTS.map((m) => `<button class="moment" data-m="${m.id}" aria-pressed="${state.moment === m.id}" ${count(m.id) ? "" : "disabled"}>
-      ${icon(m.icon)}<span class="l">${m.label}</span><span class="c">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
+    rail.innerHTML = MOMENTS.map((m) => `<button class="moment m-${m.id}" data-m="${m.id}" aria-pressed="${state.moment === m.id}" ${count(m.id) ? "" : "disabled"}>
+      <span class="ic">${icon(m.icon)}</span><span class="l">${m.label}</span><span class="c">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
     $$("[data-m]", rail).forEach((b) => (b.onclick = () => { state.moment = state.moment === b.dataset.m ? "" : b.dataset.m; drawFilters(); drawGrid(); }));
     box.innerHTML = `<button class="chip" data-fav aria-pressed="${state.fav}">${icon("heart")}Favorieten</button>` +
       diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet === k}">${l}</button>`).join("") +
@@ -78,7 +78,7 @@ export function renderList() {
       const items = all.filter((r) => momentOf(r).id === m.id);
       if (!items.length) return "";
       const first = m.id === now.id;
-      return `<section class="shelf${first ? " first" : ""}" aria-label="${m.label}">
+      return `<section class="shelf m-${m.id}${first ? " first" : ""}" aria-label="${m.label}">
         <div class="shelf-head"><h2>${icon(m.icon)}${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2><button class="link" data-all="${m.id}">Alles (${items.length})</button></div>
         <div class="shelf-row">${items.slice(0, 12).map((r) => cardHtml(r, { feature: first })).join("")}</div></section>`;
     }).join("") + discoverBanner();
@@ -119,7 +119,7 @@ export function discoverSheet(country = "", moment = "") {
   body.innerHTML = `
     <div class="chips pickable" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
     <label class="field"><span>Ander land of een wens</span><input name="wish" placeholder="Bijv. Georgië, of: iets met vis, vegetarisch" autocomplete="off"></label>
-    <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
+    <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip m-${m.id}" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
     <div class="error" aria-live="assertive"></div>
     <button class="btn primary block" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
     <div class="ideas" aria-live="polite"></div>`;
@@ -232,6 +232,6 @@ export async function createAndEdit(draft) {
   const r = await api("/api/recipes", { json: { ...draft, title: draft.title || "Nieuw recept" } });
   replaceRecipe(r);
   go(`#/recept/${r.id}`);
-  setTimeout(() => editSheet(r), 200);
+  setTimeout(() => editSheet(r, { fresh: true }), 200);
   return r;
 }

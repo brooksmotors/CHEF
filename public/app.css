@@ -643,3 +643,31 @@ body.cooking .chef-fab { display: none; }
 .cta-row.second .btn { flex: 0 1 auto; }
 .shell:has(.chef-fab) .main { padding-bottom: calc(var(--dock) + 96px); }
 body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
+
+/* ---------- Every moment its own colour ---------- */
+.m-ontbijt { --m: #c96a00; --m2: #ffb340; }
+.m-lunch { --m: #23873f; --m2: #5fd07a; }
+.m-snack { --m: #d6336c; --m2: #ff7aa5; }
+.m-diner { --m: #d4481a; --m2: #ff8a5c; }
+.m-dessert { --m: #9b51e0; --m2: #c99bff; }
+.m-drinken { --m: #0b7fa3; --m2: #4cc6e8; }
+.moment { background: color-mix(in srgb, var(--m) 13%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 22%, transparent); }
+.moment .ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, var(--m2), var(--m)); }
+.moment .ic svg { width: 20px; height: 20px; color: #fff; stroke-width: 1.8; }
+.moment .c { color: color-mix(in srgb, var(--m) 70%, var(--ink)); font-weight: 600; }
+.moment[aria-pressed="true"] { background: var(--m); color: #fff; box-shadow: 0 6px 16px color-mix(in srgb, var(--m) 40%, transparent); }
+.moment[aria-pressed="true"] .ic { background: rgba(255, 255, 255, 0.24); }
+.moment[aria-pressed="true"] .c { color: #fff; }
+.moment[disabled] { background: var(--fill); box-shadow: none; }
+.moment[disabled] .ic { background: var(--stone); }
+.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
+.shelf .shelf-head .link { color: var(--m, var(--accent)); }
+.moment-tag[class*="m-"] { background: color-mix(in srgb, var(--m) 88%, transparent); }
+.chip.moment-chip, .chip[data-mo] { background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--m); }
+.chip[data-mo][aria-pressed="true"] { background: var(--m); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) :is(.moment .c, .shelf .shelf-head .link, .chip.moment-chip, .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
+}
+:root[data-theme="dark"] :is(.moment .c, .shelf .shelf-head .link, .chip.moment-chip, .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
+.noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m2) 30%, var(--card)), color-mix(in srgb, var(--m) 22%, var(--card))); color: var(--m); }
+.noimg[class*="m-"] svg { color: inherit; }
