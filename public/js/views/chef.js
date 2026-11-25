@@ -14,7 +14,7 @@ function suggestions() {
   return [
     "Ik wil vanavond pasta maken voor 2",
     pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
-    "Wat kan ik maken met avocado en ei?",
+    "Wat kan ik maken met wat ik in huis heb?",
     "Iets Thais dat binnen 30 minuten klaar is",
   ];
 }
@@ -57,7 +57,7 @@ export async function renderChef() {
       : `<button class="chip talk" data-talk>${icon("wave")}Praat met de chef</button>`) : "") + (ctx ? `<span class="chip ctx">${icon("book")}${esc(ctx.title)}<button aria-label="Niet over dit recept" data-noctx>${icon("x")}</button></span>` : "") +
       (photo ? `<span class="chip ctx"><img alt="">Foto<button aria-label="Haal foto weg" data-nophoto>${icon("x")}</button></span>` : "");
     if (photo) $("img", extra).src = URL.createObjectURL(photo);
-    $("[data-talk]", extra)?.addEventListener("click", startTalk);
+    $("[data-talk]", extra)?.addEventListener("click", () => startTalk());
     $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
     $("[data-aloud]", extra)?.addEventListener("click", () => { readAloud = !readAloud; try { localStorage.setItem("rb_read_aloud", readAloud ? "1" : "0"); } catch { /* fine */ } if (!readAloud) synth()?.cancel(); drawExtra(); });
     $(".mic").hidden = !ai || !d || talk;
@@ -99,7 +99,7 @@ export async function renderChef() {
       });
     } catch { /* silent is fine */ }
   };
-  function startTalk() {
+  function startTalk(started = false) {
     if (talk || !d) return;
     talk = true; heard = "";
     unsubs = [
@@ -111,7 +111,7 @@ export async function renderChef() {
       }),
       d.onState(({ state: st }) => { if (st === "idle" && talk) stopTalk(false); }),
     ];
-    d.start({ language: "nl" }).catch((e) => {
+    if (!started) d.start({ language: "nl" }).catch((e) => {
       if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app."); else if (e?.code !== "stopped" && e?.code !== "dismissed") toast("De microfoon start niet. Probeer het nog eens.");
       stopTalk(false);
     });
@@ -157,6 +157,8 @@ export async function renderChef() {
   $("[data-reset]")?.addEventListener("click", reset);
   drawAll(); drawExtra();
   if (state.chefDraft) { ta.value = state.chefDraft; state.chefDraft = ""; }
+  if (state.autoTalk) { state.autoTalk = false; if (canTalk) startTalk(true); }
+  addEventListener("rb-talk-failed", () => stopTalk(false), { once: true });
   sizeTa(); scrollToEnd(false);
   if (state.chefContext && matchMedia("(pointer: fine)").matches) ta.focus();
 }

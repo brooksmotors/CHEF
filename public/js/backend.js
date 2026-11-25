@@ -228,6 +228,18 @@ async function parseRecipe({ text, photo, mode = "recept" }) {
   catch (e) { throw aiError(e); }
 }
 
+/** The same dish done differently; the original stays as it is. */
+async function variant({ id, wish = "" }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const r = needRecipe(id);
+  const prompt = `${RULES}\n\nMaak een variant op dit recept uit hun boek. ${wish ? `Dit moet er anders: ${wish}.` : "Kies zelf een verrassende maar logische draai (ander hoofdingrediënt, andere keuken of andere bereiding)."}\nHoud het herkenbaar als familie van het origineel, maar pas ingrediënten, hoeveelheden, stappen en tijd echt aan. Geef de variant een eigen, korte titel waaraan je ziet wat er anders is. Zet in "story" één zin: wat er anders is dan het origineel.${me.notes ? `\nGoed om te weten over dit huishouden: ${me.notes}` : ""}\n\nHet origineel:\n${fullRecipe(r)}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
+  let v;
+  try { v = cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...(await sample.json(prompt, { cache: false })) }); } catch (e) { throw aiError(e); }
+  if (v.title.toLowerCase() === r.title.toLowerCase()) v.title = `${r.title} (variant)`;
+  v.tags = [...new Set([...v.tags, "variant"])].slice(0, 12);
+  return v;
+}
+
 /** New dishes to try: a short list of ideas that are not in the book yet. */
 async function discover({ country = "", moment = "", wish = "" }) {
   if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
@@ -278,6 +290,7 @@ export async function chefTurn({ message, recipeId = null, photo = null, onText 
   const intro = [
     RULES,
     `Vraagt iemand iets dat al in hun boek staat, gebruik dan HUN versie van het recept en zeg dat.\nGeef bij "ik wil X maken" altijd de bereiding in stappen én een boodschappenlijst.\nStuurt iemand een foto (koelkast, gerecht, menukaart), benoem wat je herkent en maak daar een recept van.\nWillen ze iets nieuws ontdekken, kom dan met één concreet voorstel dat past bij wat ze al lekker vinden, en vraag niet eerst door.\nMaken ze hun eigen variant (iets weglaten, vervangen of toevoegen), pas dan het recept én de boodschappenlijst daarop aan.\nJe kunt niet op internet zoeken; zeg dat alleen als iemand erom vraagt.`,
+    `Dit is vaak een doorlopend gesprek, soms gesproken: van idee, via boodschappen, tot aan het fornuis. Houd antwoorden daarom kort, zoals je tegen iemand in de keuken praat, en vraag hooguit één ding terug.\n- Vragen ze hoe snel iets klaar is: noem werktijd en totale tijd.\n- Zeggen ze wat er al in huis is: haal dat van de boodschappenlijst en stel voor wat er nog meer in kan.\n- Elke keer dat de boodschappenlijst verandert, geef je in de JSON de HELE bijgewerkte lijst (alleen wat nog gekocht moet worden) en het bijgewerkte recept.\n- Vragen ze naar een winkel (Nettorama, Albert Heijn, Jumbo, Lidl, toko, markt): je weet niet wat er vandaag ligt, maar zeg eerlijk wat je verwacht: wat elke gewone supermarkt heeft, en welke ingrediënten je eerder bij een grote supermarkt of toko vindt. Noem een vervanger voor wat lastig te krijgen is.\n- Zeggen ze dat alles gekocht is of dat ze gaan beginnen: zeg wat ze nu als eerste doen (oven voorverwarmen, water opzetten, marineren) en loop daarna stap voor stap mee. Geef dan geen JSON meer, tenzij het recept verandert.`,
     `Vorm van je antwoord: schrijf eerst je antwoord als gewone tekst (kort en warm, **vet** en genummerde stappen waar het helpt). Geef je een concreet recept of een boodschappenlijst, sluit dan af met een regel met exact ${MARK} en daarna alleen één JSON-object: {"recipe": het recept of null, "shopping": [{"name": string, "amount": string zoals "2 stuks" of "500 g", "aisle": gangpad}]}. Het recept heeft deze vorm: ${RECIPE_SHAPE}. Schrijf niets na de JSON. Zonder recept of boodschappen laat je de regel met ${MARK} helemaal weg.`,
     `Hun receptenboek:\n${bookText}`,
     me.name ? `Je praat nu met ${me.name}.` : "",
@@ -416,6 +429,7 @@ export async function api(path, opts = {}) {
   }
 
   if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+  if (p === "/api/variant") return variant(body);
   if (p === "/api/discover") return discover(body);
   if (p === "/api/discover/recipe") return writeRecipe(body);
   if (p === "/api/chat" && method === "GET") {

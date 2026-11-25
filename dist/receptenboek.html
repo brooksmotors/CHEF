@@ -658,6 +658,22 @@ button.chip.talk svg { color: inherit; }
 .idea-text span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .idea-text p { font-size: 15px; line-height: 1.4; margin-top: 2px; }
 
+/* ---------- The chef, one tap away ---------- */
+.chef-fab {
+  position: fixed; z-index: 19; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 14px);
+  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 26px; cursor: pointer;
+  background: linear-gradient(135deg, #ff9f0a, #ff375f); color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
+  box-shadow: 0 6px 20px rgba(255, 80, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12); transition: transform 120ms ease-out;
+}
+.chef-fab:active { transform: scale(0.94); }
+.chef-fab svg { width: 24px; height: 24px; }
+body.cooking .chef-fab { display: none; }
+@media (min-width: 900px) and (min-height: 500px) { .chef-fab { right: 32px; bottom: 28px; } }
+.cta-row.second { margin-top: 10px; flex-wrap: wrap; }
+.cta-row.second .btn { flex: 0 1 auto; }
+.shell:has(.chef-fab) .main { padding-bottom: calc(var(--dock) + 96px); }
+body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
+
 .empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
 </style>
 <div id="app"></div>
@@ -1083,6 +1099,30 @@ ${RECIPE_SHAPE}`;
       throw aiError(e);
     }
   }
+  async function variant({ id, wish = "" }) {
+    if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+    const r = needRecipe(id);
+    const prompt = `${RULES}
+
+Maak een variant op dit recept uit hun boek. ${wish ? `Dit moet er anders: ${wish}.` : "Kies zelf een verrassende maar logische draai (ander hoofdingredi\xEBnt, andere keuken of andere bereiding)."}
+Houd het herkenbaar als familie van het origineel, maar pas ingredi\xEBnten, hoeveelheden, stappen en tijd echt aan. Geef de variant een eigen, korte titel waaraan je ziet wat er anders is. Zet in "story" \xE9\xE9n zin: wat er anders is dan het origineel.${me.notes ? `
+Goed om te weten over dit huishouden: ${me.notes}` : ""}
+
+Het origineel:
+${fullRecipe(r)}
+
+Antwoord met alleen \xE9\xE9n JSON-object in deze vorm, zonder andere tekst:
+${RECIPE_SHAPE}`;
+    let v;
+    try {
+      v = cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...await sample.json(prompt, { cache: false }) });
+    } catch (e) {
+      throw aiError(e);
+    }
+    if (v.title.toLowerCase() === r.title.toLowerCase()) v.title = `${r.title} (variant)`;
+    v.tags = [.../* @__PURE__ */ new Set([...v.tags, "variant"])].slice(0, 12);
+    return v;
+  }
   async function discover({ country = "", moment = "", wish = "" }) {
     if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
     const have = listRecipes().map((r) => r.title).slice(0, 300).join(", ") || "(nog niets)";
@@ -1161,6 +1201,12 @@ Stuurt iemand een foto (koelkast, gerecht, menukaart), benoem wat je herkent en 
 Willen ze iets nieuws ontdekken, kom dan met \xE9\xE9n concreet voorstel dat past bij wat ze al lekker vinden, en vraag niet eerst door.
 Maken ze hun eigen variant (iets weglaten, vervangen of toevoegen), pas dan het recept \xE9n de boodschappenlijst daarop aan.
 Je kunt niet op internet zoeken; zeg dat alleen als iemand erom vraagt.`,
+      `Dit is vaak een doorlopend gesprek, soms gesproken: van idee, via boodschappen, tot aan het fornuis. Houd antwoorden daarom kort, zoals je tegen iemand in de keuken praat, en vraag hooguit \xE9\xE9n ding terug.
+- Vragen ze hoe snel iets klaar is: noem werktijd en totale tijd.
+- Zeggen ze wat er al in huis is: haal dat van de boodschappenlijst en stel voor wat er nog meer in kan.
+- Elke keer dat de boodschappenlijst verandert, geef je in de JSON de HELE bijgewerkte lijst (alleen wat nog gekocht moet worden) en het bijgewerkte recept.
+- Vragen ze naar een winkel (Nettorama, Albert Heijn, Jumbo, Lidl, toko, markt): je weet niet wat er vandaag ligt, maar zeg eerlijk wat je verwacht: wat elke gewone supermarkt heeft, en welke ingredi\xEBnten je eerder bij een grote supermarkt of toko vindt. Noem een vervanger voor wat lastig te krijgen is.
+- Zeggen ze dat alles gekocht is of dat ze gaan beginnen: zeg wat ze nu als eerste doen (oven voorverwarmen, water opzetten, marineren) en loop daarna stap voor stap mee. Geef dan geen JSON meer, tenzij het recept verandert.`,
       `Vorm van je antwoord: schrijf eerst je antwoord als gewone tekst (kort en warm, **vet** en genummerde stappen waar het helpt). Geef je een concreet recept of een boodschappenlijst, sluit dan af met een regel met exact ${MARK} en daarna alleen \xE9\xE9n JSON-object: {"recipe": het recept of null, "shopping": [{"name": string, "amount": string zoals "2 stuks" of "500 g", "aisle": gangpad}]}. Het recept heeft deze vorm: ${RECIPE_SHAPE}. Schrijf niets na de JSON. Zonder recept of boodschappen laat je de regel met ${MARK} helemaal weg.`,
       `Hun receptenboek:
 ${bookText}`,
@@ -1329,6 +1375,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       return { ok: true };
     }
     if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+    if (p === "/api/variant") return variant(body);
     if (p === "/api/discover") return discover(body);
     if (p === "/api/discover/recipe") return writeRecipe(body);
     if (p === "/api/chat" && method === "GET") {
@@ -1990,6 +2037,27 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     <nav class="tabbar" aria-label="Hoofdmenu">${TABS.map((t) => `<button class="tab" data-tab="${t.id}" ${t.id === active2 ? 'aria-current="page"' : ""}>${icon(t.icon)}<span>${t.label}</span>${t.id === "boodschappen" ? badgeHtml() : ""}</button>`).join("")}</nav>
     <main class="main" id="main">${inner}</main></div>`;
     $$("[data-tab]", app).forEach((b) => b.onclick = () => go(`#/${b.dataset.tab}`));
+    if (active2 !== "chef" && state.me?.ai) {
+      const fab = document.createElement("button");
+      fab.className = "chef-fab";
+      fab.setAttribute("aria-label", "Praat met de chef");
+      fab.innerHTML = `${icon(dictation() ? "wave" : "chef")}<span>Chef</span>`;
+      fab.onclick = () => {
+        const m = currentHash().match(/^#\/recept\/(.+)$/), r = m && state.recipes.find((x) => String(x.id) === m[1]);
+        if (r) state.chefContext = { id: r.id, title: r.title };
+        const d = dictation();
+        if (d) {
+          state.autoTalk = true;
+          d.start({ language: "nl" }).catch((e) => {
+            state.autoTalk = false;
+            dispatchEvent(new Event("rb-talk-failed"));
+            if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app. Typen kan wel.");
+          });
+        }
+        go("#/chef");
+      };
+      $(".shell", app).append(fab);
+    }
     const bar = $(".topbar", app);
     if (bar) {
       const on = () => bar.classList.toggle("scrolled", scrollY > 24);
@@ -2406,6 +2474,10 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         <button class="btn primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
         <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
+      <div class="cta-row second" ${state.me.ai ? "" : "hidden"}>
+        <button class="btn small" data-variant>${icon("sparkle")}Maak een variant</button>
+        <button class="btn small" data-ask>${icon("chef")}Vraag de chef hierover</button>
+      </div>
     </div>
     <div class="recipe-body">
       <section class="section sticky" aria-labelledby="h-ing">
@@ -2424,7 +2496,6 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
           <div id="log"></div>
         </section>
         <div class="foot-actions">
-          <button class="btn small" data-ask>${icon("chef")}Vraag de chef</button>
           ${source ? `<a class="btn small" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
         </div>
       </div>
@@ -2531,6 +2602,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         toast(ex.message);
       }
     };
+    $("[data-variant]").onclick = () => variantSheet(r);
     $("[data-ask]").onclick = () => {
       state.chefContext = { id: r.id, title: r.title };
       go("#/chef");
@@ -2624,6 +2696,39 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     };
     draw2();
     s = openSheet({ title: "Op de lijst", body });
+  }
+  var VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
+  function variantSheet(r) {
+    const body = document.createElement("div");
+    let pick = "";
+    body.innerHTML = `<p class="sheet-text">Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.</p>
+    <div class="chips pickable" role="group" aria-label="Soort variant">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
+    <label class="field"><span>Of zeg het zelf</span><input name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
+    <div class="error" aria-live="assertive"></div>
+    <button class="btn primary block" data-make>${icon("sparkle")}<span>Maak de variant</span></button>`;
+    const s = openSheet({ title: "Variant", body });
+    const make = $("[data-make]", body), err = $(".error", body);
+    $$("[data-v]", body).forEach((b) => b.onclick = () => {
+      pick = pick === b.dataset.v ? "" : b.dataset.v;
+      $$("[data-v]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === pick));
+    });
+    make.onclick = async () => {
+      const wish = [pick, $("input", body).value.trim()].filter(Boolean).join(". ");
+      const label = make.innerHTML;
+      make.disabled = true;
+      err.textContent = "";
+      make.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
+      try {
+        const v = replaceRecipe(await api("/api/recipes", { json: await api("/api/variant", { json: { id: r.id, wish } }) }));
+        s.close();
+        go(`#/recept/${v.id}`);
+        toast("Variant staat in jullie boek \u2713");
+      } catch (ex) {
+        err.textContent = ex.message;
+        make.disabled = false;
+        make.innerHTML = label;
+      }
+    };
   }
   function cookedSheet(r, onSaved) {
     let rating = 0;
@@ -3055,7 +3160,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     return [
       "Ik wil vanavond pasta maken voor 2",
       pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
-      "Wat kan ik maken met avocado en ei?",
+      "Wat kan ik maken met wat ik in huis heb?",
       "Iets Thais dat binnen 30 minuten klaar is"
     ];
   }
@@ -3101,7 +3206,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const ctx = state.chefContext;
       extra.innerHTML = (canTalk ? talk ? `<span class="chip ctx talk on"><i class="pulse"></i>Ik luister. Praat maar.<button aria-label="Stop gesprek" data-stoptalk>${icon("x")}</button></span>` + (dutchVoice() ? `<button class="chip talk" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "") : `<button class="chip talk" data-talk>${icon("wave")}Praat met de chef</button>` : "") + (ctx ? `<span class="chip ctx">${icon("book")}${esc(ctx.title)}<button aria-label="Niet over dit recept" data-noctx>${icon("x")}</button></span>` : "") + (photo ? `<span class="chip ctx"><img alt="">Foto<button aria-label="Haal foto weg" data-nophoto>${icon("x")}</button></span>` : "");
       if (photo) $("img", extra).src = URL.createObjectURL(photo);
-      $("[data-talk]", extra)?.addEventListener("click", startTalk);
+      $("[data-talk]", extra)?.addEventListener("click", () => startTalk());
       $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
       $("[data-aloud]", extra)?.addEventListener("click", () => {
         readAloud = !readAloud;
@@ -3175,7 +3280,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       } catch {
       }
     };
-    function startTalk() {
+    function startTalk(started = false) {
       if (talk || !d) return;
       talk = true;
       heard = "";
@@ -3202,7 +3307,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           if (st === "idle" && talk) stopTalk(false);
         })
       ];
-      d.start({ language: "nl" }).catch((e) => {
+      if (!started) d.start({ language: "nl" }).catch((e) => {
         if (e?.code === "not_granted") toast("Inspreken staat uit voor deze app.");
         else if (e?.code !== "stopped" && e?.code !== "dismissed") toast("De microfoon start niet. Probeer het nog eens.");
         stopTalk(false);
@@ -3313,6 +3418,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       ta.value = state.chefDraft;
       state.chefDraft = "";
     }
+    if (state.autoTalk) {
+      state.autoTalk = false;
+      if (canTalk) startTalk(true);
+    }
+    addEventListener("rb-talk-failed", () => stopTalk(false), { once: true });
     sizeTa();
     scrollToEnd(false);
     if (state.chefContext && matchMedia("(pointer: fine)").matches) ta.focus();

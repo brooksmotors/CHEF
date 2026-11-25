@@ -627,3 +627,19 @@ button.chip.talk svg { color: inherit; }
 .idea-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .idea-text span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .idea-text p { font-size: 15px; line-height: 1.4; margin-top: 2px; }
+
+/* ---------- The chef, one tap away ---------- */
+.chef-fab {
+  position: fixed; z-index: 19; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 14px);
+  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 26px; cursor: pointer;
+  background: linear-gradient(135deg, #ff9f0a, #ff375f); color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
+  box-shadow: 0 6px 20px rgba(255, 80, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12); transition: transform 120ms ease-out;
+}
+.chef-fab:active { transform: scale(0.94); }
+.chef-fab svg { width: 24px; height: 24px; }
+body.cooking .chef-fab { display: none; }
+@media (min-width: 900px) and (min-height: 500px) { .chef-fab { right: 32px; bottom: 28px; } }
+.cta-row.second { margin-top: 10px; flex-wrap: wrap; }
+.cta-row.second .btn { flex: 0 1 auto; }
+.shell:has(.chef-fab) .main { padding-bottom: calc(var(--dock) + 96px); }
+body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }

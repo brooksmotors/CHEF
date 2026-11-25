@@ -42,6 +42,10 @@ export async function renderRecipe(id) {
         <button class="btn primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
         <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
+      <div class="cta-row second" ${state.me.ai ? "" : "hidden"}>
+        <button class="btn small" data-variant>${icon("sparkle")}Maak een variant</button>
+        <button class="btn small" data-ask>${icon("chef")}Vraag de chef hierover</button>
+      </div>
     </div>
     <div class="recipe-body">
       <section class="section sticky" aria-labelledby="h-ing">
@@ -60,7 +64,6 @@ export async function renderRecipe(id) {
           <div id="log"></div>
         </section>
         <div class="foot-actions">
-          <button class="btn small" data-ask>${icon("chef")}Vraag de chef</button>
           ${source ? `<a class="btn small" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
         </div>
       </div>
@@ -127,6 +130,7 @@ export async function renderRecipe(id) {
     show(!r.favorite); haptic(); b.classList.add("pop"); setTimeout(() => b.classList.remove("pop"), 300);
     try { await api(`/api/recipes/${r.id}/favorite`, { method: "PATCH", json: { favorite: r.favorite } }); } catch (ex) { show(!r.favorite); toast(ex.message); }
   };
+  $("[data-variant]").onclick = () => variantSheet(r);
   $("[data-ask]").onclick = () => { state.chefContext = { id: r.id, title: r.title }; go("#/chef"); };
   $("[data-addphoto]")?.addEventListener("click", () => choosePhoto(r));
   $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
@@ -182,6 +186,30 @@ function shopSheet(r, m) {
   };
   draw();
   s = openSheet({ title: "Op de lijst", body });
+}
+
+// ---------- a variant: the same dish, done differently ----------
+const VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
+function variantSheet(r) {
+  const body = document.createElement("div");
+  let pick = "";
+  body.innerHTML = `<p class="sheet-text">Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.</p>
+    <div class="chips pickable" role="group" aria-label="Soort variant">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
+    <label class="field"><span>Of zeg het zelf</span><input name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
+    <div class="error" aria-live="assertive"></div>
+    <button class="btn primary block" data-make>${icon("sparkle")}<span>Maak de variant</span></button>`;
+  const s = openSheet({ title: "Variant", body });
+  const make = $("[data-make]", body), err = $(".error", body);
+  $$("[data-v]", body).forEach((b) => (b.onclick = () => { pick = pick === b.dataset.v ? "" : b.dataset.v; $$("[data-v]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === pick)); }));
+  make.onclick = async () => {
+    const wish = [pick, $("input", body).value.trim()].filter(Boolean).join(". ");
+    const label = make.innerHTML; make.disabled = true; err.textContent = "";
+    make.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
+    try {
+      const v = replaceRecipe(await api("/api/recipes", { json: await api("/api/variant", { json: { id: r.id, wish } }) }));
+      s.close(); go(`#/recept/${v.id}`); toast("Variant staat in jullie boek ✓");
+    } catch (ex) { err.textContent = ex.message; make.disabled = false; make.innerHTML = label; }
+  };
 }
 
 // ---------- cooking log: how was it, what next time ----------
