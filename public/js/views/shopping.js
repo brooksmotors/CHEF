@@ -1,0 +1,141 @@
+// The shopping list: grouped by aisle, tick off in the shop, swipe to remove.
+import { $, $$, app, state, api, esc, icon, toast, haptic, plural } from "../core.js";
+import { guessAisle } from "../ingredients.js";
+import { shell, go, refreshBadge } from "../shell.js";
+import { openSheet, openMenu, confirmSheet } from "../ui.js";
+import { spring, project, rubberband, velocityTracker } from "../motion.js";
+
+export async function loadShopping() {
+  try { state.shopping = await api("/api/shopping"); } catch { /* keep what we have */ }
+}
+
+/** "2 citroenen" -> { amount: "2", name: "citroenen" }; "500 g gehakt" -> { amount: "500 g", name: "gehakt" } */
+export function splitItem(v) {
+  const m = v.trim().match(/^([\d.,½¼¾]+(?:\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|stuks?|pak(?:ken)?|blik(?:ken)?|fles(?:sen)?|zak(?:ken)?|bos(?:sen)?|x)(?=\s))?)\s+(.+)$/i);
+  return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: v.trim() };
+}
+
+export function renderShopping() {
+  const order = state.me.aisles;
+  shell("boodschappen", `<header class="topbar"><span class="round-space"></span><span class="small-title">Boodschappen</span>
+      <button class="round" data-more aria-label="Meer">${icon("more")}</button></header>
+    <h1 class="large-title">Boodschappen</h1>
+    <div id="progress"></div>
+    <form class="add-row"><label class="sr" for="add">Voeg toe</label><input id="add" placeholder="Voeg iets toe, bijv. 2 citroenen" autocomplete="off" enterkeyhint="done"><button class="round filled" aria-label="Voeg toe">${icon("plus")}</button></form>
+    <div id="items"></div>`);
+
+  const row = (s) => `<div class="swipe" data-id="${s.id}"><div class="swipe-under">${icon("trash")}</div>
+    <div class="row item ${s.checked ? "done" : ""}"><button class="check" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name)}">${icon("check")}</button>
+      <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
+      <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
+
+  const draw = () => {
+    const open = state.shopping.filter((s) => !s.checked), done = state.shopping.filter((s) => s.checked);
+    const total = state.shopping.length;
+    const byAisle = {};
+    for (const s of open) (byAisle[s.aisle] ||= []).push(s);
+    $("#progress").innerHTML = total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
+    $("#items").innerHTML =
+      (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") +
+      (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p></div>` : "") +
+      order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
+      (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+    refreshBadge();
+    $("[data-more]").hidden = !total;
+    $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
+    $("[data-clear]")?.addEventListener("click", async () => { try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } });
+    $$(".swipe").forEach(wire);
+  };
+
+  const remove = async (item) => {
+    state.shopping = state.shopping.filter((s) => s.id !== item.id); draw();
+    try { await api(`/api/shopping/${item.id}`, { method: "DELETE" }); }
+    catch (ex) { toast(ex.message); await loadShopping(); return draw(); }
+    toast(`${item.name} weggehaald`, { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { items: [item], source: item.source } }); draw(); } catch (ex) { toast(ex.message); } } });
+  };
+
+  function wire(el) {
+    const item = state.shopping.find((s) => s.id == el.dataset.id), face = $(".row", el), check = $(".check", el);
+    check.onclick = async () => {
+      item.checked = !item.checked; haptic();
+      check.setAttribute("aria-checked", item.checked); face.classList.toggle("done", item.checked);
+      try { await api(`/api/shopping/${item.id}`, { method: "PATCH", json: { checked: item.checked } }); }
+      catch (ex) { item.checked = !item.checked; toast(ex.message); }
+      setTimeout(draw, 320); // let the tick land before the row moves
+    };
+    $("[data-del]", el).onclick = () => remove(item);
+    $("[data-edit]", el).onclick = () => { if (!moved) editItem(item, draw, remove); };
+
+    // Swipe left to remove: follows the finger, a flick or a long pull commits.
+    const vt = velocityTracker();
+    let start = null, dragging = false, moved = false, base = 0;
+    const pos = spring((x) => { face.style.transform = x ? `translate3d(${x}px,0,0)` : ""; el.classList.toggle("armed", x < -el.offsetWidth * 0.4); }, { damping: 1, response: 0.3 });
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return; // mouse users have the × button
+      start = { x: e.clientX, y: e.clientY, id: e.pointerId }; dragging = false; moved = false; vt.reset(); vt.add(e.clientX, 0, e.timeStamp);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (!dragging) {
+        if (Math.abs(dy) > 8 && Math.abs(dy) >= Math.abs(dx)) { start = null; return; }
+        if (Math.abs(dx) < 10) return;
+        dragging = moved = true; base = pos.value - dx; el.setPointerCapture(start.id); el.classList.add("swiping");
+      }
+      vt.add(e.clientX, 0, e.timeStamp);
+      const x = base + dx;
+      pos.set(x > 0 ? rubberband(x, el.offsetWidth, 0.2) : x);
+    });
+    const release = () => {
+      if (!start) return; start = null;
+      if (!dragging) return; dragging = false;
+      const v = vt.get().x, landing = pos.value + project(v, 0.99);
+      if (v < 200 && landing < -el.offsetWidth * 0.4) { haptic(12); pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => remove(item)); }
+      else pos.to(0, { velocity: v, damping: 0.85 }).then(() => el.classList.remove("swiping"));
+    };
+    el.addEventListener("pointerup", release); el.addEventListener("pointercancel", release);
+  }
+
+  const f = $(".add-row");
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const input = $("#add"), v = input.value.trim(); if (!v) return;
+    const { name, amount } = splitItem(v);
+    input.value = "";
+    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); }
+    catch (ex) { toast(ex.message); input.value = v; }
+    input.focus();
+  };
+  $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
+    { label: "Deel lijst", icon: "share", run: () => {
+      const open = state.shopping.filter((s) => !s.checked);
+      const text = order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
+        .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
+      if (navigator.share) navigator.share({ title: "Boodschappen", text }).catch(() => {}); else navigator.clipboard.writeText(text).then(() => toast("Gekopieerd"));
+    } },
+    { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({ title: "Wis lijst", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
+      onConfirm: async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
+  ]);
+  draw();
+  return draw;
+}
+
+function editItem(item, redraw, onRemove) {
+  const body = document.createElement("form");
+  body.innerHTML = `<label class="field"><span>Wat</span><input name="name" value="${esc(item.name)}" autocomplete="off"></label>
+    <label class="field"><span>Hoeveel</span><input name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>
+    <label class="field"><span>Gangpad</span><select name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
+  body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
+  const save = async (close) => {
+    const name = body.name.value.trim(); if (!name) return;
+    try {
+      const patch = { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+      await api(`/api/shopping/${item.id}`, { method: "PATCH", json: patch });
+      Object.assign(item, patch);
+      close(); redraw();
+    } catch (ex) { toast(ex.message); }
+  };
+  body.onsubmit = (e) => { e.preventDefault(); save(s.close); };
+  const s = openSheet({ title: "Wijzig", right: "Bewaar", body, onRight: save });
+  $("[data-remove]", body).onclick = () => { s.close(); onRemove(item); };
+}
