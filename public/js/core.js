@@ -11,7 +11,7 @@ export const state = {
 // ---------- icons (SF Symbols-like, drawn inline) ----------
 const I = {
   book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
-  chef: '<path d="M7 14.5V20h10v-5.5M6.5 14.5a4 4 0 0 1-.6-7.9 6 6 0 0 1 12.2 0 4 4 0 0 1-.6 7.9z"/><path d="M7 17h10"/>',
+  chef: '<g fill="currentColor" stroke="none"><circle cx="7.3" cy="9.4" r="3.5"/><circle cx="16.7" cy="9.4" r="3.5"/><circle cx="12" cy="7.2" r="4.3"/></g><path d="M8.4 12.2v5.2h7.2v-5.2"/><path d="M9.8 14.2v1.4M12 13.6v2.6M14.2 14.2v1.4" stroke-width="1.5"/><path d="M8.4 20.2h7.2"/>',
   cart: '<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.3h8.7a1.5 1.5 0 0 0 1.5-1.2L21 8H6"/><circle cx="9.5" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   back: '<path d="M15 4.5 7.5 12l7.5 7.5"/>',

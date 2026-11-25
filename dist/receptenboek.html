@@ -29,6 +29,7 @@
   --r-lg: 24px;
   --hit: 44px;
   --gutter: 16px;
+  --st: min(env(safe-area-inset-top, 0px), 10px);
   --tabbar: 60px;
   --tab-gap: max(10px, env(safe-area-inset-bottom));
   --dock: calc(var(--tabbar) + var(--tab-gap));
@@ -41,8 +42,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) { color-scheme: dark;
     --paper: #000000;
-    --card: #1c1c1e;
-    --sunken: #2c2c2e;
+    --card: #29292d;
+    --sunken: #333338;
     --fill: rgba(118, 118, 128, 0.24);
     --fill-strong: rgba(118, 118, 128, 0.36);
     --ink: #f5f5f7;
@@ -56,15 +57,15 @@
     --glass: rgba(30, 30, 32, 0.7);
     --glass-thick: rgba(30, 30, 32, 0.88);
     --glass-edge: rgba(255, 255, 255, 0.1);
-    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
     --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
   }
 }
 :root[data-theme="dark"] { color-scheme: dark;
     --paper: #000000;
-    --card: #1c1c1e;
-    --sunken: #2c2c2e;
+    --card: #29292d;
+    --sunken: #333338;
     --fill: rgba(118, 118, 128, 0.24);
     --fill-strong: rgba(118, 118, 128, 0.36);
     --ink: #f5f5f7;
@@ -78,7 +79,7 @@
     --glass: rgba(30, 30, 32, 0.7);
     --glass-thick: rgba(30, 30, 32, 0.88);
     --glass-edge: rgba(255, 255, 255, 0.1);
-    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
     --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
   }
@@ -149,8 +150,8 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- Top bar: content scrolls under it and fades into a blur, no hard line ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 10; margin: 0 calc(-1 * var(--gutter));
-  padding: calc(env(safe-area-inset-top) + 6px) var(--gutter) 6px;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(56px + env(safe-area-inset-top));
+  padding: calc(var(--st) + 4px) var(--gutter) 2px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(48px + var(--st));
 }
 .topbar::before {
   content: ""; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none;
@@ -164,7 +165,7 @@ h1, h2, h3, p { margin: 0; }
 .topbar.scrolled .small-title { opacity: 1; transform: none; }
 .round-space { width: var(--hit); flex: none; }
 
-.large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.024em; margin: 2px 0 4px; }
+.large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.024em; margin: 0 0 4px; }
 .subtitle { color: var(--stone); font-size: 15px; margin-bottom: 14px; }
 .large-title + :not(.subtitle) { margin-top: 14px; }
 
@@ -254,16 +255,16 @@ button.chip[aria-pressed="true"] svg { color: inherit; }
 
 /* ---------- Empty state ---------- */
 .empty { text-align: center; padding: 56px 24px; color: var(--stone); }
-.empty.compact { padding: 28px 12px 12px; }
+.empty.compact { padding: 8px 12px 12px; }
 .empty svg { width: 52px; height: 52px; opacity: 0.6; stroke-width: 1.4; }
 .empty h2 { color: var(--ink); font-size: 22px; letter-spacing: -0.018em; margin: 12px 0 6px; }
 .empty p { margin: 0 auto 20px; max-width: 32ch; }
 
 /* ---------- Recipe page ---------- */
 .recipe-top { position: sticky; top: 0; z-index: 10; height: 0; }
-.recipe-top .bar { position: absolute; inset: calc(env(safe-area-inset-top) + 8px) 0 auto; display: flex; align-items: center; gap: 8px; }
+.recipe-top .bar { position: absolute; inset: calc(var(--st) + 8px) 0 auto; display: flex; align-items: center; gap: 8px; }
 .recipe-top::before {
-  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: calc(env(safe-area-inset-top) + 84px); pointer-events: none;
+  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: calc(var(--st) + 84px); pointer-events: none;
   background: linear-gradient(var(--paper) 40%, transparent);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
@@ -336,7 +337,7 @@ button.row:active { background: var(--fill); }
 /* ---------- Cook mode ---------- */
 .cook {
   position: fixed; inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); will-change: transform;
+  padding: var(--st) 0 env(safe-area-inset-bottom); will-change: transform;
 }
 .cook-top { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); }
 .cook-title { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
@@ -380,7 +381,7 @@ button.row:active { background: var(--fill); }
 /* ---------- Timers (float above the tab bar) ---------- */
 #timer-root { position: fixed; z-index: 35; left: var(--side); right: 0; bottom: calc(var(--dock) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 body[data-page="chef"] #timer-root { bottom: calc(var(--dock) + 68px); }
-body.cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top) + 84px); }
+body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .timer-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: 22px; max-width: calc(100% - 32px);
   background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: rise 320ms var(--ease);
@@ -494,7 +495,7 @@ button.check:active { transform: scale(0.85); }
 /* ---------- Sheet: rises from the bottom, leaves the same way ---------- */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.36); opacity: 0; }
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - var(--st) - 12px);
   background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); will-change: transform;
 }
@@ -564,7 +565,7 @@ body:has(.timer-pill) #toast { bottom: calc(var(--dock) + 64px); }
 body.cooking #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); left: 50%; }
 body.cooking:has(.timer-pill) #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); }
 body.offline::before {
-  content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top) + 60px); left: calc(50% + var(--side) / 2); transform: translateX(-50%); pointer-events: none;
+  content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: 70; top: calc(var(--st) + 60px); left: calc(50% + var(--side) / 2); transform: translateX(-50%); pointer-events: none;
   background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; letter-spacing: 0; padding: 6px 14px; border-radius: 16px; white-space: nowrap; box-shadow: var(--shadow-float);
 }
 
@@ -703,6 +704,19 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m2) 30%, var(--card)), color-mix(in srgb, var(--m) 22%, var(--card))); color: var(--m); }
 .noimg[class*="m-"] svg { color: inherit; }
 
+/* ---------- The Chef logo on the phone ---------- */
+.chef-logo { display: block; flex: none; border-radius: 22%; -webkit-user-drag: none; user-select: none; }
+.topbar .chef-logo { width: 40px; height: 40px; box-shadow: 0 4px 14px rgba(255, 90, 60, 0.35); }
+.empty .chef-logo { width: 84px; height: 84px; margin: 0 auto; box-shadow: 0 10px 32px rgba(255, 90, 60, 0.4); }
+.chef-fab { background: linear-gradient(#26262a, #131315); padding: 0 20px 0 6px; gap: 10px; height: 54px; border-radius: 27px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 28px rgba(255, 90, 60, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: 14px; box-shadow: none; }
+.tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); }
+}
+:root[data-theme="dark"] .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); }
+
 .empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
 </style>
 <div id="app"></div>
@@ -714,6 +728,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
   // public/js/logo.js
   var LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="bgb" cx=".5" cy=".2" r="1"><stop offset="0" stop-color="#3a3a41"/><stop offset=".6" stop-color="#1b1b1e"/><stop offset="1" stop-color="#101012"/></radialGradient><radialGradient id="glowb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".42"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient><linearGradient id="ballb" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffb54a"/><stop offset=".6" stop-color="#ff7a3d"/><stop offset="1" stop-color="#fb4a56"/></linearGradient><linearGradient id="bodyb" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#ff9a3d"/><stop offset="1" stop-color="#f7335a"/></linearGradient><linearGradient id="shadeb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a1228" stop-opacity=".3"/><stop offset="1" stop-color="#8a1228" stop-opacity="0"/></linearGradient><linearGradient id="waveb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f0f11"/><stop offset="1" stop-color="#26262a"/></linearGradient><linearGradient id="sheenb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="shb" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#5c0a1c" flood-opacity=".35"/></filter><clipPath id="cbb"><rect x="170" y="206" width="172" height="130" rx="18"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#bgb)"/><rect width="512" height="512" rx="116" fill="url(#sheenb)"/><circle cx="256" cy="256" r="236" fill="url(#glowb)"/><g transform="translate(0,29)"><rect x="170" y="206" width="172" height="130" rx="18" fill="url(#bodyb)"/><rect x="170" y="206" width="172" height="80" fill="url(#shadeb)" clip-path="url(#cbb)"/><rect x="184" y="263" width="20" height="29" rx="10" fill="#fff"/><rect x="215" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="246" y="245" width="20" height="77" rx="10" fill="#fff"/><rect x="277" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="308" y="263" width="20" height="29" rx="10" fill="#fff"/><g filter="url(#shb)"><circle cx="164" cy="190" r="66" fill="url(#ballb)"/><circle cx="348" cy="190" r="66" fill="url(#ballb)"/><circle cx="256" cy="150" r="86" fill="url(#ballb)"/></g><rect x="170" y="350" width="172" height="42" rx="18" fill="url(#bodyb)"/></g></svg>';
   var LOGO_URL = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
+  var logoImg = (cls = "") => `<img class="chef-logo ${cls}" src="${LOGO_URL}" alt="" draggable="false">`;
 
   // public/js/moments.js
   var MOMENTS = [
@@ -1569,7 +1584,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   };
   var I = {
     book: '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5zM4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
-    chef: '<path d="M7 14.5V20h10v-5.5M6.5 14.5a4 4 0 0 1-.6-7.9 6 6 0 0 1 12.2 0 4 4 0 0 1-.6 7.9z"/><path d="M7 17h10"/>',
+    chef: '<g fill="currentColor" stroke="none"><circle cx="7.3" cy="9.4" r="3.5"/><circle cx="16.7" cy="9.4" r="3.5"/><circle cx="12" cy="7.2" r="4.3"/></g><path d="M8.4 12.2v5.2h7.2v-5.2"/><path d="M9.8 14.2v1.4M12 13.6v2.6M14.2 14.2v1.4" stroke-width="1.5"/><path d="M8.4 20.2h7.2"/>',
     cart: '<path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.3h8.7a1.5 1.5 0 0 0 1.5-1.2L21 8H6"/><circle cx="9.5" cy="20.5" r="1.3"/><circle cx="17.5" cy="20.5" r="1.3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     back: '<path d="M15 4.5 7.5 12l7.5 7.5"/>',
@@ -2054,7 +2069,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       const fab = document.createElement("button");
       fab.className = "chef-fab";
       fab.setAttribute("aria-label", "Praat met de chef");
-      fab.innerHTML = `${icon(dictation() ? "wave" : "chef")}<span>Chef</span>`;
+      fab.innerHTML = `${logoImg()}<span>Chef</span>`;
       fab.onclick = () => {
         const m = currentHash().match(/^#\/recept\/(.+)$/), r = m && state.recipes.find((x) => String(x.id) === m[1]);
         if (r) state.chefContext = { id: r.id, title: r.title };
@@ -3212,7 +3227,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     if (!state.chat) state.chat = await api("/api/chat").catch(() => []);
     const ai = state.me.ai;
     let photo = null, busy = false;
-    shell("chef", `<header class="topbar"><span class="round-space"></span><span class="small-title">Chef</span>
+    shell("chef", `<header class="topbar">${logoImg()}<span class="small-title">Chef</span>
       ${state.chat.length ? `<button class="link" data-reset>Nieuw gesprek</button>` : `<span class="round-space"></span>`}</header>
     <h1 class="large-title">Chef</h1>
     <div class="chat" id="chat" aria-live="polite"></div>
@@ -3252,7 +3267,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       });
     };
     const drawAll = () => {
-      chat2.innerHTML = state.chat.length ? "" : `<div class="empty compact">${icon("chef")}<h2>Wat gaan we maken?</h2><p>Zeg wat je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
+      chat2.innerHTML = state.chat.length ? "" : `<div class="empty compact">${logoImg()}<h2>Wat gaan we maken?</h2><p>Zeg wat je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
       <div class="suggest">${suggestions().map((t) => `<button>${esc(t)}</button>`).join("")}</div>`;
       state.chat.forEach((m) => chat2.append(bubble(m)));
       $$(".suggest button", chat2).forEach((b) => b.onclick = () => {

@@ -4,6 +4,7 @@ import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFi
 import { chefTurn, dictation } from "../backend.js";
 import { shell, go, refreshBadge } from "../shell.js";
 import { reducedMotion } from "../motion.js";
+import { logoImg } from "../logo.js";
 
 const scrollToEnd = (smooth = true) => requestAnimationFrame(() =>
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth && !reducedMotion() ? "smooth" : "auto" }));
@@ -35,7 +36,7 @@ export async function renderChef() {
   if (!state.chat) state.chat = await api("/api/chat").catch(() => []);
   const ai = state.me.ai;
   let photo = null, busy = false;
-  shell("chef", `<header class="topbar"><span class="round-space"></span><span class="small-title">Chef</span>
+  shell("chef", `<header class="topbar">${logoImg()}<span class="small-title">Chef</span>
       ${state.chat.length ? `<button class="link" data-reset>Nieuw gesprek</button>` : `<span class="round-space"></span>`}</header>
     <h1 class="large-title">Chef</h1>
     <div class="chat" id="chat" aria-live="polite"></div>
@@ -65,7 +66,7 @@ export async function renderChef() {
     $("[data-nophoto]", extra)?.addEventListener("click", () => { photo = null; drawExtra(); sizeTa(); });
   };
   const drawAll = () => {
-    chat.innerHTML = state.chat.length ? "" : `<div class="empty compact">${icon("chef")}<h2>Wat gaan we maken?</h2><p>Zeg wat je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
+    chat.innerHTML = state.chat.length ? "" : `<div class="empty compact">${logoImg()}<h2>Wat gaan we maken?</h2><p>Zeg wat je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
       <div class="suggest">${suggestions().map((t) => `<button>${esc(t)}</button>`).join("")}</div>`;
     state.chat.forEach((m) => chat.append(bubble(m)));
     $$(".suggest button", chat).forEach((b) => (b.onclick = () => { ta.value = b.textContent; submit(); }));

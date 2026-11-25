@@ -1,6 +1,7 @@
 // The frame around every page: tab bar on the phone, sidebar on the Mac.
 import { $, $$, app, state, icon, toast } from "./core.js";
 import { dictation } from "./backend.js";
+import { logoImg } from "./logo.js";
 
 const TABS = [
   { id: "recepten", label: "Recepten", icon: "book" },
@@ -38,7 +39,7 @@ export function shell(active, inner, { page = active } = {}) {
   if (active !== "chef" && state.me?.ai) {
     const fab = document.createElement("button");
     fab.className = "chef-fab"; fab.setAttribute("aria-label", "Praat met de chef");
-    fab.innerHTML = `${icon(dictation() ? "wave" : "chef")}<span>Chef</span>`;
+    fab.innerHTML = `${logoImg()}<span>Chef</span>`;
     fab.onclick = () => {
       const m = currentHash().match(/^#\/recept\/(.+)$/), r = m && state.recipes.find((x) => String(x.id) === m[1]);
       if (r) state.chefContext = { id: r.id, title: r.title };

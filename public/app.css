@@ -26,6 +26,7 @@
   --r-lg: 24px;
   --hit: 44px;
   --gutter: 16px;
+  --st: min(env(safe-area-inset-top, 0px), 10px);
   --tabbar: 60px;
   --tab-gap: max(10px, env(safe-area-inset-bottom));
   --dock: calc(var(--tabbar) + var(--tab-gap));
@@ -38,8 +39,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --paper: #000000;
-    --card: #1c1c1e;
-    --sunken: #2c2c2e;
+    --card: #29292d;
+    --sunken: #333338;
     --fill: rgba(118, 118, 128, 0.24);
     --fill-strong: rgba(118, 118, 128, 0.36);
     --ink: #f5f5f7;
@@ -53,7 +54,7 @@
     --glass: rgba(30, 30, 32, 0.7);
     --glass-thick: rgba(30, 30, 32, 0.88);
     --glass-edge: rgba(255, 255, 255, 0.1);
-    --shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
     --shadow-float: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.7);
   }
@@ -125,8 +126,8 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- Top bar: content scrolls under it and fades into a blur, no hard line ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 10; margin: 0 calc(-1 * var(--gutter));
-  padding: calc(env(safe-area-inset-top) + 6px) var(--gutter) 6px;
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(56px + env(safe-area-inset-top));
+  padding: calc(var(--st) + 4px) var(--gutter) 2px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: calc(48px + var(--st));
 }
 .topbar::before {
   content: ""; position: absolute; inset: 0 0 -16px; z-index: -1; pointer-events: none;
@@ -140,7 +141,7 @@ h1, h2, h3, p { margin: 0; }
 .topbar.scrolled .small-title { opacity: 1; transform: none; }
 .round-space { width: var(--hit); flex: none; }
 
-.large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.024em; margin: 2px 0 4px; }
+.large-title { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -0.024em; margin: 0 0 4px; }
 .subtitle { color: var(--stone); font-size: 15px; margin-bottom: 14px; }
 .large-title + :not(.subtitle) { margin-top: 14px; }
 
@@ -227,16 +228,16 @@ button.chip[aria-pressed="true"] svg { color: inherit; }
 
 /* ---------- Empty state ---------- */
 .empty { text-align: center; padding: 56px 24px; color: var(--stone); }
-.empty.compact { padding: 28px 12px 12px; }
+.empty.compact { padding: 8px 12px 12px; }
 .empty svg { width: 52px; height: 52px; opacity: 0.6; stroke-width: 1.4; }
 .empty h2 { color: var(--ink); font-size: 22px; letter-spacing: -0.018em; margin: 12px 0 6px; }
 .empty p { margin: 0 auto 20px; max-width: 32ch; }
 
 /* ---------- Recipe page ---------- */
 .recipe-top { position: sticky; top: 0; z-index: 10; height: 0; }
-.recipe-top .bar { position: absolute; inset: calc(env(safe-area-inset-top) + 8px) 0 auto; display: flex; align-items: center; gap: 8px; }
+.recipe-top .bar { position: absolute; inset: calc(var(--st) + 8px) 0 auto; display: flex; align-items: center; gap: 8px; }
 .recipe-top::before {
-  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: calc(env(safe-area-inset-top) + 84px); pointer-events: none;
+  content: ""; position: absolute; top: 0; left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); height: calc(var(--st) + 84px); pointer-events: none;
   background: linear-gradient(var(--paper) 40%, transparent);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   -webkit-mask-image: linear-gradient(#000 60%, transparent); mask-image: linear-gradient(#000 60%, transparent);
@@ -309,7 +310,7 @@ button.row:active { background: var(--fill); }
 /* ---------- Cook mode ---------- */
 .cook {
   position: fixed; inset: 0; z-index: 30; background: var(--paper); display: flex; flex-direction: column;
-  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); will-change: transform;
+  padding: var(--st) 0 env(safe-area-inset-bottom); will-change: transform;
 }
 .cook-top { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter); }
 .cook-title { flex: 1; min-width: 0; text-align: center; line-height: 1.25; }
@@ -353,7 +354,7 @@ button.row:active { background: var(--fill); }
 /* ---------- Timers (float above the tab bar) ---------- */
 #timer-root { position: fixed; z-index: 35; left: var(--side); right: 0; bottom: calc(var(--dock) + 10px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 body[data-page="chef"] #timer-root { bottom: calc(var(--dock) + 68px); }
-body.cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top) + 84px); }
+body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .timer-pill {
   pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: 22px; max-width: calc(100% - 32px);
   background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: rise 320ms var(--ease);
@@ -467,7 +468,7 @@ button.check:active { transform: scale(0.85); }
 /* ---------- Sheet: rises from the bottom, leaves the same way ---------- */
 .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.36); opacity: 0; }
 .sheet {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - var(--st) - 12px);
   background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); will-change: transform;
 }
@@ -534,7 +535,7 @@ body:has(.timer-pill) #toast { bottom: calc(var(--dock) + 64px); }
 body.cooking #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); left: 50%; }
 body.cooking:has(.timer-pill) #toast { bottom: calc(env(safe-area-inset-bottom) + 88px); }
 body.offline::before {
-  content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: 70; top: calc(env(safe-area-inset-top) + 60px); left: calc(50% + var(--side) / 2); transform: translateX(-50%); pointer-events: none;
+  content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: 70; top: calc(var(--st) + 60px); left: calc(50% + var(--side) / 2); transform: translateX(-50%); pointer-events: none;
   background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 500; letter-spacing: 0; padding: 6px 14px; border-radius: 16px; white-space: nowrap; box-shadow: var(--shadow-float);
 }
 
@@ -671,3 +672,13 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 :root[data-theme="dark"] :is(.moment .c, .shelf .shelf-head .link, .chip.moment-chip, .chip[data-mo]:not([aria-pressed="true"])) { color: var(--m2); }
 .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m2) 30%, var(--card)), color-mix(in srgb, var(--m) 22%, var(--card))); color: var(--m); }
 .noimg[class*="m-"] svg { color: inherit; }
+
+/* ---------- The Chef logo on the phone ---------- */
+.chef-logo { display: block; flex: none; border-radius: 22%; -webkit-user-drag: none; user-select: none; }
+.topbar .chef-logo { width: 40px; height: 40px; box-shadow: 0 4px 14px rgba(255, 90, 60, 0.35); }
+.empty .chef-logo { width: 84px; height: 84px; margin: 0 auto; box-shadow: 0 10px 32px rgba(255, 90, 60, 0.4); }
+.chef-fab { background: linear-gradient(#26262a, #131315); padding: 0 20px 0 6px; gap: 10px; height: 54px; border-radius: 27px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 28px rgba(255, 90, 60, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3); }
+.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: 14px; box-shadow: none; }
+.tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
+@media (prefers-color-scheme: dark) { .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); } }
