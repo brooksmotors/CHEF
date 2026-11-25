@@ -228,6 +228,27 @@ async function parseRecipe({ text, photo, mode = "recept" }) {
   catch (e) { throw aiError(e); }
 }
 
+/** New dishes to try: a short list of ideas that are not in the book yet. */
+async function discover({ country = "", moment = "", wish = "" }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const have = listRecipes().map((r) => r.title).slice(0, 300).join(", ") || "(nog niets)";
+  const prompt = `${RULES}\n\nDit stel wil nieuwe gerechten ontdekken. Stel 5 gerechten of drankjes voor die echt bij het land horen, van bekend tot verrassend, en die thuis goed te maken zijn.\n${country ? `Land of keuken: ${country}.` : "Kies zelf uit verschillende landen."}${moment ? `\nMoment: ${moment}.` : ""}${wish ? `\nWens: ${wish}.` : ""}${me.notes ? `\nGoed om te weten over dit huishouden: ${me.notes}` : ""}\nDit staat al in hun boek, stel dat niet opnieuw voor: ${have}.\n\nAntwoord met alleen een JSON-array van 5 objecten: {"title": naam van het gerecht, "origin": land, "category": één van "ontbijt", "lunch", "diner", "bijgerecht", "borrelhapje", "snack", "dessert", "cocktail", "mocktail", "drankje", "minutes": geheel getal, "pitch": één zin waarom dit lekker is en wat het is}.`;
+  let list;
+  try { list = await sample.json(prompt, { cache: false }); } catch (e) { throw aiError(e); }
+  return (Array.isArray(list) ? list : []).filter((d) => d?.title).slice(0, 6).map((d) => ({
+    title: String(d.title).slice(0, 120), origin: String(d.origin || country || "").slice(0, 80), category: String(d.category || "").toLowerCase().slice(0, 40),
+    kind: /cocktail|mocktail|drankje|koffie|thee|smoothie/.test(String(d.category || "").toLowerCase()) ? "drinken" : "eten",
+    minutes: parseInt(d.minutes, 10) || 0, pitch: String(d.pitch || "").slice(0, 240), tags: [],
+  }));
+}
+/** The full recipe for one of those ideas. */
+async function writeRecipe({ title, origin = "", wish = "" }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const prompt = `${RULES}\n\nSchrijf het recept voor "${title}"${origin ? ` (${origin})` : ""} zoals het daar gewoonlijk gemaakt wordt, voor 2 personen, met ingrediënten die in een Nederlandse supermarkt of toko te krijgen zijn. Laat "story" leeg.${wish ? `\nWens van de kok, houd je hieraan: ${wish}` : ""}${me.notes ? `\nGoed om te weten over dit huishouden: ${me.notes}` : ""}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
+  try { return cleanRecipe({ origin, ...(await sample.json(prompt, { cache: false })) }); }
+  catch (e) { throw aiError(e); }
+}
+
 const fullRecipe = (r) =>
   `### ${r.title} (${r.servings} ${r.kind === "drinken" ? "glazen" : "personen"}${r.minutes ? `, ${r.minutes} min` : ""})\n` +
   `Ingrediënten:\n${r.ingredients.map((i) => `- ${ingToLine(i)}`).join("\n")}\nBereiding:\n${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}` +
@@ -395,6 +416,8 @@ export async function api(path, opts = {}) {
   }
 
   if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+  if (p === "/api/discover") return discover(body);
+  if (p === "/api/discover/recipe") return writeRecipe(body);
   if (p === "/api/chat" && method === "GET") {
     if (!chat) { const d = chatColl ? await store.get(chatColl, "chat").catch(() => null) : null; chat = Array.isArray(d?.messages) ? [...d.messages] : []; }
     return [...chat];

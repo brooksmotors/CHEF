@@ -27,3 +27,6 @@ export function flag(origin) {
   for (const word of text.split(/[^\p{L}-]+/u)) { const code = byName.get(word); if (code) return emoji(code); }
   return "";
 }
+
+/** Countries offered first when discovering new dishes. */
+export const COUNTRIES = ["Italië", "Frankrijk", "Spanje", "Griekenland", "Portugal", "Marokko", "Libanon", "Turkije", "India", "Thailand", "Vietnam", "Japan", "Korea", "China", "Indonesië", "Mexico", "Peru", "Argentinië", "Suriname", "Amerika"];

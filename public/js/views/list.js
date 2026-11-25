@@ -3,7 +3,7 @@ import { $, $$, app, state, api, esc, icon, hue, kindIcon, plural, toast, attach
 import { shell, go } from "../shell.js";
 import { openSheet, openMenu } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
-import { flag } from "../flags.js";
+import { flag, COUNTRIES } from "../flags.js";
 import { MOMENTS, momentOf, nowMoment, greeting } from "../moments.js";
 import { editSheet } from "./recipe.js";
 
@@ -81,8 +81,9 @@ export function renderList() {
       return `<section class="shelf${first ? " first" : ""}" aria-label="${m.label}">
         <div class="shelf-head"><h2>${icon(m.icon)}${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2><button class="link" data-all="${m.id}">Alles (${items.length})</button></div>
         <div class="shelf-row">${items.slice(0, 12).map((r) => cardHtml(r, { feature: first })).join("")}</div></section>`;
-    }).join("");
+    }).join("") + discoverBanner();
   };
+  const discoverBanner = (country = "") => (state.me.ai ? `<button class="discover" data-discover="${esc(country)}">${icon("sparkle")}<span><strong>${country ? `Ontdek meer uit ${esc(country)}` : "Nieuwe gerechten ontdekken"}</strong><small>${country ? "De chef stelt gerechten voor die nog niet in jullie boek staan." : "Kies een land en de chef stelt voor wat jullie nog niet kennen."}</small></span>${icon("next")}</button>` : "");
   const drawGrid = () => {
     const list = all.filter(matches);
     const active = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
@@ -91,9 +92,10 @@ export function renderList() {
       ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn primary" data-new>Eerste recept</button></div>`
       : !active ? shelves()
       : list.length === 0
-        ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Probeer een ander woord of filter, of vraag het de chef.</p><button class="btn" data-ask>Vraag de chef</button></div>`
+        ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Dit staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.</p><div class="btn-row center-row">${state.me.ai ? `<button class="btn primary" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn" data-ask>Vraag de chef</button></div></div>`
         : `<div class="result-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span>${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
-           <div class="grid">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>`;
+           <div class="grid">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `<div class="after-grid">${discoverBanner(state.origin)}</div>` : ""}`;
+    $$("#list [data-discover]").forEach((b) => (b.onclick = () => discoverSheet(b.dataset.discover, state.moment)));
     $$("#list [data-new]").forEach((b) => (b.onclick = newRecipeSheet));
     $$("#list [data-all]").forEach((b) => (b.onclick = () => { state.moment = b.dataset.all; drawFilters(); drawGrid(); window.scrollTo({ top: 0 }); }));
     $("#list [data-clear]")?.addEventListener("click", () => { Object.assign(state, { moment: "", fav: false, origin: "", diet: "", q: "" }); const inp = $(".search input", app); if (inp) inp.value = ""; drawFilters(); drawGrid(); });
@@ -108,6 +110,44 @@ export function renderList() {
   ]);
   const s = $(".search input", app);
   if (s) s.oninput = () => { state.q = s.value; drawGrid(); };
+}
+
+// ---------- discover: dishes from a country that are not in the book yet ----------
+export function discoverSheet(country = "", moment = "") {
+  const body = document.createElement("div");
+  const picks = [...new Set([...(country ? [country] : []), ...COUNTRIES])];
+  body.innerHTML = `
+    <div class="chips pickable" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
+    <label class="field"><span>Ander land of een wens</span><input name="wish" placeholder="Bijv. Georgië, of: iets met vis, vegetarisch" autocomplete="off"></label>
+    <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
+    <div class="error" aria-live="assertive"></div>
+    <button class="btn primary block" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
+    <div class="ideas" aria-live="polite"></div>`;
+  const s = openSheet({ title: "Ontdekken", left: "Klaar", body });
+  const err = $(".error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
+  $$("[data-c]", body).forEach((b) => (b.onclick = () => { country = country === b.dataset.c ? "" : b.dataset.c; $$("[data-c]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.c === country)); }));
+  $$("[data-mo]", body).forEach((b) => (b.onclick = () => { moment = moment === b.dataset.mo ? "" : b.dataset.mo; $$("[data-mo]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.mo === moment)); }));
+  const cheffing = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
+  find.onclick = async () => {
+    const label = find.innerHTML; find.disabled = true; find.innerHTML = cheffing; err.textContent = "";
+    try {
+      const list = await api("/api/discover", { json: { country, moment: MOMENTS.find((m) => m.id === moment)?.label || "", wish: wish.value.trim() } });
+      if (!list.length) throw new Error("Daar kwam niets uit. Probeer een ander land.");
+      ideas.innerHTML = list.map((d, i) => `<div class="idea"><div class="idea-text"><strong>${esc(d.title)}</strong>
+        <span>${[withFlag(d.origin), momentOf(d).label, d.minutes ? `${d.minutes} min` : ""].filter(Boolean).map(esc).join(" · ")}</span><p>${esc(d.pitch)}</p></div>
+        <button class="btn small" data-make="${i}">Maak recept</button></div>`).join("");
+      $$("[data-make]", ideas).forEach((b) => (b.onclick = async () => {
+        const d = list[Number(b.dataset.make)], was = b.innerHTML;
+        $$("[data-make]", ideas).forEach((x) => (x.disabled = true)); b.innerHTML = cheffing;
+        try {
+          const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title: d.title, origin: d.origin, wish: wish.value.trim() } }) }));
+          s.close(); go(`#/recept/${r.id}`); toast("Nieuw recept staat in jullie boek ✓");
+        } catch (ex) { toast(ex.message); b.innerHTML = was; $$("[data-make]", ideas).forEach((x) => (x.disabled = false)); }
+      }));
+      find.innerHTML = `${icon("sparkle")}<span>Andere ideeën</span>`; find.disabled = false;
+      ideas.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } catch (ex) { err.textContent = ex.message; find.disabled = false; find.innerHTML = label; }
+  };
 }
 
 function installApp() {

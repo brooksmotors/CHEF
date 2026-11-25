@@ -610,3 +610,20 @@ button.chip.talk svg { color: inherit; }
 .cheffing { display: inline-flex; align-items: center; gap: 8px; color: var(--stone); font-weight: 500; }
 .btn .cheffing { color: inherit; }
 .empty.boot .cheffing { justify-content: center; }
+
+/* ---------- Discover ---------- */
+.discover { display: flex; align-items: center; gap: 14px; width: 100%; padding: 16px; border: 0; border-radius: var(--r); cursor: pointer; text-align: left; color: var(--ink); background: linear-gradient(135deg, color-mix(in srgb, var(--star) 16%, var(--card)), color-mix(in srgb, var(--accent) 14%, var(--card))); box-shadow: var(--shadow); transition: transform 120ms ease-out; }
+.discover:active { transform: scale(0.98); }
+.discover > svg { width: 26px; height: 26px; color: var(--accent); flex: none; }
+.discover > svg:last-child { width: 18px; height: 18px; color: var(--stone); }
+.discover span { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.discover strong { font-size: 17px; letter-spacing: -0.015em; }
+.discover small { font-size: 13px; color: var(--stone); letter-spacing: 0; line-height: 1.35; }
+.after-grid { margin-top: 28px; }
+.center-row { justify-content: center; }
+.chips.pickable { margin-bottom: 16px; gap: 8px; }
+.ideas { display: grid; gap: 10px; margin-top: 18px; }
+.idea { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--r); background: var(--card); box-shadow: var(--shadow); }
+.idea-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.idea-text span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
+.idea-text p { font-size: 15px; line-height: 1.4; margin-top: 2px; }
