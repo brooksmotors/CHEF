@@ -1,0 +1,100 @@
+// Who is asking? The rest of the server only calls userFromRequest(req).
+//
+// Chef shares its accounts with HomeSwipe: the same Google OAuth client, the same
+// way of checking the token (Google's public keys, no shared secret), and an account
+// key that is equal in both apps: identity = "google:<sub>" (later "apple:<sub>").
+//
+// Modes, in order: Google (GOOGLE_CLIENT_ID set), a temporary access code
+// (CHEF_CODE), or no login at all (local development only).
+import crypto from "node:crypto";
+
+const COOKIE = "chef_session";
+const DAYS = 60;
+const JWKS_URL = "https://www.googleapis.com/oauth2/v3/certs";
+const b64 = (b) => Buffer.from(b).toString("base64url");
+const sign = (secret, body) => crypto.createHmac("sha256", secret).update(body).digest("base64url");
+const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+const bad = (msg, status) => Object.assign(new Error(msg), { status });
+
+/** Checks a Google ID token (RS256) against Google's public keys. Returns its claims. */
+export async function verifyGoogleToken(token, { clientIds, keys, now = Date.now() }) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 3) throw bad("Inloggen mislukt.", 401);
+  let header, claims;
+  try { header = JSON.parse(Buffer.from(parts[0], "base64url")); claims = JSON.parse(Buffer.from(parts[1], "base64url")); } catch { throw bad("Inloggen mislukt.", 401); }
+  if (header.alg !== "RS256") throw bad("Inloggen mislukt.", 401);
+  const jwk = (await keys()).find((k) => k.kid === header.kid);
+  if (!jwk) throw bad("Inloggen mislukt.", 401);
+  const ok = crypto.verify("RSA-SHA256", Buffer.from(`${parts[0]}.${parts[1]}`), crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(parts[2], "base64url"));
+  if (!ok) throw bad("Inloggen mislukt.", 401);
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)) throw bad("Inloggen mislukt.", 401);
+  if (!clientIds.includes(claims.aud)) throw bad("Inloggen mislukt.", 401);
+  if (!(claims.exp * 1000 > now)) throw bad("Je login is verlopen. Probeer opnieuw.", 401);
+  if (claims.email_verified !== true && claims.email_verified !== "true") throw bad("Dit e-mailadres is niet bevestigd bij Google.", 401);
+  return claims;
+}
+
+export function makeAuth(env = process.env, { fetchKeys } = {}) {
+  const clientIds = String(env.GOOGLE_CLIENT_ID || "").split(",").map((s) => s.trim()).filter(Boolean);
+  const allowed = String(env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const openSignup = env.CHEF_OPEN_SIGNUP === "1";
+  const code = env.CHEF_CODE || "";
+  const secret = env.CHEF_SECRET || env.CHEF_CODE || (clientIds.length ? crypto.createHash("sha256").update(`chef:${clientIds[0]}:${env.ANTHROPIC_API_KEY || ""}`).digest("hex") : "dev-secret");
+  const shared = slug(env.CHEF_SHARED_HOUSEHOLD || "");
+  const prod = env.NODE_ENV === "production" || !!env.RAILWAY_ENVIRONMENT;
+  const mode = clientIds.length ? "google" : code ? "code" : prod ? "off" : "open";
+
+  let jwks = { at: 0, keys: [] };
+  const keys = async () => {
+    if (fetchKeys) return fetchKeys();
+    if (Date.now() - jwks.at > 3600_000) { const r = await fetch(JWKS_URL); if (!r.ok) throw bad("Google is even niet bereikbaar.", 503); jwks = { at: Date.now(), keys: (await r.json()).keys || [] }; }
+    return jwks.keys;
+  };
+  const cookies = (req) => Object.fromEntries(String(req.headers.cookie || "").split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf("="); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))]; }));
+  const attempts = new Map();
+  const throttle = (req) => {
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const now = Date.now(), recent = (attempts.get(ip) || []).filter((t) => now - t < 60_000);
+    if (recent.length >= 10) throw bad("Te vaak geprobeerd. Wacht even.", 429);
+    attempts.set(ip, [...recent, now]);
+  };
+  const household = (identity, email) => (shared && (mode !== "google" || allowed.includes(email)) ? shared : `h-${slug(identity)}`);
+  const cookie = (req, s) => {
+    const body = b64(JSON.stringify({ ...s, exp: Date.now() + DAYS * 864e5 }));
+    const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
+    return `${COOKIE}=${encodeURIComponent(`${body}.${sign(secret, body)}`)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${DAYS * 86400}${secure}`;
+  };
+
+  return {
+    mode, clientId: clientIds[0] || null,
+    userFromRequest(req) {
+      if (mode === "open") return { id: "gast", name: "Gast", email: "", identity: "dev:gast", household: shared || "h-gast" };
+      const raw = cookies(req)[COOKIE]; if (!raw) return null;
+      const [body, mac] = raw.split(".");
+      if (!body || !mac || !same(mac, sign(secret, body))) return null;
+      try {
+        const s = JSON.parse(Buffer.from(body, "base64url").toString());
+        return s.exp > Date.now() ? { id: s.id, name: s.name, email: s.email || "", identity: s.identity, household: household(s.identity, s.email || "") } : null;
+      } catch { return null; }
+    },
+    /** Google: body is { credential }. Code: body is { name, code }. Returns { cookie }. */
+    async login(req, body) {
+      throttle(req);
+      if (mode === "google") {
+        const c = await verifyGoogleToken(body?.credential, { clientIds, keys });
+        const email = String(c.email || "").toLowerCase();
+        if (!openSignup && !allowed.includes(email)) throw bad("Dit account heeft nog geen toegang tot Chef.", 403);
+        const name = String(c.given_name || c.name || email.split("@")[0]).slice(0, 40);
+        return { cookie: cookie(req, { id: `g-${slug(c.sub)}`, name, email, identity: `google:${c.sub}` }) };
+      }
+      if (mode === "code") {
+        const n = String(body?.name || "").trim().slice(0, 40);
+        if (!n || !same(String(body?.code || ""), code)) throw bad("Naam of code klopt niet.", 401);
+        return { cookie: cookie(req, { id: `u-${slug(n) || "gast"}`, name: n, email: "", identity: `code:${slug(n)}` }) };
+      }
+      throw bad("Inloggen staat nog niet aan op deze server.", 503);
+    },
+    logoutCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
+  };
+}

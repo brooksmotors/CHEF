@@ -1,0 +1,128 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createApp } from "../server/server.js";
+import { makeAuth, verifyGoogleToken } from "../server/auth.js";
+
+const listen = (srv) => new Promise((ok) => srv.listen(0, "127.0.0.1", () => ok(srv.address().port)));
+
+// A pretend Anthropic that streams "Hallo wereld" and remembers what it was asked.
+async function fakeAnthropic() {
+  const seen = [];
+  const srv = http.createServer(async (req, res) => {
+    let body = ""; for await (const c of req) body += c; const b = JSON.parse(body); seen.push({ headers: req.headers, body: b });
+    if (!b.stream) { res.writeHead(200, { "content-type": "application/json" }); return res.end(JSON.stringify({ content: [{ type: "text", text: '{"title":"Test"}' }] })); }
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    for (const t of ["Hallo", " wereld"]) res.write(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", delta: { type: "text_delta", text: t } })}\n\n`);
+    res.end("event: message_stop\ndata: {}\n\n");
+  });
+  return { port: await listen(srv), seen, close: () => srv.close() };
+}
+
+async function boot(extra = {}) {
+  const ant = await fakeAnthropic();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chef-"));
+  const env = { CHEF_CODE: "geheim", CHEF_SHARED_HOUSEHOLD: "thuis", ANTHROPIC_API_KEY: "sk-test", ANTHROPIC_BASE_URL: `http://127.0.0.1:${ant.port}`, ...extra };
+  const srv = createApp(env, { dataDir: dir });
+  const port = await listen(srv), base = `http://127.0.0.1:${port}`;
+  const login = async (name) => { const r = await fetch(`${base}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, code: "geheim" }) }); return r.headers.get("set-cookie")?.split(";")[0]; };
+  const call = (cookie, p, body) => fetch(`${base}${p}`, { method: "POST", headers: { "content-type": "application/json", cookie: cookie || "" }, body: JSON.stringify(body) });
+  return { base, ant, login, call, close: () => { srv.close(); ant.close(); } };
+}
+
+test("login needs the right code, then /api/me knows you", async () => {
+  const s = await boot();
+  const bad = await fetch(`${s.base}/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Brooks", code: "fout" }) });
+  assert.equal(bad.status, 401);
+  const cookie = await s.login("Brooks");
+  assert.ok(cookie);
+  const me = await (await fetch(`${s.base}/api/me`, { headers: { cookie } })).json();
+  assert.equal(me.user.name, "Brooks"); assert.equal(me.ai, true); assert.equal(me.auth.mode, "code");
+  assert.equal((await fetch(`${s.base}/api/me`)).status, 200);
+  assert.equal((await s.call("", "/api/db", { op: "list", coll: "recipes" })).status, 401);
+  s.close();
+});
+
+test("recipes are shared in the household, the chat is private", async () => {
+  const s = await boot();
+  const a = await s.login("Brooks"), b = await s.login("Imme");
+  assert.equal((await s.call(a, "/api/db", { op: "set", coll: "recipes", id: "r1", data: { title: "Carbonara" } })).status, 200);
+  const list = await (await s.call(b, "/api/db", { op: "list", coll: "recipes" })).json();
+  assert.equal(list.docs[0].data.title, "Carbonara");
+  const { rev } = await (await s.call(a, "/api/db", { op: "rev", coll: "recipes" })).json();
+  await s.call(b, "/api/db", { op: "del", coll: "recipes", id: "r1" });
+  assert.ok((await (await s.call(a, "/api/db", { op: "rev", coll: "recipes" })).json()).rev > rev);
+  assert.equal((await s.call(a, "/api/db", { op: "set", coll: "data/users/u-brooks", id: "chat", data: { messages: [] } })).status, 200);
+  assert.equal((await s.call(b, "/api/db", { op: "get", coll: "data/users/u-brooks", id: "chat" })).status, 403);
+  assert.equal((await s.call(a, "/api/db", { op: "set", coll: "geheim", id: "x", data: {} })).status, 400);
+  assert.equal((await s.call(a, "/api/db", { op: "set", coll: "recipes", id: "../x", data: {} })).status, 400);
+  assert.equal((await s.call(a, "/api/db", { op: "set", coll: "recipes", id: "big", data: { x: "a".repeat(300_000) } })).status, 413);
+  s.close();
+});
+
+test("the chef streams through the server and the key stays there", async () => {
+  const s = await boot();
+  const a = await s.login("Brooks");
+  const res = await s.call(a, "/api/ai", { stream: true, turns: [{ role: "user", content: "Wat eten we?" }], images: ["data:image/jpeg;base64,AAAA"] });
+  const text = await res.text();
+  assert.match(text, /Hallo/); assert.match(text, /wereld/); assert.match(text, /"done":true/);
+  const sent = s.ant.seen.at(-1);
+  assert.equal(sent.headers["x-api-key"], "sk-test");
+  assert.equal(sent.body.model, "claude-sonnet-5-5");
+  assert.equal(sent.body.messages[0].content[0].type, "image");
+  const j = await (await s.call(a, "/api/ai", { turns: [{ role: "user", content: "geef json" }] })).json();
+  assert.equal(j.text, '{"title":"Test"}');
+  assert.equal((await s.call("", "/api/ai", { turns: [{ role: "user", content: "hoi" }] })).status, 401);
+  s.close();
+});
+
+test("everyone has a daily limit", async () => {
+  const s = await boot({ CHEF_DAILY_LIMIT: "2" });
+  const a = await s.login("Brooks");
+  const ask = () => s.call(a, "/api/ai", { turns: [{ role: "user", content: "hoi" }] });
+  assert.equal((await ask()).status, 200); assert.equal((await ask()).status, 200);
+  const third = await ask(); assert.equal(third.status, 429); assert.match((await third.json()).error, /vandaag/);
+  s.close();
+});
+
+test("deleting an account removes the person's own data", async () => {
+  const s = await boot({ CHEF_SHARED_HOUSEHOLD: "" });
+  const a = await s.login("Brooks");
+  await s.call(a, "/api/db", { op: "set", coll: "recipes", id: "r1", data: { title: "Mijn recept" } });
+  assert.equal((await s.call(a, "/api/account/delete", {})).status, 200);
+  const again = await s.login("Brooks");
+  assert.equal((await (await s.call(again, "/api/db", { op: "list", coll: "recipes" })).json()).docs.length, 0);
+  s.close();
+});
+
+test("static files: the app is served, paths cannot escape", async () => {
+  const s = await boot();
+  const home = await fetch(`${s.base}/`); assert.equal(home.status, 200); assert.match(home.headers.get("content-type"), /html/);
+  assert.equal((await fetch(`${s.base}/..%2Fpackage.json`)).status, 404);
+  assert.equal((await fetch(`${s.base}/health`)).status, 200);
+  s.close();
+});
+
+test("Google tokens: good one passes, wrong audience, bad signature and expired fail", async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
+  const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const keys = async () => [jwk];
+  const mint = (claims, key = privateKey) => { const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: "k1" })).toString("base64url"), p = Buffer.from(JSON.stringify(claims)).toString("base64url"); return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(`${h}.${p}`), key).toString("base64url")}`; };
+  const good = { iss: "https://accounts.google.com", aud: "cid", exp: Math.floor(Date.now() / 1000) + 600, sub: "123", email: "brooks@example.com", email_verified: true };
+  assert.equal((await verifyGoogleToken(mint(good), { clientIds: ["cid"], keys })).sub, "123");
+  await assert.rejects(verifyGoogleToken(mint({ ...good, aud: "ander" }), { clientIds: ["cid"], keys }));
+  await assert.rejects(verifyGoogleToken(mint({ ...good, exp: 1 }), { clientIds: ["cid"], keys }));
+  await assert.rejects(verifyGoogleToken(mint({ ...good, email_verified: false }), { clientIds: ["cid"], keys }));
+  await assert.rejects(verifyGoogleToken(mint(good, crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey), { clientIds: ["cid"], keys }));
+
+  const auth = makeAuth({ GOOGLE_CLIENT_ID: "cid", ALLOWED_EMAILS: "brooks@example.com", CHEF_SHARED_HOUSEHOLD: "thuis" }, { fetchKeys: keys });
+  const req = { headers: {}, socket: { remoteAddress: "1.2.3.4" } };
+  const { cookie } = await auth.login(req, { credential: mint(good) });
+  const user = auth.userFromRequest({ headers: { cookie: cookie.split(";")[0] } });
+  assert.equal(user.identity, "google:123"); assert.equal(user.household, "thuis"); assert.equal(user.name, "brooks");
+  await assert.rejects(auth.login(req, { credential: mint({ ...good, email: "vreemd@example.com" }) }), /geen toegang/);
+});

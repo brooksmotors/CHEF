@@ -1,7 +1,7 @@
 // The book: every recipe as a tile, with search and quick filters.
 import { $, $$, app, state, api, esc, icon, hue, kindIcon, plural, toast, attachMic, shrinkPhoto, replaceRecipe } from "../core.js";
 import { shell, go } from "../shell.js";
-import { openSheet, openMenu } from "../ui.js";
+import { openSheet, openMenu, confirmSheet } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
 import { MOMENTS, momentOf, nowMoment, greeting } from "../moments.js";
@@ -107,6 +107,8 @@ export function renderList() {
     { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
     { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
     installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
+    window.chefAccount && { label: "Uitloggen", icon: "x", run: () => window.chefAccount.logout() },
+    window.chefAccount && { label: "Account verwijderen", icon: "x", danger: true, run: () => confirmSheet({ title: "Account verwijderen?", text: "Je chat en, als je alleen was, al je recepten worden gewist. Dit kan niet ongedaan.", action: "Verwijder alles", onConfirm: () => window.chefAccount.remove() }) },
   ]);
   const s = $(".search input", app);
   if (s) s.oninput = () => { state.q = s.value; drawGrid(); };

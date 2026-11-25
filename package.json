@@ -1,26 +1,15 @@
 {
-  "name": "receptenboek",
-  "version": "2.0.0",
+  "name": "chef",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
-  "description": "Ons eigen receptenboek: recepten, drankjes, kookmodus, kooklog, boodschappenlijst en een AI-chef.",
-  "engines": {
-    "node": ">=22"
-  },
+  "description": "Chef: ons receptenboek met een AI-chef. Draait als Claude-artifact of op een eigen server (Railway).",
+  "engines": { "node": ">=22" },
   "scripts": {
-    "start": "node server.js",
-    "dev": "node --watch server.js",
+    "start": "node server/server.js",
+    "build": "node scripts/build-web.mjs",
+    "build:artifact": "node scripts/build-artifact.mjs",
     "test": "node --test"
   },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.13.0",
-    "better-sqlite3": "^13.2.0",
-    "express": "^4.22.3",
-    "jose": "^6.2.18",
-    "multer": "^2.5.0",
-    "sharp": "^0.35.5"
-  },
-  "devDependencies": {
-    "esbuild": "^0.24.2"
-  }
+  "devDependencies": { "esbuild": "^0.24.2" }
 }

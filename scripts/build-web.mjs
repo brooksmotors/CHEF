@@ -1,0 +1,44 @@
+// Builds the version for our own server (Railway, later the App Store wrapper):
+// web/index.html with everything inside, plus a manifest. The icons in web/ are
+// made from the logo by scripts/make-icons.mjs.
+import fs from "node:fs";
+import { bundle, styles } from "./lib.mjs";
+
+const js = await bundle("public/hosted-entry.js");
+const css = styles();
+fs.mkdirSync("web", { recursive: true });
+fs.writeFileSync("web/index.html", `<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chef">
+<title>Chef</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<style>
+${css}
+.empty.boot .logo, .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="timer-root"></div>
+<div id="sheet-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+${js}
+</script>
+</body>
+</html>
+`);
+fs.writeFileSync("web/manifest.webmanifest", JSON.stringify({
+  name: "Chef", short_name: "Chef", description: "Ons receptenboek met een chef die meedenkt.", lang: "nl", start_url: "/", display: "standalone",
+  background_color: "#000000", theme_color: "#000000",
+  icons: [{ src: "/icon-180.png", sizes: "180x180", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }],
+}, null, 2));
+console.log(`web/index.html ${(fs.statSync("web/index.html").size / 1024).toFixed(0)} KB`);
