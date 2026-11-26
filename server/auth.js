@@ -17,21 +17,21 @@ const b64 = (b) => Buffer.from(b).toString("base64url");
 const sign = (secret, body) => crypto.createHmac("sha256", secret).update(body).digest("base64url");
 const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
-const bad = (msg, status) => Object.assign(new Error(msg), { status });
+const bad = (msg, status, reason) => Object.assign(new Error(msg), { status, reason });
 
 /** Checks a Google ID token (RS256) against Google's public keys. Returns its claims. */
 export async function verifyGoogleToken(token, { clientIds, keys, now = Date.now() }) {
   const parts = String(token || "").split(".");
-  if (parts.length !== 3) throw bad("Inloggen mislukt.", 401);
+  if (parts.length !== 3) throw bad("Inloggen mislukt.", 401, "token heeft niet 3 delen");
   let header, claims;
-  try { header = JSON.parse(Buffer.from(parts[0], "base64url")); claims = JSON.parse(Buffer.from(parts[1], "base64url")); } catch { throw bad("Inloggen mislukt.", 401); }
-  if (header.alg !== "RS256") throw bad("Inloggen mislukt.", 401);
+  try { header = JSON.parse(Buffer.from(parts[0], "base64url")); claims = JSON.parse(Buffer.from(parts[1], "base64url")); } catch { throw bad("Inloggen mislukt.", 401, "token niet leesbaar"); }
+  if (header.alg !== "RS256") throw bad("Inloggen mislukt.", 401, `algoritme ${header.alg}`);
   const jwk = (await keys()).find((k) => k.kid === header.kid);
-  if (!jwk) throw bad("Inloggen mislukt.", 401);
+  if (!jwk) throw bad("Inloggen mislukt.", 401, "geen passende Google-sleutel");
   const ok = crypto.verify("RSA-SHA256", Buffer.from(`${parts[0]}.${parts[1]}`), crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(parts[2], "base64url"));
-  if (!ok) throw bad("Inloggen mislukt.", 401);
-  if (!["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)) throw bad("Inloggen mislukt.", 401);
-  if (!clientIds.includes(claims.aud)) throw bad("Inloggen mislukt.", 401);
+  if (!ok) throw bad("Inloggen mislukt.", 401, "handtekening klopt niet");
+  if (!["accounts.google.com", "https://accounts.google.com"].includes(claims.iss)) throw bad("Inloggen mislukt.", 401, `iss ${claims.iss}`);
+  if (!clientIds.includes(claims.aud)) throw bad("Inloggen mislukt.", 401, `aud ${claims.aud} komt niet overeen met GOOGLE_CLIENT_ID (${clientIds.join(",")})`);
   if (!(claims.exp * 1000 > now)) throw bad("Je login is verlopen. Probeer opnieuw.", 401);
   if (claims.email_verified !== true && claims.email_verified !== "true") throw bad("Dit e-mailadres is niet bevestigd bij Google.", 401);
   return claims;

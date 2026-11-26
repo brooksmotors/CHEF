@@ -26,7 +26,7 @@ const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="w
 const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 async function show(b){const d=await call(b);const l=document.getElementById("l");if(d.error){l.textContent=d.error+" Log eerst in op de app.";return}
-const e=Object.entries(d.approvals||{});l.innerHTML=e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+[["approved",1,"Accepteer, deelt mijn receptenboek"],["approved",0,"Accepteer, eigen boek"],["rejected",0,"Weiger"]].map(([s,h,t])=>"<button data-m='"+esc(m)+"' data-s="+s+" data-h="+h+">"+t+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.";
+const U=Object.values(d.usage||{});const ub=U.length?"<h2>Gebruik</h2>"+U.map(u=>"<p><b>"+esc(u.name||"?")+"</b> "+esc(u.email||"")+"<br>vandaag "+(u.n||0)+"/"+d.limits.day+" · deze maand "+(u.mn||0)+"/"+d.limits.month+" · totaal "+u.total+" · "+Object.entries(u.kinds||{}).map(([k,v])=>k+" "+v).join(", ")+"</p>").join(""):"";const e=Object.entries(d.approvals||{});l.innerHTML=ub+"<h2>Aanvragen</h2>"+(e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+[["approved",1,"Accepteer, deelt mijn receptenboek"],["approved",0,"Accepteer, eigen boek"],["rejected",0,"Weiger"]].map(([s,h,t])=>"<button data-m='"+esc(m)+"' data-s="+s+" data-h="+h+">"+t+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.");
 l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
 show({op:"list"});</script>`;
 
@@ -65,7 +65,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
           if (b.op === "decide") await auth.decide(String(b.email), String(b.status), b.share ? user.household : null);
-          return json(res, 200, { approvals: auth.approvals() });
+          return json(res, 200, { approvals: auth.approvals(), usage: ai.usage(), limits: ai.limits });
         }
 
         if (url.pathname === "/api/db" && req.method === "POST") {
@@ -81,10 +81,10 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
 
         if (url.pathname === "/api/ai" && req.method === "POST") {
           const b = await readJson(req, 12_000_000);
-          if (!b.stream) return json(res, 200, { text: await ai.text(user.id, b) });
+          if (!b.stream) return json(res, 200, { text: await ai.text(user.id, { ...b, who: user }) });
           let started = false;
           try {
-            await ai.stream(user.id, b, (t) => {
+            await ai.stream(user.id, { ...b, who: user }, (t) => {
               if (!started) { started = true; res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", "x-accel-buffering": "no" }); }
               res.write(`data: ${JSON.stringify({ t })}\n\n`);
             });
@@ -104,6 +104,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         }
         return json(res, 404, { error: "Niet gevonden." });
       } catch (e) {
+        if (e.reason) console.warn("Chef login:", e.reason);
         if (e instanceof StoreError || e instanceof AiError || e.status) return json(res, e.status || 400, { error: e.message, code: e.code });
         console.error(e); return json(res, 500, { error: "Er ging iets mis." });
       }

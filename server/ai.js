@@ -15,14 +15,25 @@ export function makeAi(env = process.env, dir = "data") {
   let sys = null;
   const today = () => new Date().toISOString().slice(0, 10);
 
-  function count(userId) {
-    const d = today(); usage = Object.fromEntries(Object.entries(usage).filter(([, v]) => v.day === d));
-    const u = usage[userId] || { day: d, n: 0 };
-    if (u.n >= limit) throw new AiError(`Je hebt vandaag ${limit} vragen aan de chef gesteld. Morgen kun je weer.`, 429);
-    u.n++; usage[userId] = u;
+  const month = () => new Date().toISOString().slice(0, 7);
+  const monthly = Number(env.CHEF_MONTHLY_LIMIT || 1500);
+  const save = () => {
     if (sys) sys.set("_sys", "usage", "all", usage).catch(() => {});
     else { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(usageFile, JSON.stringify(usage)); } catch { /* counting in memory is enough */ } }
+  };
+  /** One AI action for one account: counts per day, month and in total, per kind (chat, foto). */
+  function count(userId, kind = "chat", who) {
+    const d = today(), m = month();
+    const u = usage[userId] || { total: 0, kinds: {}, tokens: { in: 0, out: 0 } };
+    if (who) { u.name = who.name; u.email = who.email; }
+    if (u.day !== d) { u.day = d; u.n = 0; }
+    if (u.month !== m) { u.month = m; u.mn = 0; }
+    if (u.n >= limit) throw new AiError(`Je hebt vandaag ${limit} vragen aan de chef gesteld. Morgen kun je weer.`, 429);
+    if (u.mn >= monthly) throw new AiError(`Je hebt deze maand ${monthly} vragen aan de chef gesteld. Volgende maand kun je weer.`, 429);
+    u.n++; u.mn++; u.total++; u.kinds[kind] = (u.kinds[kind] || 0) + 1; u.last = new Date().toISOString();
+    usage[userId] = u; save();
   }
+  const addTokens = (userId, tin = 0, tout = 0) => { const u = usage[userId]; if (u && (tin || tout)) { u.tokens ||= { in: 0, out: 0 }; u.tokens.in += tin; u.tokens.out += tout; save(); } };
 
   const toMessages = (turns, images = []) => {
     const msgs = turns.filter((t) => t && (t.role === "user" || t.role === "assistant") && String(t.content || "").trim()).map((t) => ({ role: t.role, content: String(t.content) }));
@@ -46,15 +57,17 @@ export function makeAi(env = process.env, dir = "data") {
     async useStore(store) { sys = store; usage = (await store.get("_sys", "usage", "all")) || usage; },
     enabled: !!env.ANTHROPIC_API_KEY,
     /** The whole answer at once. */
-    async text(userId, { turns, images, maxTokens = 4000 }) {
-      const messages = toMessages(turns, images); count(userId);
+    async text(userId, { turns, images, maxTokens = 4000, who }) {
+      const messages = toMessages(turns, images); count(userId, images?.length ? "foto" : "tekst", who);
       const data = await (await request(messages, false, maxTokens)).json();
+      addTokens(userId, data.usage?.input_tokens, data.usage?.output_tokens);
       return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
     },
     /** Calls onText(delta) while the answer is being written. */
-    async stream(userId, { turns, images, maxTokens = 4000 }, onText) {
-      const messages = toMessages(turns, images); count(userId);
+    async stream(userId, { turns, images, maxTokens = 4000, who }, onText) {
+      const messages = toMessages(turns, images); count(userId, images?.length ? "foto" : "chat", who);
       const res = await request(messages, true, maxTokens);
+      let tin = 0, tout = 0;
       const dec = new TextDecoder(); let buf = "";
       for await (const chunk of res.body) {
         buf += dec.decode(chunk, { stream: true });
@@ -62,9 +75,13 @@ export function makeAi(env = process.env, dir = "data") {
         while ((i = buf.indexOf("\n")) >= 0) {
           const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
           if (!line.startsWith("data:")) continue;
-          try { const e = JSON.parse(line.slice(5)); if (e.type === "content_block_delta" && e.delta?.type === "text_delta") onText(e.delta.text); } catch { /* keep-alive */ }
+          try { const e = JSON.parse(line.slice(5)); if (e.type === "message_start") tin = e.message?.usage?.input_tokens || 0; if (e.type === "message_delta") tout = e.usage?.output_tokens || tout; if (e.type === "content_block_delta" && e.delta?.type === "text_delta") onText(e.delta.text); } catch { /* keep-alive */ }
         }
       }
+      addTokens(userId, tin, tout);
     },
+    /** What each account has used, for the owner. */
+    usage: () => usage,
+    limits: { day: limit, month: monthly },
   };
 }

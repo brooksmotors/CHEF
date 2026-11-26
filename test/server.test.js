@@ -89,6 +89,20 @@ test("everyone has a daily limit", async () => {
   s.close();
 });
 
+test("usage is counted per account, per kind, and the owner can see it", async () => {
+  const s = await boot({ CHEF_MONTHLY_LIMIT: "3" });
+  const a = await s.login("Brooks");
+  const turns = [{ role: "user", content: "hoi" }];
+  await s.call(a, "/api/ai", { turns });
+  await s.call(a, "/api/ai", { turns, images: ["data:image/png;base64,AAAA"], stream: true });
+  const list = await (await s.call(a, "/api/admin", { op: "list" })).json();
+  const u = Object.values(list.usage)[0];
+  assert.equal(u.name, "Brooks"); assert.equal(u.total, 2); assert.equal(u.mn, 2); assert.equal(u.kinds.foto, 1); assert.equal(u.kinds.tekst, 1);
+  await s.call(a, "/api/ai", { turns });
+  const over = await s.call(a, "/api/ai", { turns }); assert.equal(over.status, 429); assert.match((await over.json()).error, /deze maand/);
+  s.close();
+});
+
 test("deleting an account removes the person's own data", async () => {
   const s = await boot({ CHEF_SHARED_HOUSEHOLD: "" });
   const a = await s.login("Brooks");
