@@ -54,7 +54,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     if (url.pathname.startsWith("/api/") || url.pathname === "/auth/google") {
       const user = auth.userFromRequest(req);
       try {
-        if (url.pathname === "/api/me" && req.method === "GET") return json(res, 200, { user: user && { id: user.id, name: user.name }, auth: { mode: auth.mode, clientId: auth.clientId }, ai: ai.enabled });
+        if (url.pathname === "/api/me" && req.method === "GET") return json(res, 200, { user: user && { id: user.id, name: user.name }, owner: !!user && auth.isOwner(user), auth: { mode: auth.mode, clientId: auth.clientId }, ai: ai.enabled });
         if ((url.pathname === "/auth/google" || url.pathname === "/api/login") && req.method === "POST") {
           const { cookie } = await auth.login(req, await readJson(req, 20_000));
           return json(res, 200, { ok: true }, { "set-cookie": cookie });

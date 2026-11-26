@@ -135,6 +135,10 @@ function dictation() {
   };
 }
 
+// The browser offers "install" once; keep it until the menu asks for it.
+let deferredInstall = null;
+addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredInstall = e; });
+
 // ---------- logging in ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 function loginScreen(auth) {
@@ -180,7 +184,10 @@ export async function installClaude() {
     desktop: () => null,
   };
   window.claude = { hosted: true, use: async (name) => spaces[name]?.() ?? null };
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
   window.chefAccount = {
+    owner: !!me.owner, addToHome: ios,
+    get installPrompt() { return deferredInstall ? async () => { const d = deferredInstall; deferredInstall = null; await d.prompt(); } : null; },
     logout: async () => { await post("/api/logout", {}); location.reload(); },
     remove: async () => { await post("/api/account/delete", {}); location.reload(); },
   };

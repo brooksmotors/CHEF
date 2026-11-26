@@ -107,6 +107,9 @@ export function renderList() {
     { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
     { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
     installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
+    window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => window.open("/admin", "_blank") },
+    window.chefAccount?.addToHome && { label: "Zet op beginscherm", icon: "plus", run: () => confirmSheet({ title: "Zet Chef op je beginscherm", text: "Tik onderin Safari op het deel-icoon en kies 'Zet op beginscherm'. Dan opent Chef als een gewone app.", action: "Begrepen", onConfirm: () => {} }) },
+    window.chefAccount?.installPrompt && { label: "Installeer Chef", icon: "plus", run: () => window.chefAccount.installPrompt() },
     window.chefAccount && { label: "Uitloggen", icon: "x", run: () => window.chefAccount.logout() },
     window.chefAccount && { label: "Account verwijderen", icon: "x", danger: true, run: () => confirmSheet({ title: "Account verwijderen?", text: "Je chat en, als je alleen was, al je recepten worden gewist. Dit kan niet ongedaan.", action: "Verwijder alles", onConfirm: () => window.chefAccount.remove() }) },
   ]);
