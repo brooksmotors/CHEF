@@ -120,20 +120,20 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   await assert.rejects(verifyGoogleToken(mint(good, crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey), { clientIds: ["cid"], keys }));
 
   const dd = fs.mkdtempSync(path.join(os.tmpdir(), "chef-ap-"));
-  const auth = makeAuth({ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "brooks@example.com", DATA_DIR: dd, CHEF_SHARED_HOUSEHOLD: "thuis" }, { fetchKeys: keys });
+  const auth = makeAuth({ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "brooks@example.com", DATA_DIR: dd }, { fetchKeys: keys });
   const req = { headers: {}, socket: { remoteAddress: "1.2.3.4" } };
   const { cookie } = await auth.login(req, { credential: mint(good) });
   const user = auth.userFromRequest({ headers: { cookie: cookie.split(";")[0] } });
-  assert.equal(user.identity, "google:123"); assert.equal(user.household, "thuis"); assert.equal(user.name, "brooks");
+  assert.equal(user.identity, "google:123"); assert.match(user.household, /^h-google-123/); assert.equal(user.name, "brooks");
   assert.equal(auth.isOwner(user), true);
   // a stranger asks, is told to wait, the owner approves, then the stranger gets in (own household)
   const imme = { ...good, sub: "456", email: "imme@example.com", given_name: "Imme" };
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /Aanvraag verstuurd/);
   assert.equal(auth.approvals()["imme@example.com"].status, "pending");
-  auth.decide("imme@example.com", "approved");
+  await auth.decide("imme@example.com", "approved", user.household);
   const r = await auth.login(req, { credential: mint(imme) });
   const u2 = auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } });
-  assert.equal(u2.household, "thuis"); assert.equal(auth.isOwner(u2), false);
-  auth.decide("imme@example.com", "rejected");
+  assert.equal(u2.household, user.household); assert.equal(auth.isOwner(u2), false);
+  await auth.decide("imme@example.com", "rejected");
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });

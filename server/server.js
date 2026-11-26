@@ -26,8 +26,8 @@ const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="w
 const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 async function show(b){const d=await call(b);const l=document.getElementById("l");if(d.error){l.textContent=d.error+" Log eerst in op de app.";return}
-const e=Object.entries(d.approvals||{});l.innerHTML=e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+["approved","rejected"].map(s=>"<button data-m='"+esc(m)+"' data-s="+s+">"+(s=="approved"?"Accepteer":"Weiger")+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.";
-l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s}))}
+const e=Object.entries(d.approvals||{});l.innerHTML=e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+[["approved",1,"Accepteer, deelt mijn receptenboek"],["approved",0,"Accepteer, eigen boek"],["rejected",0,"Weiger"]].map(([s,h,t])=>"<button data-m='"+esc(m)+"' data-s="+s+" data-h="+h+">"+t+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.";
+l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
 show({op:"list"});</script>`;
 
 export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai, store } = {}) {
@@ -64,7 +64,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         if (url.pathname === "/api/admin" && req.method === "POST") {
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
-          if (b.op === "decide") await auth.decide(String(b.email), String(b.status));
+          if (b.op === "decide") await auth.decide(String(b.email), String(b.status), b.share ? user.household : null);
           return json(res, 200, { approvals: auth.approvals() });
         }
 

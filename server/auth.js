@@ -74,7 +74,13 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     if (recent.length >= 10) throw bad("Te vaak geprobeerd. Wacht even.", 429);
     attempts.set(ip, [...recent, now]);
   };
-  const household = (identity, email) => (shared && (mode !== "google" || isMember(email)) ? shared : `h-${slug(identity)}`);
+  // Who shares a recipe book is decided by the owner when accepting someone, and lives in the database
+// with the approval. CHEF_SHARED_HOUSEHOLD is only an optional override.
+  const household = (identity, email) => {
+    if (shared && (mode !== "google" || isMember(email))) return shared;
+    const a = ap[email];
+    return a?.status === "approved" && a.household ? a.household : `h-${slug(identity)}`;
+  };
   const cookie = (req, s) => {
     const body = b64(JSON.stringify({ ...s, exp: Date.now() + DAYS * 864e5 }));
     const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
@@ -117,7 +123,7 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     },
     isOwner: (user) => !!user && (owners.includes(user.email) || mode !== "google"),
     approvals: () => readAp(),
-    async decide(email, status) { if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; await writeAp(ap); },
+    async decide(email, status, household) { if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; if (household) ap[email].household = household; else delete ap[email].household; await writeAp(ap); },
     /** Use the store (Postgres) for approvals; call once at startup. */
     async useStore(store) { sys = store; ap = (await store.get("_sys", "approvals", "all")) || ap; },
     logoutCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
