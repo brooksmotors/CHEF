@@ -7,16 +7,17 @@ import { LOGO_URL } from "./logo.js";
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const json = { "content-type": "application/json" };
 
-async function fail(res) {
+async function fail(res, path = "") {
   let b = {}; try { b = await res.json(); } catch { /* no body */ }
-  if (res.status === 401) { location.reload(); }
+  // An expired session sends you back to the login; a failed login must show its message instead.
+  if (res.status === 401 && !/^\/(auth\/google|api\/login)/.test(path)) { location.reload(); }
   return Object.assign(new Error(b.error || "Er ging iets mis."), { status: res.status, code: b.code });
 }
 async function post(path, body) {
   let res;
   try { res = await fetch(path, { method: "POST", headers: json, credentials: "same-origin", body: JSON.stringify(body) }); }
   catch { throw Object.assign(new Error("Geen verbinding."), { code: "offline" }); }
-  if (!res.ok) throw await fail(res);
+  if (!res.ok) throw await fail(res, path);
   return res.json();
 }
 

@@ -3951,13 +3951,13 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
   init_logo();
   var rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   var json = { "content-type": "application/json" };
-  async function fail(res) {
+  async function fail(res, path = "") {
     let b = {};
     try {
       b = await res.json();
     } catch {
     }
-    if (res.status === 401) {
+    if (res.status === 401 && !/^\/(auth\/google|api\/login)/.test(path)) {
       location.reload();
     }
     return Object.assign(new Error(b.error || "Er ging iets mis."), { status: res.status, code: b.code });
@@ -3969,7 +3969,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
     } catch {
       throw Object.assign(new Error("Geen verbinding."), { code: "offline" });
     }
-    if (!res.ok) throw await fail(res);
+    if (!res.ok) throw await fail(res, path);
     return res.json();
   }
   function database() {
