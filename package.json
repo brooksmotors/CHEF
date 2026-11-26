@@ -4,12 +4,19 @@
   "private": true,
   "type": "module",
   "description": "Chef: ons receptenboek met een AI-chef. Draait als Claude-artifact of op een eigen server (Railway).",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server/server.js",
     "build": "node scripts/build-web.mjs",
     "build:artifact": "node scripts/build-artifact.mjs",
     "test": "node --test"
   },
-  "devDependencies": { "esbuild": "^0.24.2" }
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
+  }
 }

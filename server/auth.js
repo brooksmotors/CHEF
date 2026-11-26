@@ -43,9 +43,16 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
   const owners = String(env.OWNER_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const openSignup = env.CHEF_OPEN_SIGNUP === "1";
   // Approvals: anyone can ask with Google, an owner accepts or rejects on /admin.
+  // Kept in memory (one server) and saved in the store (Postgres or the data folder) so a redeploy keeps them.
+  let sys = null, ap = {};
   const apFile = path.join(env.DATA_DIR || "data", "_approvals.json");
-  const readAp = () => { try { return JSON.parse(fs.readFileSync(apFile, "utf8")); } catch { return {}; } };
-  const writeAp = (o) => { fs.mkdirSync(path.dirname(apFile), { recursive: true }); fs.writeFileSync(apFile, JSON.stringify(o)); };
+  try { ap = JSON.parse(fs.readFileSync(apFile, "utf8")); } catch { /* none yet */ }
+  const readAp = () => ap;
+  const writeAp = async (o) => {
+    ap = o;
+    if (sys) await sys.set("_sys", "approvals", "all", o);
+    else { try { fs.mkdirSync(path.dirname(apFile), { recursive: true }); fs.writeFileSync(apFile, JSON.stringify(o)); } catch { /* memory only */ } }
+  };
   const isMember = (email) => allowed.includes(email) || owners.includes(email) || readAp()[email]?.status === "approved";
   const code = env.CHEF_CODE || "";
   const secret = env.CHEF_SECRET || env.CHEF_CODE || (clientIds.length ? crypto.createHash("sha256").update(`chef:${clientIds[0]}:${env.ANTHROPIC_API_KEY || ""}`).digest("hex") : "dev-secret");
@@ -96,7 +103,7 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
         if (!openSignup && !isMember(email)) {
           const ap = readAp();
           if (ap[email]?.status === "rejected") throw bad("Dit account heeft geen toegang tot Chef.", 403);
-          if (!ap[email]) { ap[email] = { status: "pending", name, at: new Date().toISOString() }; writeAp(ap); }
+          if (!ap[email]) { ap[email] = { status: "pending", name, at: new Date().toISOString() }; await writeAp(ap); }
           throw bad("Aanvraag verstuurd. Je kunt erin zodra de eigenaar je heeft geaccepteerd.", 403);
         }
         return { cookie: cookie(req, { id: `g-${slug(c.sub)}`, name, email, identity: `google:${c.sub}` }) };
@@ -110,7 +117,9 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     },
     isOwner: (user) => !!user && (owners.includes(user.email) || mode !== "google"),
     approvals: () => readAp(),
-    decide(email, status) { const ap = readAp(); if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; writeAp(ap); },
+    async decide(email, status) { if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; await writeAp(ap); },
+    /** Use the store (Postgres) for approvals; call once at startup. */
+    async useStore(store) { sys = store; ap = (await store.get("_sys", "approvals", "all")) || ap; },
     logoutCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
   };
 }

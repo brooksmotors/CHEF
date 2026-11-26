@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeAuth } from "./auth.js";
 import { openStore, StoreError } from "./store.js";
+import { openPgStore } from "./pgstore.js";
 import { makeAi, AiError } from "./ai.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -29,8 +30,8 @@ const e=Object.entries(d.approvals||{});l.innerHTML=e.length?e.map(([m,a])=>"<p>
 l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s}))}
 show({op:"list"});</script>`;
 
-export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai } = {}) {
-  const store = openStore(dataDir);
+export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai, store } = {}) {
+  store ||= openStore(dataDir);
   ai ||= makeAi(env, dataDir);
 
   /** Which file a collection lives in: the household's, or the person's own for the chat. */
@@ -63,18 +64,18 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         if (url.pathname === "/api/admin" && req.method === "POST") {
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
-          if (b.op === "decide") auth.decide(String(b.email), String(b.status));
+          if (b.op === "decide") await auth.decide(String(b.email), String(b.status));
           return json(res, 200, { approvals: auth.approvals() });
         }
 
         if (url.pathname === "/api/db" && req.method === "POST") {
           const b = await readJson(req, 1_000_000);
           const [space, coll] = place(user, String(b.coll || ""));
-          if (b.op === "rev") return json(res, 200, { rev: store.rev(space, coll) });
-          if (b.op === "list") return json(res, 200, store.list(space, coll));
-          if (b.op === "get") return json(res, 200, { data: store.get(space, coll, String(b.id)) });
-          if (b.op === "set") { store.set(space, coll, String(b.id), b.data); return json(res, 200, { ok: true }); }
-          if (b.op === "del") { store.del(space, coll, String(b.id)); return json(res, 200, { ok: true }); }
+          if (b.op === "rev") return json(res, 200, { rev: await store.rev(space, coll) });
+          if (b.op === "list") return json(res, 200, await store.list(space, coll));
+          if (b.op === "get") return json(res, 200, { data: await store.get(space, coll, String(b.id)) });
+          if (b.op === "set") { await store.set(space, coll, String(b.id), b.data); return json(res, 200, { ok: true }); }
+          if (b.op === "del") { await store.del(space, coll, String(b.id)); return json(res, 200, { ok: true }); }
           return json(res, 400, { error: "Onbekende actie." });
         }
 
@@ -97,8 +98,8 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
 
         // App Store rule: an account can be deleted from inside the app.
         if (url.pathname === "/api/account/delete" && req.method === "POST") {
-          store.dropSpace(user.id);
-          if (user.household.startsWith("h-")) store.dropSpace(user.household);
+          await store.dropSpace(user.id);
+          if (user.household.startsWith("h-")) await store.dropSpace(user.household);
           return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         }
         return json(res, 404, { error: "Niet gevonden." });
@@ -122,6 +123,10 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
   const auth = makeAuth(process.env);
-  if (auth.mode === "off") console.warn("Chef: geen login ingesteld. Zet GOOGLE_CLIENT_ID (en ALLOWED_EMAILS) of tijdelijk CHEF_CODE.");
-  createApp(process.env, { auth }).listen(port, "0.0.0.0", () => console.log(`Chef luistert op :${port} (login: ${auth.mode}, chef: ${process.env.ANTHROPIC_API_KEY ? "aan" : "uit"})`));
+  if (auth.mode === "off") console.warn("Chef: geen login ingesteld. Zet GOOGLE_CLIENT_ID (en OWNER_EMAILS) of tijdelijk CHEF_CODE.");
+  // Postgres when DATABASE_URL is set (Railway), otherwise files in DATA_DIR.
+  const store = process.env.DATABASE_URL ? await openPgStore(process.env.DATABASE_URL) : null;
+  const ai = makeAi(process.env, process.env.DATA_DIR || "data");
+  if (store) { await auth.useStore(store); await ai.useStore(store); }
+  createApp(process.env, { auth, ai, store: store || undefined }).listen(port, "0.0.0.0", () => console.log(`Chef luistert op :${port} (login: ${auth.mode}, opslag: ${store ? "postgres" : "bestanden"}, chef: ${process.env.ANTHROPIC_API_KEY ? "aan" : "uit"})`));
 }

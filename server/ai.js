@@ -12,6 +12,7 @@ export function makeAi(env = process.env, dir = "data") {
   const usageFile = path.join(dir, "_usage.json");
   let usage = {};
   try { usage = JSON.parse(fs.readFileSync(usageFile, "utf8")); } catch { /* none yet */ }
+  let sys = null;
   const today = () => new Date().toISOString().slice(0, 10);
 
   function count(userId) {
@@ -19,7 +20,8 @@ export function makeAi(env = process.env, dir = "data") {
     const u = usage[userId] || { day: d, n: 0 };
     if (u.n >= limit) throw new AiError(`Je hebt vandaag ${limit} vragen aan de chef gesteld. Morgen kun je weer.`, 429);
     u.n++; usage[userId] = u;
-    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(usageFile, JSON.stringify(usage)); } catch { /* counting in memory is enough */ }
+    if (sys) sys.set("_sys", "usage", "all", usage).catch(() => {});
+    else { try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(usageFile, JSON.stringify(usage)); } catch { /* counting in memory is enough */ } }
   }
 
   const toMessages = (turns, images = []) => {
@@ -41,6 +43,7 @@ export function makeAi(env = process.env, dir = "data") {
   };
 
   return {
+    async useStore(store) { sys = store; usage = (await store.get("_sys", "usage", "all")) || usage; },
     enabled: !!env.ANTHROPIC_API_KEY,
     /** The whole answer at once. */
     async text(userId, { turns, images, maxTokens = 4000 }) {
