@@ -1125,13 +1125,13 @@ Let op veiligheid: noem het als iets rauw ei, alcohol of een bekend allergeen be
     if (!caps?.images) throw fail("Foto's meesturen kan in dit venster niet.");
     return photo;
   }
-  async function parseRecipe({ text, photo, mode = "recept" }) {
+  async function parseRecipe({ text, photo, mode = "recept", source = "" }) {
     if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
     const task = photo && mode === "gerecht" ? `Op de foto staat een gerecht of losse ingredi\xEBnten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.
 Is het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingredi\xEBnten die je op de foto herkent.
 Zijn het losse ingredi\xEBnten: bedenk \xE9\xE9n lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.
 Zet in "story" \xE9\xE9n korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `
-Wensen van de kok, houd je hieraan: ${text}` : ""}` : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden.
+Wensen van de kok, houd je hieraan: ${text}` : ""}` : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden. Is het tekst van een webpagina, negeer dan menu's, reclame, reacties en andere recepten; houd het aantal personen van het recept aan.
 
 Het recept:
 ${text || "(zie foto)"}`;
@@ -1142,7 +1142,9 @@ ${task}
 Antwoord met alleen \xE9\xE9n JSON-object in deze vorm, zonder andere tekst:
 ${RECIPE_SHAPE}`;
     try {
-      return cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false }));
+      const r = cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false }));
+      if (/^https?:\/\//.test(source)) r.source_url = source.slice(0, 500);
+      return r;
     } catch (e) {
       throw aiError(e);
     }
@@ -1170,6 +1172,29 @@ ${RECIPE_SHAPE}`;
     if (v.title.toLowerCase() === r.title.toLowerCase()) v.title = `${r.title} (variant)`;
     v.tags = [.../* @__PURE__ */ new Set([...v.tags, "variant"])].slice(0, 12);
     return v;
+  }
+  async function adjust({ id, wish = "" }) {
+    if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+    const r = needRecipe(id);
+    if (!String(wish).trim()) throw fail("Zeg wat er anders moet.", 400);
+    const prompt = `${RULES}
+
+Pas dit recept uit hun boek aan. Dit moet er anders: ${wish}.
+Verander alleen wat daarvoor nodig is en laat de rest zoals het was. Reken hoeveelheden, stappen en tijden mee. Houd de titel gelijk, tenzij de aanpassing de naam van het gerecht verandert. Houd het aantal personen gelijk, tenzij de wens anders zegt. Zet in "story" \xE9\xE9n zin over wat je hebt aangepast.${me.notes ? `
+Goed om te weten over dit huishouden: ${me.notes}` : ""}
+
+Het recept:
+${fullRecipe(r)}
+
+Antwoord met alleen \xE9\xE9n JSON-object in deze vorm, zonder andere tekst:
+${RECIPE_SHAPE}`;
+    let v;
+    try {
+      v = cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...await sample.json(prompt, { cache: false }) });
+    } catch (e) {
+      throw aiError(e);
+    }
+    return saveRecipe(r.id, { ...docOf(r), ...v, source_url: r.source_url, updated_at: sqlNow() });
   }
   async function discover({ country = "", moment = "", wish = "" }) {
     if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
@@ -1422,8 +1447,9 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       await putItem(u);
       return { ok: true };
     }
-    if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+    if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept"), source: String(form?.get("source") || "") });
     if (p === "/api/variant") return variant(body);
+    if (p === "/api/adjust") return adjust(body);
     if (p === "/api/discover") return discover(body);
     if (p === "/api/discover/recipe") return writeRecipe(body);
     if (p === "/api/chat" && method === "GET") {
@@ -2503,6 +2529,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
       <div class="cta-row second" ${state.me.ai ? "" : "hidden"}>
+        <button class="btn small" data-adjust>${icon("sparkle")}Pas aan met AI</button>
         <button class="btn small" data-variant>${icon("sparkle")}Maak een variant</button>
         <button class="btn small" data-ask>${icon("chef")}Vraag de chef hierover</button>
       </div>
@@ -2631,6 +2658,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       }
     };
     $("[data-variant]").onclick = () => variantSheet(r);
+    $("[data-adjust]").onclick = () => variantSheet(r, { adjust: true });
     $("[data-ask]").onclick = () => {
       state.chefContext = { id: r.id, title: r.title };
       go("#/chef");
@@ -2726,15 +2754,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     s = openSheet({ title: "Op de lijst", body });
   }
   var VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
-  function variantSheet(r) {
+  function variantSheet(r, { adjust: adjust2 = false } = {}) {
     const body = document.createElement("div");
     let pick = "";
-    body.innerHTML = `<p class="sheet-text">Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.</p>
+    body.innerHTML = `<p class="sheet-text">${adjust2 ? `Wat moet er anders aan ${esc(r.title)}? Dit recept wordt aangepast; foto, sterren en kooklog blijven.` : `Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.`}</p>
     <div class="chips pickable" role="group" aria-label="Soort variant">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
     <label class="field"><span>Of zeg het zelf</span><input name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-make>${icon("sparkle")}<span>Maak de variant</span></button>`;
-    const s = openSheet({ title: "Variant", body });
+    <button class="btn primary block" data-make>${icon("sparkle")}<span>${adjust2 ? "Pas het recept aan" : "Maak de variant"}</span></button>`;
+    const s = openSheet({ title: adjust2 ? "Aanpassen" : "Variant", body });
     const make = $("[data-make]", body), err = $(".error", body);
     $$("[data-v]", body).forEach((b) => b.onclick = () => {
       pick = pick === b.dataset.v ? "" : b.dataset.v;
@@ -2747,6 +2775,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       err.textContent = "";
       make.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
       try {
+        if (adjust2) {
+          if (!wish) throw new Error("Zeg wat er anders moet.");
+          const u = await api("/api/adjust", { json: { id: r.id, wish } });
+          Object.assign(r, u);
+          replaceRecipe(r);
+          memory.delete(r.id);
+          s.close();
+          renderRecipe(r.id);
+          toast("Recept is aangepast \u2713");
+          return;
+        }
         const v = replaceRecipe(await api("/api/recipes", { json: await api("/api/variant", { json: { id: r.id, wish } }) }));
         s.close();
         go(`#/recept/${v.id}`);
@@ -2998,6 +3037,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
       { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
       installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
+      window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => window.open("/admin", "_blank") },
+      window.chefAccount?.addToHome && { label: "Zet op beginscherm", icon: "plus", run: () => confirmSheet({ title: "Zet Chef op je beginscherm", text: "Tik onderin Safari op het deel-icoon en kies 'Zet op beginscherm'. Dan opent Chef als een gewone app.", action: "Begrepen", onConfirm: () => {
+      } }) },
+      window.chefAccount?.installPrompt && { label: "Installeer Chef", icon: "plus", run: () => window.chefAccount.installPrompt() },
       window.chefAccount && { label: "Uitloggen", icon: "x", run: () => window.chefAccount.logout() },
       window.chefAccount && { label: "Account verwijderen", icon: "x", danger: true, run: () => confirmSheet({ title: "Account verwijderen?", text: "Je chat en, als je alleen was, al je recepten worden gewist. Dit kan niet ongedaan.", action: "Verwijder alles", onConfirm: () => window.chefAccount.remove() }) }
     ]);
@@ -3105,7 +3148,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function newRecipeSheet() {
     const body = document.createElement("div");
     body.innerHTML = `
-    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
+    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
     <div class="btn-row">
       <button class="btn small mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
       <button class="btn small" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
@@ -3155,7 +3198,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         err.textContent = "Plak een recept, of kies een foto.";
         return;
       }
-      if (looksLikeUrl(value) && !photo) {
+      const isLink = looksLikeUrl(value) && !photo;
+      if (isLink && !window.chefAccount?.readUrl) {
         err.textContent = "Een link kan ik hier niet openen. Kopieer de tekst van het recept en plak die.";
         return;
       }
@@ -3168,9 +3212,16 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       read.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`;
       err.textContent = "";
       try {
+        let content = value, source = "";
+        if (isLink) {
+          const pg = await window.chefAccount.readUrl(value);
+          content = pg.text;
+          source = pg.url;
+        }
         const fd = new FormData();
-        fd.append("text", value);
+        fd.append("text", content);
         fd.append("mode", photo ? mode : "recept");
+        if (source) fd.append("source", source);
         if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
         const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
         replaceRecipe(r);

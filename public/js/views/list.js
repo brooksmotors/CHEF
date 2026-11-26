@@ -186,7 +186,7 @@ const looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 export function newRecipeSheet() {
   const body = document.createElement("div");
   body.innerHTML = `
-    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit…'"></textarea></label>
+    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit…'"></textarea></label>
     <div class="btn-row">
       <button class="btn small mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
       <button class="btn small" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
@@ -220,12 +220,15 @@ export function newRecipeSheet() {
   read.onclick = async () => {
     const value = text.value.trim();
     if (!value && !photo) { err.textContent = "Plak een recept, of kies een foto."; return; }
-    if (looksLikeUrl(value) && !photo) { err.textContent = "Een link kan ik hier niet openen. Kopieer de tekst van het recept en plak die."; return; }
+    const isLink = looksLikeUrl(value) && !photo;
+    if (isLink && !window.chefAccount?.readUrl) { err.textContent = "Een link kan ik hier niet openen. Kopieer de tekst van het recept en plak die."; return; }
     if (!state.me.ai) { err.textContent = "De chef is hier niet beschikbaar. Vul het zelf in."; return; }
     const label = read.innerHTML;
     read.disabled = true; read.innerHTML = `<span class="cheffing">Wordt gecheft<span class="typing"><i></i><i></i><i></i></span></span>`; err.textContent = "";
     try {
-      const fd = new FormData(); fd.append("text", value); fd.append("mode", photo ? mode : "recept");
+      let content = value, source = "";
+      if (isLink) { const pg = await window.chefAccount.readUrl(value); content = pg.text; source = pg.url; }
+      const fd = new FormData(); fd.append("text", content); fd.append("mode", photo ? mode : "recept"); if (source) fd.append("source", source);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
       const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
       replaceRecipe(r); s.close(); go(`#/recept/${r.id}`); toast("Recept staat in jullie boek ✓");

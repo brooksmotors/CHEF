@@ -219,13 +219,13 @@ async function imagesFor(photo) {
   return photo;
 }
 
-async function parseRecipe({ text, photo, mode = "recept" }) {
+async function parseRecipe({ text, photo, mode = "recept", source = "" }) {
   if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
   const task = photo && mode === "gerecht"
     ? `Op de foto staat een gerecht of losse ingrediënten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.\nIs het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingrediënten die je op de foto herkent.\nZijn het losse ingrediënten: bedenk één lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.\nZet in "story" één korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `\nWensen van de kok, houd je hieraan: ${text}` : ""}`
-    : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden.\n\nHet recept:\n${text || "(zie foto)"}`;
+    : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden. Is het tekst van een webpagina, negeer dan menu's, reclame, reacties en andere recepten; houd het aantal personen van het recept aan.\n\nHet recept:\n${text || "(zie foto)"}`;
   const prompt = `${RULES}\n\n${task}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
-  try { return cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false })); }
+  try { const r = cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false })); if (/^https?:\/\//.test(source)) r.source_url = source.slice(0, 500); return r; }
   catch (e) { throw aiError(e); }
 }
 
@@ -239,6 +239,17 @@ async function variant({ id, wish = "" }) {
   if (v.title.toLowerCase() === r.title.toLowerCase()) v.title = `${r.title} (variant)`;
   v.tags = [...new Set([...v.tags, "variant"])].slice(0, 12);
   return v;
+}
+
+/** The same recipe, changed on request: it replaces the old version but keeps photo, stars and log. */
+async function adjust({ id, wish = "" }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const r = needRecipe(id);
+  if (!String(wish).trim()) throw fail("Zeg wat er anders moet.", 400);
+  const prompt = `${RULES}\n\nPas dit recept uit hun boek aan. Dit moet er anders: ${wish}.\nVerander alleen wat daarvoor nodig is en laat de rest zoals het was. Reken hoeveelheden, stappen en tijden mee. Houd de titel gelijk, tenzij de aanpassing de naam van het gerecht verandert. Houd het aantal personen gelijk, tenzij de wens anders zegt. Zet in "story" één zin over wat je hebt aangepast.${me.notes ? `\nGoed om te weten over dit huishouden: ${me.notes}` : ""}\n\nHet recept:\n${fullRecipe(r)}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
+  let v;
+  try { v = cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...(await sample.json(prompt, { cache: false })) }); } catch (e) { throw aiError(e); }
+  return saveRecipe(r.id, { ...docOf(r), ...v, source_url: r.source_url, updated_at: sqlNow() });
 }
 
 /** New dishes to try: a short list of ideas that are not in the book yet. */
@@ -429,8 +440,9 @@ export async function api(path, opts = {}) {
     return { ok: true };
   }
 
-  if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept") });
+  if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept"), source: String(form?.get("source") || "") });
   if (p === "/api/variant") return variant(body);
+  if (p === "/api/adjust") return adjust(body);
   if (p === "/api/discover") return discover(body);
   if (p === "/api/discover/recipe") return writeRecipe(body);
   if (p === "/api/chat" && method === "GET") {

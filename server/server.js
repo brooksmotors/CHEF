@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { makeAuth } from "./auth.js";
 import { openStore, StoreError } from "./store.js";
 import { openPgStore } from "./pgstore.js";
+import { readPage, PageError } from "./page.js";
 import { makeAi, AiError } from "./ai.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -61,6 +62,10 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         }
         if (url.pathname === "/api/logout" && req.method === "POST") return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         if (!user) return json(res, 401, { error: "Log eerst in." });
+        if (url.pathname === "/api/page" && req.method === "POST") {
+          const b = await readJson(req, 5_000);
+          return json(res, 200, await readPage(String(b.url || "")));
+        }
         if (url.pathname === "/api/admin" && req.method === "POST") {
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);

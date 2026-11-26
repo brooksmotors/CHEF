@@ -187,6 +187,8 @@ export async function installClaude() {
   const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone && !matchMedia("(display-mode: standalone)").matches;
   window.chefAccount = {
     owner: !!me.owner, addToHome: ios,
+    /** Opens a link on the server and returns { url, title, text }; the chef turns it into a recipe. */
+    readUrl: (u) => post("/api/page", { url: u }),
     get installPrompt() { return deferredInstall ? async () => { const d = deferredInstall; deferredInstall = null; await d.prompt(); } : null; },
     logout: async () => { await post("/api/logout", {}); location.reload(); },
     remove: async () => { await post("/api/account/delete", {}); location.reload(); },
