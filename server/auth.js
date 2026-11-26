@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 // Who is asking? The rest of the server only calls userFromRequest(req).
 //
 // Chef shares its accounts with HomeSwipe: the same Google OAuth client, the same
@@ -38,7 +40,13 @@ export async function verifyGoogleToken(token, { clientIds, keys, now = Date.now
 export function makeAuth(env = process.env, { fetchKeys } = {}) {
   const clientIds = String(env.GOOGLE_CLIENT_ID || "").split(",").map((s) => s.trim()).filter(Boolean);
   const allowed = String(env.ALLOWED_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const owners = String(env.OWNER_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   const openSignup = env.CHEF_OPEN_SIGNUP === "1";
+  // Approvals: anyone can ask with Google, an owner accepts or rejects on /admin.
+  const apFile = path.join(env.DATA_DIR || "data", "_approvals.json");
+  const readAp = () => { try { return JSON.parse(fs.readFileSync(apFile, "utf8")); } catch { return {}; } };
+  const writeAp = (o) => { fs.mkdirSync(path.dirname(apFile), { recursive: true }); fs.writeFileSync(apFile, JSON.stringify(o)); };
+  const isMember = (email) => allowed.includes(email) || owners.includes(email) || readAp()[email]?.status === "approved";
   const code = env.CHEF_CODE || "";
   const secret = env.CHEF_SECRET || env.CHEF_CODE || (clientIds.length ? crypto.createHash("sha256").update(`chef:${clientIds[0]}:${env.ANTHROPIC_API_KEY || ""}`).digest("hex") : "dev-secret");
   const shared = slug(env.CHEF_SHARED_HOUSEHOLD || "");
@@ -59,7 +67,7 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     if (recent.length >= 10) throw bad("Te vaak geprobeerd. Wacht even.", 429);
     attempts.set(ip, [...recent, now]);
   };
-  const household = (identity, email) => (shared && (mode !== "google" || allowed.includes(email)) ? shared : `h-${slug(identity)}`);
+  const household = (identity, email) => (shared && (mode !== "google" || isMember(email)) ? shared : `h-${slug(identity)}`);
   const cookie = (req, s) => {
     const body = b64(JSON.stringify({ ...s, exp: Date.now() + DAYS * 864e5 }));
     const secure = req.headers["x-forwarded-proto"] === "https" ? "; Secure" : "";
@@ -84,8 +92,13 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
       if (mode === "google") {
         const c = await verifyGoogleToken(body?.credential, { clientIds, keys });
         const email = String(c.email || "").toLowerCase();
-        if (!openSignup && !allowed.includes(email)) throw bad("Dit account heeft nog geen toegang tot Chef.", 403);
         const name = String(c.given_name || c.name || email.split("@")[0]).slice(0, 40);
+        if (!openSignup && !isMember(email)) {
+          const ap = readAp();
+          if (ap[email]?.status === "rejected") throw bad("Dit account heeft geen toegang tot Chef.", 403);
+          if (!ap[email]) { ap[email] = { status: "pending", name, at: new Date().toISOString() }; writeAp(ap); }
+          throw bad("Aanvraag verstuurd. Je kunt erin zodra de eigenaar je heeft geaccepteerd.", 403);
+        }
         return { cookie: cookie(req, { id: `g-${slug(c.sub)}`, name, email, identity: `google:${c.sub}` }) };
       }
       if (mode === "code") {
@@ -95,6 +108,9 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
       }
       throw bad("Inloggen staat nog niet aan op deze server.", 503);
     },
+    isOwner: (user) => !!user && (owners.includes(user.email) || mode !== "google"),
+    approvals: () => readAp(),
+    decide(email, status) { const ap = readAp(); if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; writeAp(ap); },
     logoutCookie: `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`,
   };
 }

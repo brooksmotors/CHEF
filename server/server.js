@@ -21,6 +21,14 @@ async function readJson(req, max) {
   try { return JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch { throw Object.assign(new Error("Ongeldig verzoek."), { status: 400 }); }
 }
 
+const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chef toegang</title><body style="font:16px system-ui;max-width:520px;margin:24px auto;padding:0 16px"><h1>Toegang tot Chef</h1><div id=l>Laden…</div><script>
+const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+async function show(b){const d=await call(b);const l=document.getElementById("l");if(d.error){l.textContent=d.error+" Log eerst in op de app.";return}
+const e=Object.entries(d.approvals||{});l.innerHTML=e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+["approved","rejected"].map(s=>"<button data-m='"+esc(m)+"' data-s="+s+">"+(s=="approved"?"Accepteer":"Weiger")+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.";
+l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s}))}
+show({op:"list"});</script>`;
+
 export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai } = {}) {
   const store = openStore(dataDir);
   ai ||= makeAi(env, dataDir);
@@ -39,6 +47,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
     res.setHeader("cross-origin-opener-policy", "same-origin-allow-popups");
 
+    if (url.pathname === "/admin") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(ADMIN); }
     if (url.pathname === "/health") return json(res, 200, { ok: true });
 
     if (url.pathname.startsWith("/api/") || url.pathname === "/auth/google") {
@@ -51,6 +60,12 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         }
         if (url.pathname === "/api/logout" && req.method === "POST") return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         if (!user) return json(res, 401, { error: "Log eerst in." });
+        if (url.pathname === "/api/admin" && req.method === "POST") {
+          if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
+          const b = await readJson(req, 5_000);
+          if (b.op === "decide") auth.decide(String(b.email), String(b.status));
+          return json(res, 200, { approvals: auth.approvals() });
+        }
 
         if (url.pathname === "/api/db" && req.method === "POST") {
           const b = await readJson(req, 1_000_000);
