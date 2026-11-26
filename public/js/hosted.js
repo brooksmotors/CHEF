@@ -162,7 +162,14 @@ function loginScreen(auth) {
 
 /** Makes window.claude and, if needed, asks to log in first. */
 export async function installClaude() {
-  let me = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+  let me;
+  for (;;) { // no connection: say so and try again instead of showing a blank page
+    try { me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); break; }
+    catch {
+      document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn primary" id="retry">Opnieuw proberen</button></div></div>`;
+      await new Promise((ok) => { const go = () => { removeEventListener("online", go); ok(); }; addEventListener("online", go); document.getElementById("retry").onclick = go; });
+    }
+  }
   if (!me.user) { await loginScreen(me.auth); me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); }
   const dict = dictation(), db = database(), sample = chef();
   const spaces = {

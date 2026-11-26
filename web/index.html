@@ -4196,7 +4196,23 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
     });
   }
   async function installClaude() {
-    let me2 = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+    let me2;
+    for (; ; ) {
+      try {
+        me2 = await (await fetch("/api/me", { credentials: "same-origin" })).json();
+        break;
+      } catch {
+        document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn primary" id="retry">Opnieuw proberen</button></div></div>`;
+        await new Promise((ok) => {
+          const go2 = () => {
+            removeEventListener("online", go2);
+            ok();
+          };
+          addEventListener("online", go2);
+          document.getElementById("retry").onclick = go2;
+        });
+      }
+    }
     if (!me2.user) {
       await loginScreen(me2.auth);
       me2 = await (await fetch("/api/me", { credentials: "same-origin" })).json();
@@ -4223,6 +4239,8 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
   }
 
   // public/hosted-entry.js
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {
+  }));
   (async () => {
     await installClaude();
     await Promise.resolve().then(() => (init_app(), app_exports));

@@ -38,7 +38,23 @@ ${js}
 `);
 fs.writeFileSync("web/manifest.webmanifest", JSON.stringify({
   name: "Chef", short_name: "Chef", description: "Ons receptenboek met een chef die meedenkt.", lang: "nl", start_url: "/", display: "standalone",
-  background_color: "#000000", theme_color: "#000000",
-  icons: [{ src: "/icon-180.png", sizes: "180x180", type: "image/png" }, { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" }],
+  id: "/", scope: "/", background_color: "#000000", theme_color: "#000000", categories: ["food", "lifestyle"],
+  icons: [
+    { src: "/icon-180.png", sizes: "180x180", type: "image/png" },
+    { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+    { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  ],
 }, null, 2));
+// Service worker: opens the app shell even without a connection; data and the chef always go to the server.
+fs.writeFileSync("web/sw.js", `const V = "chef-${Date.now().toString(36)}";
+const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/") || u.pathname.startsWith("/auth/") || u.pathname === "/admin") return;
+  e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const copy = r.clone(); caches.open(V).then((c) => c.put(e.request, copy)); } return r; }).catch(() => caches.match(e.request).then((m) => m || caches.match("/"))));
+});
+`);
 console.log(`web/index.html ${(fs.statSync("web/index.html").size / 1024).toFixed(0)} KB`);

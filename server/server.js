@@ -115,7 +115,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     let rel = decodeURIComponent(url.pathname); if (rel === "/") rel = "/index.html";
     const file = path.normalize(path.join(WEB, rel));
     if (!file.startsWith(WEB + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end("Niet gevonden"); }
-    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": file.endsWith(".html") ? "no-cache" : "public, max-age=86400" });
+    res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": file.endsWith(".html") || file.endsWith("sw.js") || file.endsWith(".webmanifest") ? "no-cache" : "public, max-age=86400" });
     return req.method === "HEAD" ? res.end() : fs.createReadStream(file).pipe(res);
   }
   return http.createServer((req, res) => { handle(req, res).catch((e) => { console.error(e); if (!res.headersSent) json(res, 500, { error: "Er ging iets mis." }); else res.end(); }); });
