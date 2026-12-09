@@ -151,3 +151,52 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   await auth.decide("imme@example.com", "rejected");
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });
+
+// A pretend GitHub: remembers the issues it was asked to make.
+async function fakeGithub({ push = true } = {}) {
+  const seen = [], issues = [];
+  const srv = http.createServer(async (req, res) => {
+    let body = ""; for await (const c of req) body += c;
+    const b = body ? JSON.parse(body) : {}; seen.push({ m: req.method, u: req.url, b, auth: req.headers.authorization });
+    const out = (code, o) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
+    if (req.url === "/repos/test/Chef" && req.method === "GET") return out(200, { permissions: { push }, has_issues: true, default_branch: "main" });
+    if (req.url.startsWith("/repos/test/Chef/git/ref/heads/feedback-shots")) return out(200, {});
+    if (req.url.startsWith("/repos/test/Chef/contents/")) return out(201, {});
+    if (req.url === "/repos/test/Chef/issues" && req.method === "POST") { const n = issues.length + 1; issues.push({ number: n, title: b.title, state: "open", labels: b.labels.map((name) => ({ name })), html_url: "x", body: b.body, created_at: new Date().toISOString() }); return out(201, { number: n }); }
+    if (req.url.startsWith("/repos/test/Chef/issues?")) return out(200, issues);
+    const lab = req.url.match(/^\/repos\/test\/Chef\/issues\/(\d+)\/labels$/);
+    if (lab) { issues[Number(lab[1]) - 1].labels.push({ name: "bouwen" }); return out(200, []); }
+    return out(200, {});
+  });
+  return { port: await listen(srv), seen, close: () => srv.close() };
+}
+
+test("feedback becomes a GitHub issue, status follows it, admin sees the check and can queue a build", async () => {
+  const gh = await fakeGithub();
+  const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const cookie = await s.login("Brooks");
+  const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
+  const r = await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot });
+  assert.equal(r.status, 200);
+  assert.ok(gh.seen.some((x) => x.u.includes("/contents/feedback-shots/") && x.m === "PUT"));
+  assert.ok(gh.seen.every((x) => x.auth === "Bearer t0ken"));
+  const mine = await (await fetch(`${s.base}/api/feedback/mine`, { headers: { cookie } })).json();
+  assert.equal(mine.items.length, 1); assert.equal(mine.items[0].status, "nieuw");
+  const ov = await (await s.call(cookie, "/api/admin", { op: "feedback" })).json();
+  assert.equal(ov.github.ok, true); assert.equal(ov.items.length, 1);
+  assert.equal((await s.call(cookie, "/api/admin", { op: "build", number: 1 })).status, 200);
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "feedback" })).json()).items[0].build, true);
+  assert.equal((await (await fetch(`${s.base}/api/feedback/mine`, { headers: { cookie } })).json()).items[0].status, "opgepakt");
+  assert.equal((await s.call(cookie, "/api/feedback", { body: "", shot: "data:image/png;base64,AAAA" })).status, 400);
+  s.close(); gh.close();
+});
+
+test("without a GitHub token feedback says so, and /admin shows why", async () => {
+  const s = await boot();
+  const cookie = await s.login("Brooks");
+  const r = await s.call(cookie, "/api/feedback", { body: "Hoi" });
+  assert.equal(r.status, 503); assert.match((await r.json()).error, /GITHUB_FEEDBACK_TOKEN/);
+  const ov = await (await s.call(cookie, "/api/admin", { op: "feedback" })).json();
+  assert.equal(ov.github.ok, false); assert.match(ov.github.why, /GITHUB_FEEDBACK_TOKEN/);
+  s.close();
+});

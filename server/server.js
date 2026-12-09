@@ -10,6 +10,7 @@ import { openStore, StoreError } from "./store.js";
 import { openPgStore } from "./pgstore.js";
 import { readPage, PageError } from "./page.js";
 import { makeAi, AiError } from "./ai.js";
+import { makeFeedback } from "./feedback.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(here, "..", "web");
@@ -23,17 +24,22 @@ async function readJson(req, max) {
   try { return JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch { throw Object.assign(new Error("Ongeldig verzoek."), { status: 400 }); }
 }
 
-const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chef toegang</title><body style="font:16px system-ui;max-width:520px;margin:24px auto;padding:0 16px"><h1>Toegang tot Chef</h1><div id=l>Laden…</div><script>
+const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chef toegang</title><body style="font:16px system-ui;max-width:520px;margin:24px auto;padding:0 16px"><h1>Toegang tot Chef</h1><div id=f></div><div id=l>Laden…</div><script>
 const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
 async function show(b){const d=await call(b);const l=document.getElementById("l");if(d.error){l.textContent=d.error+" Log eerst in op de app.";return}
 const U=Object.values(d.usage||{});const ub=U.length?"<h2>Gebruik</h2>"+U.map(u=>"<p><b>"+esc(u.name||"?")+"</b> "+esc(u.email||"")+"<br>vandaag "+(u.n||0)+"/"+d.limits.day+" · deze maand "+(u.mn||0)+"/"+d.limits.month+" · totaal "+u.total+" · "+Object.entries(u.kinds||{}).map(([k,v])=>k+" "+v).join(", ")+"</p>").join(""):"";const e=Object.entries(d.approvals||{});l.innerHTML=ub+"<h2>Aanvragen</h2>"+(e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+[["approved",1,"Accepteer, deelt mijn receptenboek"],["approved",0,"Accepteer, eigen boek"],["rejected",0,"Weiger"]].map(([s,h,t])=>"<button data-m='"+esc(m)+"' data-s="+s+" data-h="+h+">"+t+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.");
 l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
-show({op:"list"});</script>`;
+show({op:"list"});
+async function fb(){const d=await call({op:"feedback"});const f=document.getElementById("f");if(d.error){f.textContent="";return}
+const g=d.github;f.innerHTML="<h2>Feedback</h2><p><b>"+(g.ok?"Werkt":"Werkt niet")+"</b> · "+esc(g.repo)+(g.ok?"":"<br>"+esc(g.why||""))+(g.lastError?"<br><small>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what+" "+g.lastError.message)+"</small>":"")+"</p>"+(d.items.length?d.items.map(i=>"<p>#"+i.number+" "+esc(i.title.replace("[Feedback] ",""))+"<br><small>"+i.status+(i.build?" · in de bouwrij":"")+" · <a href='"+esc(i.url)+"'>GitHub</a></small> "+(i.status!="opgelost"&&!i.build?"<button data-n="+i.number+">Bouw dit</button>":"")+"</p>").join(""):"<p>Nog geen feedback.</p>");
+f.querySelectorAll("button").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
+fb();</script>`;
 
 export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai, store } = {}) {
   store ||= openStore(dataDir);
   ai ||= makeAi(env, dataDir);
+  const feedback = makeFeedback(env, store);
 
   /** Which file a collection lives in: the household's, or the person's own for the chat. */
   const place = (user, coll) => {
@@ -66,9 +72,13 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
           const b = await readJson(req, 5_000);
           return json(res, 200, await readPage(String(b.url || "")));
         }
+        if (url.pathname === "/api/feedback" && req.method === "POST") return json(res, 200, await feedback.create(user, await readJson(req, 2_200_000)));
+        if (url.pathname === "/api/feedback/mine" && req.method === "GET") return json(res, 200, await feedback.mine(user));
         if (url.pathname === "/api/admin" && req.method === "POST") {
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
+          if (b.op === "feedback") return json(res, 200, await feedback.overview());
+          if (b.op === "build") return json(res, 200, await feedback.build(b.number));
           if (b.op === "decide") await auth.decide(String(b.email), String(b.status), b.share ? user.household : null);
           return json(res, 200, { approvals: auth.approvals(), usage: ai.usage(), limits: ai.limits });
         }
@@ -134,5 +144,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const store = process.env.DATABASE_URL ? await openPgStore(process.env.DATABASE_URL) : null;
   const ai = makeAi(process.env, process.env.DATA_DIR || "data");
   if (store) { await auth.useStore(store); await ai.useStore(store); }
-  createApp(process.env, { auth, ai, store: store || undefined }).listen(port, "0.0.0.0", () => console.log(`Chef luistert op :${port} (login: ${auth.mode}, opslag: ${store ? "postgres" : "bestanden"}, chef: ${process.env.ANTHROPIC_API_KEY ? "aan" : "uit"})`));
+  const app = createApp(process.env, { auth, ai, store: store || undefined });
+  app.listen(port, "0.0.0.0", () => console.log(`Chef luistert op :${port} (login: ${auth.mode}, opslag: ${store ? "postgres" : "bestanden"}, chef: ${process.env.ANTHROPIC_API_KEY ? "aan" : "uit"})`));
+  // Opstartcheck: zie meteen in de log of de feedback-koppeling werkt (en in /admin).
+  makeFeedback(process.env, store || openStore(process.env.DATA_DIR || "data")).check(true).then((c) => console.log(c.ok ? `Feedback naar GitHub werkt (${process.env.GITHUB_FEEDBACK_REPO || "brooksmotors/Chef"}).` : `Feedback naar GitHub werkt NIET: ${c.why}`));
 }

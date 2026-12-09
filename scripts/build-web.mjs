@@ -33,9 +33,13 @@ ${css}
 <script>
 ${js}
 </script>
+<script src="/feedback.js" defer></script>
 </body>
 </html>
 `);
+// Feedback button (own script, only shown when logged in) + the screenshot library it loads on first tap.
+fs.copyFileSync("public/feedback.js", "web/feedback.js");
+try { fs.mkdirSync("web/vendor", { recursive: true }); fs.copyFileSync("node_modules/modern-screenshot/dist/index.js", "web/vendor/modern-screenshot.js"); } catch { console.warn("modern-screenshot ontbreekt: run npm install"); }
 fs.writeFileSync("web/manifest.webmanifest", JSON.stringify({
   name: "Chef", short_name: "Chef", description: "Ons receptenboek met een chef die meedenkt.", lang: "nl", start_url: "/", display: "standalone",
   id: "/", scope: "/", background_color: "#000000", theme_color: "#000000", categories: ["food", "lifestyle"],
