@@ -14,7 +14,8 @@
     "test": "node --test"
   },
   "devDependencies": {
-    "esbuild": "^0.24.2"
+    "esbuild": "^0.24.2",
+    "modern-screenshot": "^4.7.0"
   },
   "dependencies": {
     "pg": "^8.23.1"
