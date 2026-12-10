@@ -894,6 +894,12 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 }
 :root[data-theme="dark"] .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); }
 
+.servings-pick { display: flex; justify-content: center; margin: 0 0 16px; }
+.servings-pick .stepper { height: 48px; }
+.servings-pick .stepper button { height: 48px; width: 56px; }
+.servings-pick .stepper span { min-width: 120px; font-size: 17px; }
+.servings-pick + .group { margin-bottom: 16px; }
+
 .empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
 </style>
 <div id="app"></div>
@@ -2931,6 +2937,44 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     draw2();
     s = openSheet({ title: "Op de lijst", body });
   }
+  function servingsSheet(r) {
+    const m = mem(r);
+    const body = document.createElement("div");
+    let s;
+    const draw2 = () => {
+      const f = m.n / (r.servings || 1);
+      body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${state.shopping.some((x) => !x.checked) ? " Dit vervangt je huidige boodschappenlijst." : ""}</p>
+      <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">\u2212</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
+      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <button class="btn primary block" data-sadd>${icon("cart")}Zet op de boodschappenlijst</button>`;
+      $("[data-smin]", body).onclick = () => {
+        m.n = Math.max(1, m.n - 1);
+        haptic();
+        draw2();
+      };
+      $("[data-splus]", body).onclick = () => {
+        m.n = Math.min(100, m.n + 1);
+        haptic();
+        draw2();
+      };
+      $("[data-sadd]", body).onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [] } });
+          state.shopping = res.list;
+          refreshBadge();
+          s.close();
+          go("#/boodschappen");
+          toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`);
+        } catch (ex) {
+          toast(ex.message);
+          e.currentTarget.disabled = false;
+        }
+      };
+    };
+    draw2();
+    s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
+  }
   var VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
   function variantSheet(r, { adjust: adjust2 = false } = {}) {
     const body = document.createElement("div");
@@ -3406,6 +3450,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         s.close();
         go(`#/recept/${r.id}`);
         toast("Recept staat in jullie boek \u2713");
+        if (!(photo && mode === "gerecht") && r.ingredients?.length) setTimeout(() => servingsSheet(r), 350);
       } catch (ex) {
         err.textContent = ex.message;
         read.disabled = false;

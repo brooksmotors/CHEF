@@ -190,6 +190,32 @@ function shopSheet(r, m) {
   s = openSheet({ title: "Op de lijst", body });
 }
 
+// ---------- right after an import: for how many people? straight to the list ----------
+export function servingsSheet(r) {
+  const m = mem(r);
+  const body = document.createElement("div");
+  let s;
+  const draw = () => {
+    const f = m.n / (r.servings || 1);
+    body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${state.shopping.some((x) => !x.checked) ? " Dit vervangt je huidige boodschappenlijst." : ""}</p>
+      <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">−</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
+      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <button class="btn primary block" data-sadd>${icon("cart")}Zet op de boodschappenlijst</button>`;
+    $("[data-smin]", body).onclick = () => { m.n = Math.max(1, m.n - 1); haptic(); draw(); };
+    $("[data-splus]", body).onclick = () => { m.n = Math.min(100, m.n + 1); haptic(); draw(); };
+    $("[data-sadd]", body).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [] } });
+        state.shopping = res.list; refreshBadge(); s.close(); go("#/boodschappen");
+        toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`);
+      } catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
+    };
+  };
+  draw();
+  s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
+}
+
 // ---------- a variant: the same dish, done differently ----------
 const VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
 function variantSheet(r, { adjust = false } = {}) {
