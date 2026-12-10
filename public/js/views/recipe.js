@@ -174,6 +174,20 @@ function shareRecipe(r) {
 }
 
 // ---------- to the shopping list: leave out what you already have ----------
+/** Another dish (or something typed) is already on the list: choose to add this one or start over. */
+const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
+const listButtons = (r, label, disabled = false) => othersOnList(r)
+  ? `<button class="btn primary block" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn block" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
+  : `<button class="btn primary block" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
+async function toList(r, json, btn) {
+  const all = $$("[data-to]", btn.parentElement);
+  all.forEach((b) => (b.disabled = true));
+  try {
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" } });
+    state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
+    return res;
+  } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
+}
 function shopSheet(r, m) {
   const f = m.n / (r.servings || 1);
   const skip = new Set(m.have);
@@ -184,16 +198,12 @@ function shopSheet(r, m) {
     body.innerHTML = `<p class="sheet-text">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="check" aria-hidden="true">${icon("check")}</span><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
-      <button class="btn primary block" data-add ${n ? "" : "disabled"}>${icon("cart")}Zet ${plural(n, "ding", "dingen")} op de lijst</button>`;
+      <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
     $$(".pick", body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); skip.has(i) ? skip.delete(i) : skip.add(i); haptic(); const top = s.body.parentElement.scrollTop; draw(); s.body.parentElement.scrollTop = top; }));
-    $("[data-add]", body).onclick = async (e) => {
-      e.currentTarget.disabled = true;
-      try {
-        const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [...skip] } });
-        state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); s.close();
-        toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
-      } catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
-    };
+    $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
+      const res = await toList(r, { servings: m.n, skip: [...skip] }, b); if (!res) return;
+      s.close(); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
+    }));
   };
   draw();
   s = openSheet({ title: "Op de lijst", body });
@@ -206,20 +216,16 @@ export function servingsSheet(r) {
   let s;
   const draw = () => {
     const f = m.n / (r.servings || 1);
-    body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${state.shopping.some((x) => !x.checked) ? " Dit vervangt je huidige boodschappenlijst." : ""}</p>
+    body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${othersOnList(r) ? " Er staat al iets op je boodschappenlijst." : ""}</p>
       <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">−</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
       <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
-      <button class="btn primary block" data-sadd>${icon("cart")}Zet op de boodschappenlijst</button>`;
+      <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
     $("[data-smin]", body).onclick = () => { m.n = Math.max(1, m.n - 1); haptic(); draw(); };
     $("[data-splus]", body).onclick = () => { m.n = Math.min(100, m.n + 1); haptic(); draw(); };
-    $("[data-sadd]", body).onclick = async (e) => {
-      e.currentTarget.disabled = true;
-      try {
-        const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [] } });
-        state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); s.close(); go("#/boodschappen");
-        toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`);
-      } catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
-    };
+    $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
+      const res = await toList(r, { servings: m.n, skip: [] }, b); if (!res) return;
+      s.close(); go("#/boodschappen"); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`);
+    }));
   };
   draw();
   s = openSheet({ title: "Voor hoeveel?", left: "Later", body });

@@ -175,7 +175,7 @@ async function addShopping(items, source, replace = false, recipe = "") {
     count++;
     const amount = String(it.amount || "").trim().slice(0, 60);
     const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
-    const have = [...shopping.values()].find((s) => !s.checked && s.name.toLowerCase() === name.toLowerCase());
+    const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase()); // each dish keeps its own rows
     if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() }); continue; }
     const src = [...new Set([...have.source.split(" · "), source].filter(Boolean))].join(" · ");
     await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
@@ -508,7 +508,9 @@ export async function api(path, opts = {}) {
     const onList = [...shopping.values()].some((s) => s.recipe === r.id);
     const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
     if (body.sync) { if (onList) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
-    const count = await addShopping(listItems(u, servings, skipNames), u.title, true, u.id);
+    // "add": next to the other dishes (this dish's old rows go); otherwise this dish replaces the list.
+    if (body.add) for (const s of [...shopping.values()]) if (s.recipe === u.id) await dropItem(s.id);
+    const count = await addShopping(listItems(u, servings, skipNames), u.title, !body.add, u.id);
     return { ok: true, count, list: shoppingList(), recipe: u };
   }
 

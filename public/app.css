@@ -724,3 +724,6 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .servings-pick + .group { margin-bottom: 16px; }
 .list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-fors { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
+.list-fors .list-for { margin: 0; }
+.list-acts { display: flex; flex-direction: column; gap: 8px; }
