@@ -178,7 +178,7 @@ function bubble(m, animate = true) {
       const b = document.createElement("button"); b.className = "btn small primary"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
       b.onclick = async () => {
         b.disabled = true;
-        try { state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef" } }); refreshBadge(); toast("Op de boodschappenlijst ✓", { action: "Bekijk", run: () => go("#/boodschappen") }); b.innerHTML = `${icon("check")}Op de lijst`; }
+        try { state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } }); refreshBadge(); toast("Op de boodschappenlijst ✓", { action: "Bekijk", run: () => go("#/boodschappen") }); b.innerHTML = `${icon("check")}Op de lijst`; }
         catch (ex) { toast(ex.message); b.disabled = false; }
       };
       acts.append(b);
