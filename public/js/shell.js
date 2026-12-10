@@ -17,7 +17,7 @@ export const go = (hash) => { if (hash !== current) { trail.push(current); if (t
 export const back = () => { current = trail.pop() || "#/recepten"; dispatchEvent(new Event("rb-route")); };
 
 const badgeHtml = () => {
-  const open = state.shopping.filter((s) => !s.checked).length;
+  const open = new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size; // same thing from two dishes is one row
   return open ? `<span class="badge" aria-label="${open} nog te halen">${open}</span>` : "";
 };
 
