@@ -123,7 +123,7 @@ export async function renderRecipe(id) {
   $("[data-min]").onclick = () => { m.n = Math.max(1, m.n - 1); drawIngs(); };
   $("[data-plus]").onclick = () => { m.n = Math.min(100, m.n + 1); drawIngs(); };
   $("[data-shop]").onclick = () => shopSheet(r, m);
-  $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
+  $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update), () => { if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id); });
   $("[data-cooked]").onclick = () => cookedSheet(r, update);
   $("[data-fav]").onclick = async (e) => {
     const b = e.currentTarget;
