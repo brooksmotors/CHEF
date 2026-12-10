@@ -5,6 +5,7 @@ import { chefTurn, dictation } from "../backend.js";
 import { shell, go, refreshBadge } from "../shell.js";
 import { reducedMotion } from "../motion.js";
 import { logoImg } from "../logo.js";
+import { servingsSheet } from "./recipe.js";
 
 const scrollToEnd = (smooth = true) => requestAnimationFrame(() =>
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth && !reducedMotion() ? "smooth" : "auto" }));
@@ -180,7 +181,18 @@ function bubble(m, animate = true) {
     const card = document.createElement("div"); card.className = "chef-card";
     if (d.recipe) card.innerHTML = `<div class="chef-card-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "gl." : "pers."}`, plural(d.recipe.ingredients.length, "ingrediënt", "ingrediënten")].filter(Boolean).join(" · ")}</span></div>`;
     const acts = document.createElement("div"); acts.className = "acts";
-    if (d.shopping?.length) {
+    // A recipe (also from a photo): save it, ask for how many, and its ingredients replace the list.
+    let saved = null;
+    const save = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
+    if (d.recipe?.ingredients?.length) {
+      const b = document.createElement("button"); b.className = "btn small primary"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
+      b.onclick = async () => {
+        b.disabled = true;
+        try { servingsSheet(await save()); } catch (ex) { toast(ex.message); }
+        b.disabled = false;
+      };
+      acts.append(b);
+    } else if (d.shopping?.length) {
       const b = document.createElement("button"); b.className = "btn small primary"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
       b.onclick = async () => {
         b.disabled = true;
@@ -193,7 +205,7 @@ function bubble(m, animate = true) {
       const b = document.createElement("button"); b.className = "btn small"; b.innerHTML = `${icon("book")}Bewaar recept`;
       b.onclick = async () => {
         b.disabled = true;
-        try { const r = replaceRecipe(await api("/api/recipes", { json: d.recipe })); toast("In jullie receptenboek ✓"); b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${r.id}`); }
+        try { const r = await save(); toast("In jullie receptenboek ✓"); b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${r.id}`); }
         catch (ex) { toast(ex.message); b.disabled = false; }
       };
       acts.append(b);
