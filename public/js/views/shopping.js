@@ -4,6 +4,21 @@ import { guessAisle } from "../ingredients.js";
 import { shell, go, refreshBadge } from "../shell.js";
 import { openSheet, openMenu, confirmSheet } from "../ui.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
+import { mergeAmounts } from "../backend.js";
+
+/** The same thing from several dishes is one row on screen: amounts added up, the dishes underneath.
+ *  Each dish keeps its own items underneath, so changing a dish still only changes its part. */
+export function groupItems(items) {
+  const groups = new Map();
+  for (const s of items) {
+    const key = `${s.checked ? 1 : 0}|${s.aisle}|${s.name.trim().toLowerCase()}`;
+    const g = groups.get(key);
+    if (!g) { groups.set(key, { key, name: s.name, aisle: s.aisle, checked: s.checked, amount: s.amount, source: s.source, items: [s] }); continue; }
+    g.items.push(s); g.amount = mergeAmounts(g.amount, s.amount);
+    g.source = [...new Set([...g.source.split(" · "), ...s.source.split(" · ")].filter(Boolean))].join(" · ");
+  }
+  return [...groups.values()];
+}
 
 export async function loadShopping() {
   try { state.shopping = await api("/api/shopping"); } catch { /* keep what we have */ }
@@ -24,19 +39,21 @@ export function renderShopping() {
     <form class="add-row"><label class="sr" for="add">Voeg toe</label><input id="add" placeholder="Voeg iets toe, bijv. 2 citroenen" autocomplete="off" enterkeyhint="done"><button class="round filled" aria-label="Voeg toe">${icon("plus")}</button></form>
     <div id="items"></div>`);
 
-  const row = (s) => `<div class="swipe" data-id="${s.id}"><div class="swipe-under">${icon("trash")}</div>
+  let groups = new Map();
+  const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="row item ${s.checked ? "done" : ""}"><button class="check" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name)}">${icon("check")}</button>
       <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
       <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
 
   const syncT = {};
   const draw = () => {
-    const open = state.shopping.filter((s) => !s.checked), done = state.shopping.filter((s) => s.checked);
-    const total = state.shopping.length;
+    const all = groupItems(state.shopping); groups = new Map(all.map((g) => [g.key, g]));
+    const open = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
+    const total = all.length;
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
-    const recs = [...new Set(open.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean);
+    const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean);
     const nOf = (rec) => rec.list?.servings || rec.servings;
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
     $("#progress").innerHTML = (recs.length ? `<div class="list-fors">${recs.map((rec) => `<div class="list-for" data-rec="${esc(rec.id)}"><span class="n">${esc(rec.title)}</span><div class="stepper"><button data-lmin aria-label="Minder voor ${esc(rec.title)}">−</button><span aria-live="polite">${nOf(rec)} ${word(rec, nOf(rec))}</span><button data-lplus aria-label="Meer voor ${esc(rec.title)}">+</button></div></div>`).join("")}</div>` : "") +
@@ -71,20 +88,23 @@ export function renderShopping() {
   // Shopping done: the list is finished and empty for next time.
   const finish = async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); toast("Boodschappen gedaan ✓"); } catch (ex) { toast(ex.message); } };
 
-  const remove = async (item) => {
-    state.shopping = state.shopping.filter((s) => s.id !== item.id); draw();
-    try { await api(`/api/shopping/${item.id}`, { method: "DELETE" }); }
+  const remove = async (g) => {
+    const ids = new Set(g.items.map((s) => s.id));
+    state.shopping = state.shopping.filter((s) => !ids.has(s.id)); draw();
+    try { for (const s of g.items) await api(`/api/shopping/${s.id}`, { method: "DELETE" }); }
     catch (ex) { toast(ex.message); await loadShopping(); return draw(); }
-    toast(`${item.name} weggehaald`, { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { items: [item], source: item.source } }); draw(); } catch (ex) { toast(ex.message); } } });
+    toast(`${g.name} weggehaald`, { action: "Zet terug", run: async () => {
+      try { for (const s of g.items) state.shopping = await api("/api/shopping", { json: { items: [s], source: s.source } }); draw(); } catch (ex) { toast(ex.message); }
+    } });
   };
 
   function wire(el) {
-    const item = state.shopping.find((s) => s.id == el.dataset.id), face = $(".row", el), check = $(".check", el);
+    const item = groups.get(el.dataset.id), face = $(".row", el), check = $(".check", el);
     check.onclick = async () => {
-      item.checked = !item.checked; haptic();
-      check.setAttribute("aria-checked", item.checked); face.classList.toggle("done", item.checked);
-      try { await api(`/api/shopping/${item.id}`, { method: "PATCH", json: { checked: item.checked } }); }
-      catch (ex) { item.checked = !item.checked; toast(ex.message); }
+      const to = !item.checked; item.checked = to; haptic();
+      check.setAttribute("aria-checked", to); face.classList.toggle("done", to);
+      try { for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: { checked: to } }); s.checked = to; } }
+      catch (ex) { toast(ex.message); await loadShopping(); }
       setTimeout(draw, 320); // let the tick land before the row moves
     };
     $("[data-del]", el).onclick = () => remove(item);
@@ -130,7 +150,7 @@ export function renderShopping() {
     input.focus();
   };
   const listText = () => {
-    const open = state.shopping.filter((s) => !s.checked);
+    const open = groupItems(state.shopping).filter((s) => !s.checked);
     return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
       .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
   };
@@ -149,16 +169,18 @@ export function renderShopping() {
 
 function editItem(item, redraw, onRemove) {
   const body = document.createElement("form");
+  const many = item.items.length > 1;
+  // Added up from several dishes: the amount follows the dishes, so it is shown, not typed.
   body.innerHTML = `<label class="field"><span>Wat</span><input name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    <label class="field"><span>Hoeveel</span><input name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>
+    ${many ? `<div class="field"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="row"><span class="n">${esc(s.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s.amount)}</span></div>`).join("")}</div></div>`
+      : `<label class="field"><span>Hoeveel</span><input name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="field"><span>Gangpad</span><select name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
   body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
   const save = async (close) => {
     const name = body.name.value.trim(); if (!name) return;
     try {
-      const patch = { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
-      await api(`/api/shopping/${item.id}`, { method: "PATCH", json: patch });
-      Object.assign(item, patch);
+      const patch = many ? { name, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+      for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: patch }); Object.assign(s, patch); }
       close(); redraw();
     } catch (ex) { toast(ex.message); }
   };
