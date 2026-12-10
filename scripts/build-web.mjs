@@ -22,7 +22,7 @@ fs.writeFileSync("web/index.html", `<!doctype html>
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
 ${css}
-.empty.boot .logo, .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
+.empty.boot .logo, .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: var(--radius-tile, 18px); box-shadow: var(--shadow-float); }
 </style>
 </head>
 <body>
