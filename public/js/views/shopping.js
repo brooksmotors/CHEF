@@ -38,15 +38,19 @@ export function renderShopping() {
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
     $("#items").innerHTML =
       (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") +
-      (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p></div>` : "") +
+      (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
       (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
     refreshBadge();
     $("[data-more]").hidden = !total;
     $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
+    $("[data-finish]")?.addEventListener("click", finish);
     $("[data-clear]")?.addEventListener("click", async () => { try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } });
     $$(".swipe").forEach(wire);
   };
+
+  // Shopping done: the list is finished and empty for next time.
+  const finish = async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); toast("Boodschappen gedaan ✓"); } catch (ex) { toast(ex.message); } };
 
   const remove = async (item) => {
     state.shopping = state.shopping.filter((s) => s.id !== item.id); draw();
@@ -106,12 +110,16 @@ export function renderShopping() {
     catch (ex) { toast(ex.message); input.value = v; }
     input.focus();
   };
+  const listText = () => {
+    const open = state.shopping.filter((s) => !s.checked);
+    return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
+      .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
+  };
   $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
-    { label: "Deel lijst", icon: "share", run: () => {
-      const open = state.shopping.filter((s) => !s.checked);
-      const text = order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
-        .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
-      navigator.clipboard.writeText(text).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
+    { label: "Boodschappen gedaan", icon: "check", run: finish },
+    { label: "Deel via WhatsApp", icon: "share", run: () => { window.open(`https://wa.me/?text=${encodeURIComponent(listText())}`, "_blank", "noopener"); } },
+    { label: "Kopieer lijst", icon: "share", run: () => {
+      navigator.clipboard.writeText(listText()).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
     } },
     { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({ title: "Wis lijst", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
       onConfirm: async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },

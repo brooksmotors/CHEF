@@ -162,8 +162,9 @@ const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => Strin
 async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
 async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
 
-async function addShopping(items, source) {
+async function addShopping(items, source, replace = false) {
   let count = 0;
+  if (replace) for (const s of [...shopping.values()]) await dropItem(s.id); // a new recipe starts a fresh list
   for (const it of items) {
     const name = String(it?.name || "").trim().slice(0, 200);
     if (!name) continue;
@@ -414,13 +415,13 @@ export async function api(path, opts = {}) {
     const factor = servings / (r.servings || 1);
     const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
     const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
-    const count = await addShopping(items, r.title);
+    const count = await addShopping(items, r.title, true);
     return { ok: true, count, list: shoppingList() };
   }
 
   if (p === "/api/shopping" && method === "GET") return shoppingList();
   if (p === "/api/shopping" && method === "POST") {
-    await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200));
+    await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200), body.replace === true);
     return shoppingList();
   }
   if (p === "/api/shopping" && method === "DELETE") {

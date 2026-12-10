@@ -1069,8 +1069,9 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
     sigShopping = shopSig();
     await write(() => store.del("shopping", id));
   }
-  async function addShopping(items, source) {
+  async function addShopping(items, source, replace = false) {
     let count = 0;
+    if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
     for (const it of items) {
       const name = String(it?.name || "").trim().slice(0, 200);
       if (!name) continue;
@@ -1420,12 +1421,12 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       const factor = servings / (r.servings || 1);
       const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
-      const count = await addShopping(items, r.title);
+      const count = await addShopping(items, r.title, true);
       return { ok: true, count, list: shoppingList() };
     }
     if (p === "/api/shopping" && method === "GET") return shoppingList();
     if (p === "/api/shopping" && method === "POST") {
-      await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200));
+      await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200), body.replace === true);
       return shoppingList();
     }
     if (p === "/api/shopping" && method === "DELETE") {
@@ -3541,7 +3542,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         b.onclick = async () => {
           b.disabled = true;
           try {
-            state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef" } });
+            state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } });
             refreshBadge();
             toast("Op de boodschappenlijst \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
             b.innerHTML = `${icon("check")}Op de lijst`;
@@ -3607,10 +3608,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       for (const s of open) (byAisle[s.aisle] ||= []).push(s);
       $("#progress").innerHTML = total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
-      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       $("[data-more]").hidden = !total;
       $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
+      $("[data-finish]")?.addEventListener("click", finish);
       $("[data-clear]")?.addEventListener("click", async () => {
         try {
           state.shopping = await api("/api/shopping", { method: "DELETE" });
@@ -3620,6 +3622,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         }
       });
       $$(".swipe").forEach(wire);
+    };
+    const finish = async () => {
+      try {
+        state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
+        draw2();
+        toast("Boodschappen gedaan \u2713");
+      } catch (ex) {
+        toast(ex.message);
+      }
     };
     const remove = async (item) => {
       state.shopping = state.shopping.filter((s) => s.id !== item.id);
@@ -3721,12 +3732,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
       input.focus();
     };
-    $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
-      { label: "Deel lijst", icon: "share", run: () => {
-        const open = state.shopping.filter((s) => !s.checked);
-        const text = order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length).map(([a, l]) => `${a}
+    const listText = () => {
+      const open = state.shopping.filter((s) => !s.checked);
+      return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length).map(([a, l]) => `${a}
 ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
-        navigator.clipboard.writeText(text).then(() => toast("Lijst gekopieerd \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
+    };
+    $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
+      { label: "Boodschappen gedaan", icon: "check", run: finish },
+      { label: "Deel via WhatsApp", icon: "share", run: () => {
+        window.open(`https://wa.me/?text=${encodeURIComponent(listText())}`, "_blank", "noopener");
+      } },
+      { label: "Kopieer lijst", icon: "share", run: () => {
+        navigator.clipboard.writeText(listText()).then(() => toast("Lijst gekopieerd \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
       } },
       { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({
         title: "Wis lijst",
