@@ -5,7 +5,7 @@ import { openSheet, openMenu, confirmSheet } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
 import { MOMENTS, momentOf, nowMoment, greeting } from "../moments.js";
-import { editSheet } from "./recipe.js";
+import { editSheet, servingsSheet } from "./recipe.js";
 
 export const originOf = (r) => r.origin.split(",")[0].trim();
 const withFlag = (o) => (flag(o) ? `${flag(o)} ${o}` : o);
@@ -232,6 +232,7 @@ export function newRecipeSheet() {
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
       const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
       replaceRecipe(r); s.close(); go(`#/recept/${r.id}`); toast("Recept staat in jullie boek ✓");
+      if (!(photo && mode === "gerecht") && r.ingredients?.length) setTimeout(() => servingsSheet(r), 350);
     } catch (ex) { err.textContent = ex.message; read.disabled = false; read.innerHTML = label; }
   };
 }

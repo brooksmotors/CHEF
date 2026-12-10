@@ -94,7 +94,7 @@ export function cleanRecipe(input = {}) {
   };
 }
 
-const RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log"];
+const RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list"];
 const docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
 
 function toRecipe(id, d) {
@@ -103,7 +103,8 @@ function toRecipe(id, d) {
   return {
     ...cleanRecipe(d), id, favorite: !!d.favorite, thumb: d.thumb || null,
     created_by: d.created_by || "", created_at: d.created_at || "", updated_at: d.updated_at || "",
-    log, cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
+    log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
+    cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
     rating: rated.length ? Math.round((rated.reduce((s, l) => s + l.rating, 0) / rated.length) * 2) / 2 : null,
     thumb_url: d.thumb || null, photo_url: d.thumb ? photos.get(id) || d.thumb : null,
   };
@@ -112,9 +113,12 @@ const listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || 
 const needRecipe = (id) => { const r = recipes.get(String(id)); if (!r) throw fail("Recept niet gevonden.", 404); return r; };
 
 async function saveRecipe(id, doc) {
+  const old = recipes.get(id);
   const r = toRecipe(id, doc);
   recipes.set(id, r); sigRecipes = JSON.stringify(listRecipes().map(docOf));
   await write(() => store.set("recipes", id, docOf(r)));
+  // The recipe is on the shopping list and its ingredients or servings changed: the list follows.
+  if (old && r.list && (JSON.stringify(old.ingredients) !== JSON.stringify(r.ingredients) || old.servings !== r.servings)) await syncList(r);
   return r;
 }
 
@@ -155,14 +159,14 @@ export function mergeAmounts(have, add) {
   return have ? `${have} + ${add}` : add;
 }
 const shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at"];
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe"];
 const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
 async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
 async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
 
-async function addShopping(items, source, replace = false) {
+async function addShopping(items, source, replace = false, recipe = "") {
   let count = 0;
   if (replace) for (const s of [...shopping.values()]) await dropItem(s.id); // a new recipe starts a fresh list
   for (const it of items) {
@@ -172,11 +176,26 @@ async function addShopping(items, source, replace = false) {
     const amount = String(it.amount || "").trim().slice(0, 60);
     const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
     const have = [...shopping.values()].find((s) => !s.checked && s.name.toLowerCase() === name.toLowerCase());
-    if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", checked: false, created_at: sqlNow() }); continue; }
+    if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() }); continue; }
     const src = [...new Set([...have.source.split(" · "), source].filter(Boolean))].join(" · ");
     await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
   }
   return count;
+}
+
+const listItems = (r, servings, skipNames) => {
+  const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
+  return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
+};
+/** Put this recipe's items on the list again for its remembered servings; what you ticked stays ticked. */
+async function syncList(r) {
+  const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
+  if (!mine.length) return;
+  const ticked = new Set(mine.filter((s) => s.checked).map((s) => s.name.toLowerCase()));
+  for (const s of mine) await dropItem(s.id);
+  await addShopping(listItems(r, r.list.servings, r.list.skip), r.title, false, r.id);
+  for (const s of [...shopping.values()]) if (s.recipe === r.id && ticked.has(s.name.toLowerCase())) await putItem({ ...s, checked: true });
+  emit("shopping"); // the screens on this device follow too
 }
 
 // ---------- the chef: Claude, on the viewer's own account ----------
@@ -412,11 +431,14 @@ export async function api(path, opts = {}) {
   if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
     const r = needRecipe(x[1]);
     const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
-    const factor = servings / (r.servings || 1);
-    const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
-    const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
-    const count = await addShopping(items, r.title, true);
-    return { ok: true, count, list: shoppingList() };
+    const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
+    const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
+    // Only the servings changed on a recipe that is on the list: remember and follow, do not start a new list.
+    const onList = [...shopping.values()].some((s) => s.recipe === r.id);
+    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
+    if (body.sync) { if (onList) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
+    const count = await addShopping(listItems(u, servings, skipNames), u.title, true, u.id);
+    return { ok: true, count, list: shoppingList(), recipe: u };
   }
 
   if (p === "/api/shopping" && method === "GET") return shoppingList();
@@ -468,7 +490,7 @@ function watchAll() {
       if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
-      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), checked: !!d.checked, created_at: d.created_at || "" });
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), checked: !!d.checked, created_at: d.created_at || "" });
       const sig = shopSig();
       if (first2) { first2 = false; sigShopping = sig; settle(); emit("shopping"); return; }
       if (sig !== sigShopping) { sigShopping = sig; emit("shopping"); }

@@ -905,6 +905,14 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 }
 :root[data-theme="dark"] .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); }
 
+.servings-pick { display: flex; justify-content: center; margin: 0 0 16px; }
+.servings-pick .stepper { height: 48px; }
+.servings-pick .stepper button { height: 48px; width: 56px; }
+.servings-pick .stepper span { min-width: 120px; font-size: 17px; }
+.servings-pick + .group { margin-bottom: 16px; }
+.list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 .empty.boot .logo, .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: var(--radius-tile, 18px); box-shadow: var(--shadow-float); }
 </style>
 </head>
@@ -1155,6 +1163,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
       created_at: d.created_at || "",
       updated_at: d.updated_at || "",
       log,
+      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
@@ -1163,10 +1172,12 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
     };
   }
   async function saveRecipe(id, doc) {
+    const old = recipes.get(id);
     const r = toRecipe(id, doc);
     recipes.set(id, r);
     sigRecipes = JSON.stringify(listRecipes().map(docOf));
     await write(() => store.set("recipes", id, docOf(r)));
+    if (old && r.list && (JSON.stringify(old.ingredients) !== JSON.stringify(r.ingredients) || old.servings !== r.servings)) await syncList(r);
     return r;
   }
   async function toJpeg(blob, max, quality) {
@@ -1211,7 +1222,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
     sigShopping = shopSig();
     await write(() => store.del("shopping", id));
   }
-  async function addShopping(items, source, replace = false) {
+  async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
     if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
     for (const it of items) {
@@ -1222,13 +1233,22 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
       const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
       const have = [...shopping.values()].find((s) => !s.checked && s.name.toLowerCase() === name.toLowerCase());
       if (!have) {
-        await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", checked: false, created_at: sqlNow() });
+        await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
         continue;
       }
       const src = [...new Set([...have.source.split(" \xB7 "), source].filter(Boolean))].join(" \xB7 ");
       await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
     }
     return count;
+  }
+  async function syncList(r) {
+    const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
+    if (!mine.length) return;
+    const ticked = new Set(mine.filter((s) => s.checked).map((s) => s.name.toLowerCase()));
+    for (const s of mine) await dropItem(s.id);
+    await addShopping(listItems(r, r.list.servings, r.list.skip), r.title, false, r.id);
+    for (const s of [...shopping.values()]) if (s.recipe === r.id && ticked.has(s.name.toLowerCase())) await putItem({ ...s, checked: true });
+    emit("shopping");
   }
   function looseJson2(text) {
     const t = String(text || "").replace(/```(?:json)?/gi, "");
@@ -1527,11 +1547,16 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
       const r = needRecipe(x[1]);
       const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
-      const factor = servings / (r.servings || 1);
-      const skip = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
-      const items = r.ingredients.filter((_, i) => !skip.has(i)).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
-      const count = await addShopping(items, r.title, true);
-      return { ok: true, count, list: shoppingList() };
+      const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
+      const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
+      const onList = [...shopping.values()].some((s) => s.recipe === r.id);
+      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
+      if (body.sync) {
+        if (onList) await syncList(u);
+        return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
+      }
+      const count = await addShopping(listItems(u, servings, skipNames), u.title, true, u.id);
+      return { ok: true, count, list: shoppingList(), recipe: u };
     }
     if (p === "/api/shopping" && method === "GET") return shoppingList();
     if (p === "/api/shopping" && method === "POST") {
@@ -1610,7 +1635,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), checked: !!d.checked, created_at: d.created_at || "" });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), checked: !!d.checked, created_at: d.created_at || "" });
         const sig = shopSig();
         if (first2) {
           first2 = false;
@@ -1696,7 +1721,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     }).catch(() => {
     });
   }
-  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, RECIPE_FIELDS, docOf, listRecipes, needRecipe, parseAmount, fmt, shoppingList, SHOP_FIELDS, shopDoc, shopSig, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, installState, chefNotes, requestInstall, dictation2;
+  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, RECIPE_FIELDS, docOf, listRecipes, needRecipe, parseAmount, fmt, shoppingList, SHOP_FIELDS, shopDoc, shopSig, listItems, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, installState, chefNotes, requestInstall, dictation2;
   var init_backend = __esm({
     "public/js/backend.js"() {
       init_logo();
@@ -1752,7 +1777,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
           throw writeError(e);
         }
       };
-      RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log"];
+      RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list"];
       docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
       listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
       needRecipe = (id) => {
@@ -1766,9 +1791,13 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       };
       fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
       shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at"];
+      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe"];
       shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
+      listItems = (r, servings, skipNames) => {
+        const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
+        return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
+      };
       RULES = `Je bent de chef van een priv\xE9 receptenboek van een stel. Ze bewaren eigen creaties, gerechten en drankjes van reizen over de hele wereld.
 Schrijf altijd in het Nederlands, kort en duidelijk, zonder franje. Gebruik metrische eenheden en Nederlandse supermarktnamen voor ingredi\xEBnten.
 Verzin geen herinneringen of verhalen. Als iets onduidelijk is (aantal personen, allergie, wat ze in huis hebben), stel \xE9\xE9n korte vraag.
@@ -2886,13 +2915,28 @@ Verhaal: ${r.story}` : "");
     }).catch(() => {
     });
     $("[data-back]").onclick = () => back();
+    let syncT;
+    const follow = () => {
+      drawIngs();
+      r.list = { ...r.list || { skip: [] }, servings: m.n };
+      clearTimeout(syncT);
+      syncT = setTimeout(async () => {
+        try {
+          const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } });
+          state.shopping = res.list;
+          if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
+          refreshBadge();
+        } catch {
+        }
+      }, 500);
+    };
     $("[data-min]").onclick = () => {
       m.n = Math.max(1, m.n - 1);
-      drawIngs();
+      follow();
     };
     $("[data-plus]").onclick = () => {
       m.n = Math.min(100, m.n + 1);
-      drawIngs();
+      follow();
     };
     $("[data-shop]").onclick = () => shopSheet(r, m);
     $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
@@ -2999,6 +3043,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         try {
           const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [...skip] } });
           state.shopping = res.list;
+          if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
           refreshBadge();
           s.close();
           toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`, { action: "Bekijk", run: () => go("#/boodschappen") });
@@ -3010,6 +3055,45 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     };
     draw2();
     s = openSheet({ title: "Op de lijst", body });
+  }
+  function servingsSheet(r) {
+    const m = mem(r);
+    const body = document.createElement("div");
+    let s;
+    const draw2 = () => {
+      const f = m.n / (r.servings || 1);
+      body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${state.shopping.some((x) => !x.checked) ? " Dit vervangt je huidige boodschappenlijst." : ""}</p>
+      <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">\u2212</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
+      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <button class="btn primary block" data-sadd>${icon("cart")}Zet op de boodschappenlijst</button>`;
+      $("[data-smin]", body).onclick = () => {
+        m.n = Math.max(1, m.n - 1);
+        haptic();
+        draw2();
+      };
+      $("[data-splus]", body).onclick = () => {
+        m.n = Math.min(100, m.n + 1);
+        haptic();
+        draw2();
+      };
+      $("[data-sadd]", body).onclick = async (e) => {
+        e.currentTarget.disabled = true;
+        try {
+          const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [] } });
+          state.shopping = res.list;
+          if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
+          refreshBadge();
+          s.close();
+          go("#/boodschappen");
+          toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`);
+        } catch (ex) {
+          toast(ex.message);
+          e.currentTarget.disabled = false;
+        }
+      };
+    };
+    draw2();
+    s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
   }
   function variantSheet(r, { adjust: adjust2 = false } = {}) {
     const body = document.createElement("div");
@@ -3195,7 +3279,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       memory = /* @__PURE__ */ new Map();
       mem = (r) => {
         if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: /* @__PURE__ */ new Set() });
-        return memory.get(r.id);
+        const m = memory.get(r.id);
+        if (r.list?.servings) m.n = r.list.servings;
+        return m;
       };
       stopTimerWatch = null;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
@@ -3502,6 +3588,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         s.close();
         go(`#/recept/${r.id}`);
         toast("Recept staat in jullie boek \u2713");
+        if (!(photo && mode === "gerecht") && r.ingredients?.length) setTimeout(() => servingsSheet(r), 350);
       } catch (ex) {
         err.textContent = ex.message;
         read.disabled = false;
@@ -3806,7 +3893,23 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) card.innerHTML = `<div class="chef-card-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "gl." : "pers."}`, plural(d.recipe.ingredients.length, "ingredi\xEBnt", "ingredi\xEBnten")].filter(Boolean).join(" \xB7 ")}</span></div>`;
       const acts = document.createElement("div");
       acts.className = "acts";
-      if (d.shopping?.length) {
+      let saved = null;
+      const save2 = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
+      if (d.recipe?.ingredients?.length) {
+        const b = document.createElement("button");
+        b.className = "btn small primary";
+        b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
+        b.onclick = async () => {
+          b.disabled = true;
+          try {
+            servingsSheet(await save2());
+          } catch (ex) {
+            toast(ex.message);
+          }
+          b.disabled = false;
+        };
+        acts.append(b);
+      } else if (d.shopping?.length) {
         const b = document.createElement("button");
         b.className = "btn small primary";
         b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
@@ -3831,7 +3934,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         b.onclick = async () => {
           b.disabled = true;
           try {
-            const r = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
+            const r = await save2();
             toast("In jullie receptenboek \u2713");
             b.innerHTML = `${icon("check")}Bekijk recept`;
             b.disabled = false;
@@ -3856,6 +3959,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       init_shell();
       init_motion();
       init_logo();
+      init_recipe();
       scrollToEnd = (smooth = true) => requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth && !reducedMotion() ? "smooth" : "auto" }));
       synth = () => window.speechSynthesis || null;
       dutchVoice = () => {
@@ -3903,13 +4007,38 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <div class="row item ${s.checked ? "done" : ""}"><button class="check" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name)}">${icon("check")}</button>
       <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
       <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
+    let syncT;
     const draw2 = () => {
       const open = state.shopping.filter((s) => !s.checked), done = state.shopping.filter((s) => s.checked);
       const total = state.shopping.length;
       const byAisle = {};
       for (const s of open) (byAisle[s.aisle] ||= []).push(s);
-      $("#progress").innerHTML = total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
-      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
+      const rid3 = open.find((s) => s.recipe)?.recipe, rec = rid3 && state.recipes.find((r) => r.id === rid3);
+      const n = rec ? rec.list?.servings || rec.servings : 0, word = rec?.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
+      $("#progress").innerHTML = (rec ? `<div class="list-for"><span class="n">${esc(rec.title)}</span><div class="stepper"><button data-lmin aria-label="Minder">\u2212</button><span aria-live="polite">${n} ${word}</span><button data-lplus aria-label="Meer">+</button></div></div>` : "") + (total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
+      if (rec) {
+        const step = (d) => {
+          const v = Math.max(1, Math.min(100, n + d));
+          if (v === n) return;
+          haptic();
+          rec.list = { ...rec.list || { skip: [] }, servings: v };
+          draw2();
+          clearTimeout(syncT);
+          syncT = setTimeout(async () => {
+            try {
+              const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: rec.list.servings, sync: true } });
+              state.shopping = res.list;
+              if (res.recipe) replaceRecipe(res.recipe);
+              draw2();
+            } catch (ex) {
+              toast(ex.message);
+            }
+          }, 400);
+        };
+        $("[data-lmin]").onclick = () => step(-1);
+        $("[data-lplus]").onclick = () => step(1);
+      }
       $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       $("[data-more]").hidden = !total;

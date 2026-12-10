@@ -1,5 +1,5 @@
 // The shopping list: grouped by aisle, tick off in the shop, swipe to remove.
-import { $, $$, app, state, api, esc, icon, toast, haptic, plural } from "../core.js";
+import { $, $$, app, state, api, esc, icon, toast, haptic, plural, replaceRecipe } from "../core.js";
 import { guessAisle } from "../ingredients.js";
 import { shell, go, refreshBadge } from "../shell.js";
 import { openSheet, openMenu, confirmSheet } from "../ui.js";
@@ -29,13 +29,30 @@ export function renderShopping() {
       <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
       <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
 
+  let syncT;
   const draw = () => {
     const open = state.shopping.filter((s) => !s.checked), done = state.shopping.filter((s) => s.checked);
     const total = state.shopping.length;
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
-    $("#progress").innerHTML = total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
-      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "";
+    // The recipe this list is for: how many people you cook for, and the list follows.
+    const rid = open.find((s) => s.recipe)?.recipe, rec = rid && state.recipes.find((r) => r.id === rid);
+    const n = rec ? rec.list?.servings || rec.servings : 0, word = rec?.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
+    $("#progress").innerHTML = (rec ? `<div class="list-for"><span class="n">${esc(rec.title)}</span><div class="stepper"><button data-lmin aria-label="Minder">−</button><span aria-live="polite">${n} ${word}</span><button data-lplus aria-label="Meer">+</button></div></div>` : "") +
+      (total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
+    if (rec) {
+      const step = (d) => {
+        const v = Math.max(1, Math.min(100, n + d)); if (v === n) return;
+        haptic(); rec.list = { ...(rec.list || { skip: [] }), servings: v }; draw();
+        clearTimeout(syncT);
+        syncT = setTimeout(async () => {
+          try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: rec.list.servings, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(res.recipe); draw(); }
+          catch (ex) { toast(ex.message); }
+        }, 400);
+      };
+      $("[data-lmin]").onclick = () => step(-1); $("[data-lplus]").onclick = () => step(1);
+    }
     $("#items").innerHTML =
       (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") +
       (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn" data-finish>Boodschappen gedaan</button></div>` : "") +

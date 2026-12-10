@@ -15,7 +15,7 @@ export const starsHtml = (n) => `<span class="stars" role="img" aria-label="${St
 
 // Per recipe, for as long as the app is open: chosen servings and what you already have.
 const memory = new Map();
-const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); return memory.get(r.id); };
+const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); const m = memory.get(r.id); if (r.list?.servings) m.n = r.list.servings; return m; };
 
 let stopTimerWatch = null;
 
@@ -120,8 +120,17 @@ export async function renderRecipe(id) {
   if (r.thumb_url && r.photo_url === r.thumb_url) api(`/api/photo/${r.id}`).then(({ url }) => { const img = $(".hero img"); if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url; }).catch(() => {});
 
   $("[data-back]").onclick = () => back();
-  $("[data-min]").onclick = () => { m.n = Math.max(1, m.n - 1); drawIngs(); };
-  $("[data-plus]").onclick = () => { m.n = Math.min(100, m.n + 1); drawIngs(); };
+  // The chosen servings are remembered; when this recipe is on the list, the list follows.
+  let syncT;
+  const follow = () => {
+    drawIngs(); r.list = { ...(r.list || { skip: [] }), servings: m.n };
+    clearTimeout(syncT);
+    syncT = setTimeout(async () => {
+      try { const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); } catch { /* the list catches up next time */ }
+    }, 500);
+  };
+  $("[data-min]").onclick = () => { m.n = Math.max(1, m.n - 1); follow(); };
+  $("[data-plus]").onclick = () => { m.n = Math.min(100, m.n + 1); follow(); };
   $("[data-shop]").onclick = () => shopSheet(r, m);
   $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
   $("[data-cooked]").onclick = () => cookedSheet(r, update);
@@ -181,13 +190,39 @@ function shopSheet(r, m) {
       e.currentTarget.disabled = true;
       try {
         const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [...skip] } });
-        state.shopping = res.list; refreshBadge(); s.close();
+        state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); s.close();
         toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
       } catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
     };
   };
   draw();
   s = openSheet({ title: "Op de lijst", body });
+}
+
+// ---------- right after an import: for how many people? straight to the list ----------
+export function servingsSheet(r) {
+  const m = mem(r);
+  const body = document.createElement("div");
+  let s;
+  const draw = () => {
+    const f = m.n / (r.servings || 1);
+    body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${state.shopping.some((x) => !x.checked) ? " Dit vervangt je huidige boodschappenlijst." : ""}</p>
+      <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">−</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
+      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <button class="btn primary block" data-sadd>${icon("cart")}Zet op de boodschappenlijst</button>`;
+    $("[data-smin]", body).onclick = () => { m.n = Math.max(1, m.n - 1); haptic(); draw(); };
+    $("[data-splus]", body).onclick = () => { m.n = Math.min(100, m.n + 1); haptic(); draw(); };
+    $("[data-sadd]", body).onclick = async (e) => {
+      e.currentTarget.disabled = true;
+      try {
+        const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, skip: [] } });
+        state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); s.close(); go("#/boodschappen");
+        toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`);
+      } catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
+    };
+  };
+  draw();
+  s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
 }
 
 // ---------- a variant: the same dish, done differently ----------

@@ -684,3 +684,11 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .chef-fab .chef-logo { width: 42px; height: 42px; border-radius: var(--radius-card,14px); box-shadow: none; }
 .tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
 @media (prefers-color-scheme: dark) { .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); } }
+
+.servings-pick { display: flex; justify-content: center; margin: 0 0 16px; }
+.servings-pick .stepper { height: 48px; }
+.servings-pick .stepper button { height: 48px; width: 56px; }
+.servings-pick .stepper span { min-width: 120px; font-size: 17px; }
+.servings-pick + .group { margin-bottom: 16px; }
+.list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
