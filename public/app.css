@@ -690,3 +690,5 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .servings-pick .stepper button { height: 48px; width: 56px; }
 .servings-pick .stepper span { min-width: 120px; font-size: 17px; }
 .servings-pick + .group { margin-bottom: 16px; }
+.list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
