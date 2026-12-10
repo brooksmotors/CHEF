@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
-const BASE = { "public/app.css": 16, "public/feedback.js": 6, "scripts/build-web.mjs": 1, "public/js": 0 };
+const BASE = { "public/app.css": 1, "public/feedback.js": 0, "scripts/build-web.mjs": 0, "public/js": 0 };
 const read = (f) => f === "public/js"
   ? fs.readdirSync(f, { recursive: true }).filter((n) => n.endsWith(".js")).map((n) => fs.readFileSync(`${f}/${n}`, "utf8")).join("\n")
   : fs.readFileSync(f, "utf8");
