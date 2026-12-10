@@ -24,7 +24,8 @@ const scope = (rule, root) => {
   return `${sel} ${body(rule.slice(i))}`;
 };
 export function styles() {
-let css = fs.readFileSync("public/app.css", "utf8").replace("color-scheme: light dark;", "color-scheme: light;");
+// Brooks measures first (corners, rows, widths from brooksmotors/ai-rules bouwblokken), then our own.
+let css = fs.readFileSync("brooks/brooks-measures.css", "utf8") + "\n" + fs.readFileSync("public/app.css", "utf8").replace("color-scheme: light dark;", "color-scheme: light;");
 const MEDIA = "@media (prefers-color-scheme: dark) {";
 for (let at = css.indexOf(MEDIA); at >= 0; at = css.indexOf(MEDIA, at)) {
   let depth = 0, end = at;
