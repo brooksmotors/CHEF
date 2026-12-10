@@ -21,7 +21,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06);
   --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.14);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.2);
-  --r-sm: 10px;
+  --r-sm: var(--radius-field, 10px);
   --r: 16px;
   --r-lg: 24px;
   --hit: 44px;
@@ -75,7 +75,7 @@ button { touch-action: manipulation; }
 img { display: block; max-width: 100%; }
 a { color: var(--accent); text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: var(--radius-lg,8px); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spacer { flex: 1; }
 .center { text-align: center; margin-top: 8px; }
@@ -94,7 +94,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: none; border: 0; border-radius: calc(var(--tabbar) / 2 - 4px); color: var(--stone);
+  background: none; border: 0; border-radius: calc(var(--tabbar) / 2 - var(--radius-sm,4px)); color: var(--stone);
   font-size: 11px; font-weight: 600; letter-spacing: 0.01em; cursor: pointer; position: relative;
   transition: transform 120ms ease-out, background 200ms var(--ease), color 200ms;
 }
@@ -116,7 +116,7 @@ h1, h2, h3, p { margin: 0; }
     background: var(--sunken); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset -0.5px 0 0 var(--line);
   }
   .tabbar::before { content: "Chef"; font-weight: 700; font-size: 15px; padding: 0 10px 14px; color: var(--ink); }
-  .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius-lg,8px); font-size: 15px; font-weight: 500; color: var(--ink); }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
   .badge { position: static; margin-left: auto; }
@@ -201,7 +201,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .chip svg { width: 15px; height: 15px; color: var(--stone); }
 .chip.quiet { background: none; box-shadow: inset 0 0 0 1px var(--sep); color: var(--stone); }
-button.chip { cursor: pointer; height: 36px; border-radius: 18px; padding: 0 14px; transition: transform 100ms ease-out, background 160ms, color 160ms; }
+button.chip { cursor: pointer; height: 36px; border-radius: var(--radius-tile,18px); padding: 0 14px; transition: transform 100ms ease-out, background 160ms, color 160ms; }
 button.chip:active { transform: scale(0.95); }
 button.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 button.chip[aria-pressed="true"] svg { color: inherit; }
@@ -284,8 +284,8 @@ button.row:active { background: var(--fill); }
 .row .tick svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .row.have .q, .row.have .n { color: var(--stone); text-decoration: line-through; text-decoration-color: var(--line); }
 .row.have .tick { opacity: 1; transform: none; }
-.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: 18px; height: 36px; }
-.stepper button { width: 40px; height: 36px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 18px; }
+.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: var(--radius-tile,18px); height: 36px; }
+.stepper button { width: 40px; height: 36px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; border-radius: var(--radius-tile,18px); }
 .stepper button:active { background: var(--fill-strong); }
 .stepper span { min-width: 92px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
@@ -318,7 +318,7 @@ button.row:active { background: var(--fill); }
 .cook-title span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .cook-top .round.active { background: var(--accent); color: #fff; }
 .cook-progress { display: flex; gap: 4px; padding: 6px var(--gutter) 0; }
-.cook-progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-strong); transition: background 240ms; }
+.cook-progress i { flex: 1; height: 4px; border-radius: var(--radius-xs,2px); background: var(--fill-strong); transition: background 240ms; }
 .cook-progress i.on { background: var(--accent); }
 .cook-progress i.end.on { background: var(--success); }
 .cook-view { flex: 1; min-height: 0; overflow: hidden; overflow: clip; /* clip: focus can never scroll the track sideways */ touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -356,7 +356,7 @@ button.row:active { background: var(--fill); }
 body[data-page="chef"] #timer-root { bottom: calc(var(--dock) + 68px); }
 body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .timer-pill {
-  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: 22px; max-width: calc(100% - 32px);
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: var(--radius-panel,22px); max-width: calc(100% - 32px);
   background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: rise 320ms var(--ease);
 }
 .timer-pill svg { width: 18px; height: 18px; flex: none; }
@@ -376,7 +376,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .bubble.assistant > :last-child { margin-bottom: 0; }
 .with-photo { display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: 0.85; margin-bottom: 2px; }
 .with-photo svg { width: 15px; height: 15px; }
-.chef-card { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--fill); }
+.chef-card { margin-top: 12px; padding: 12px; border-radius: var(--radius-card,14px); background: var(--fill); }
 .chef-card-head { margin-bottom: 10px; line-height: 1.3; }
 .chef-card-head strong { display: block; }
 .chef-card-head span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
@@ -400,7 +400,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .chip.ctx { background: var(--card); box-shadow: var(--shadow); padding-right: 2px; height: 34px; border-radius: 17px; max-width: 100%; overflow: hidden; }
 .chip.ctx img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; margin-left: -6px; }
 .chip.ctx button { width: 30px; height: 30px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--stone); padding: 0; }
-.input-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line), var(--shadow); }
+.input-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: var(--radius-panel,22px); background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line), var(--shadow); }
 .input-wrap:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .composer textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; padding: 10px 0 10px 16px; border: 0; background: none; outline: none; line-height: 1.4; }
 .composer .send { background: var(--accent); color: #fff; }
@@ -410,10 +410,10 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 @media (min-width: 900px) and (min-height: 500px) { .composer { padding-bottom: 20px; } }
 
 /* ---------- Shopping ---------- */
-.meter { height: 4px; border-radius: 2px; background: var(--fill-strong); overflow: hidden; margin: -6px 0 16px; }
+.meter { height: 4px; border-radius: var(--radius-xs,2px); background: var(--fill-strong); overflow: hidden; margin: -6px 0 16px; }
 .meter i { display: block; height: 100%; background: var(--success); transform-origin: left; transition: transform 400ms var(--ease); }
 .add-row { display: flex; gap: 8px; margin-bottom: 8px; }
-.add-row input { flex: 1; min-width: 0; height: var(--hit); padding: 0 16px; border-radius: 22px; border: 0; background: var(--fill); outline: none; }
+.add-row input { flex: 1; min-width: 0; height: var(--hit); padding: 0 16px; border-radius: var(--radius-panel,22px); border: 0; background: var(--fill); outline: none; }
 .add-row input:focus { box-shadow: 0 0 0 2px var(--accent); }
 .aisle { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--stone); margin: 22px 16px 8px; }
 .aisle.with-action { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
@@ -523,7 +523,7 @@ button.check:active { transform: scale(0.85); }
 #toast {
   position: fixed; left: calc(50% + var(--side) / 2); bottom: calc(var(--dock) + 12px); z-index: 60; max-width: calc(100% - 32px);
   transform: translate(-50%, 16px) scale(0.96); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 4px;
-  background: var(--ink); color: var(--paper); padding: 0 18px; min-height: 44px; border-radius: 22px; font-weight: 500; font-size: 15px;
+  background: var(--ink); color: var(--paper); padding: 0 18px; min-height: 44px; border-radius: var(--radius-panel,22px); font-weight: 500; font-size: 15px;
   box-shadow: var(--shadow-float); transition: transform 320ms var(--ease), opacity 200ms; white-space: nowrap;
 }
 #toast span { overflow: hidden; text-overflow: ellipsis; }
@@ -632,7 +632,7 @@ button.chip.talk svg { color: inherit; }
 /* ---------- The chef, one tap away ---------- */
 .chef-fab {
   position: fixed; z-index: 19; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 14px);
-  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 26px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: var(--radius-group,26px); cursor: pointer;
   background: linear-gradient(135deg, #ff9f0a, #ff375f); color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
   box-shadow: 0 6px 20px rgba(255, 80, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12); transition: transform 120ms ease-out;
 }
@@ -661,7 +661,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .moment[aria-pressed="true"] .c { color: #fff; }
 .moment[disabled] { background: var(--fill); box-shadow: none; }
 .moment[disabled] .ic { background: var(--stone); }
-.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
+.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: var(--radius-field,10px); color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
 .shelf .shelf-head .link { color: var(--m, var(--accent)); }
 .moment-tag[class*="m-"] { background: color-mix(in srgb, var(--m) 88%, transparent); }
 .chip.moment-chip, .chip[data-mo] { background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--m); }
@@ -679,6 +679,6 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .empty .chef-logo { width: 84px; height: 84px; margin: 0 auto; box-shadow: 0 10px 32px rgba(255, 90, 60, 0.4); }
 .chef-fab { background: linear-gradient(#26262a, #131315); padding: 0 20px 0 6px; gap: 10px; height: 54px; border-radius: 27px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 28px rgba(255, 90, 60, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3); }
-.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: 14px; box-shadow: none; }
+.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: var(--radius-card,14px); box-shadow: none; }
 .tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
 @media (prefers-color-scheme: dark) { .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); } }

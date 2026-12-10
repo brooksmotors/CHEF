@@ -189,6 +189,8 @@ HTML/CSS/JS. Where a rule is a WCAG 2.2 criterion as well, it is named, because 
 
 - **Selecting a row gives immediate feedback** (highlight on press, the selected style while it is open).
 - Row text short; text that might clip wraps or truncates with an ellipsis and can be read in full somewhere.
+- **The hairline between rows starts at the text**, not under the row's photo or icon (Mail, Contacts, Settings), and runs
+  to the card's right edge; none under the last row (Brooks 2026-12-10, `docs/agents/apple-way.md` part 6).
 - An info (i) button only reveals more about the row; never an A-Z index beside rows that end in controls.
 - **Swipe actions on rows need a visible twin** (an Edit/Select mode, a ⋯ menu, the context menu): swipe is the
   shortcut, never the only way to delete or archive.

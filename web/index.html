@@ -12,6 +12,181 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
+/* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
+   brooks-motors-app src/app/ui/tokens.css at app commit 12dcdaab6dd4d5831d71cfd95139f4516de6511b.
+   Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
+   and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
+
+/* The house measures. ONE value per role: change it here and every page moves
+   with it (Brooks, 2026-10-15). Each line makes Tailwind classes, e.g.
+   --spacing-btn gives size-btn, h-btn; --spacing-gutter gives px-gutter,
+   -mx-gutter. Pages use the classes, never the number behind them.
+   See "One design system" in AGENTS.md and the live sheet at /design. */
+:root {
+  /* Pressing: anything a finger presses is at least this big (Apple HIG 44pt). */
+  --spacing-hit: 2.75rem;
+  /* Top navigation on the phone's bar: back, the bell and Settings. 44 where
+     you see it (the size rule, ui/hit.ts; Apple check 2026-10-27 #6). */
+  --spacing-btn-nav: 2.75rem;
+  /* A round glass button of 40: over a photo or a map, beside a field. */
+  --spacing-btn: 2.5rem;
+  /* Every other round button: a popup head's close, check and step back, a
+     round button on a page, over a photo. */
+  --spacing-btn-round: 2.25rem;
+  /* A small round button inside a row: remove, info, send in a field. Its
+     press reaches 44px through ROUND.small's after: layer. */
+  --spacing-btn-small: 1.75rem;
+  /* A button in the Mac toolbar: 32, with Ask and search beside it (Brooks 2026-10-31: 28 looked flat). */
+  --spacing-btn-mac: 2rem;
+  /* The glyph inside a round bar button, and inside a popup's. 22 in its box is
+     about 20 on screen, Apple's size in a 44 button (measured on iOS Mail and
+     Music, 2026-11-16). The back chevron is a narrow sign, so its box is 30 to
+     stand 18.5 tall like Apple's. */
+  --spacing-glyph: 1.375rem;
+  --spacing-glyph-back: 1.875rem;
+  --spacing-glyph-sheet: 1.0625rem;
+  /* An icon beside text: in a row, a chip, a text button, a menu line. */
+  --spacing-icon: 1rem;
+
+  /* A button with a word in it (.btn): its height, and the small one in a
+     dense Mac row. Width follows the word. */
+  --spacing-btn-text: 2.25rem;
+  --spacing-btn-text-small: 1.875rem;
+  /* A chip: a filter or a choice in a row of them (CHIP in ui/selected.ts). */
+  --spacing-chip: 2rem;
+
+  /* A shop row: its name keeps at least this width beside the price, and the
+     price column on a phone is at most this wide (Apple check #1). */
+  --spacing-row-name: 7.5rem;
+  --spacing-price-col: 5.75rem;
+
+  /* A list row on cards, as iOS 26 Settings (measured on Brooks's screenshot, 2026-12-10, 3 px a
+     point): 52 high on the iPhone, 44 on the Mac; a row with a grey line under its name stands 71
+     (padding in NavRow); 14 between a row's picture and its name. min-h-row, md:min-h-row-mac. */
+  --spacing-row: 3.25rem;
+  --spacing-row-mac: 2.75rem;
+  --spacing-row-gap: 0.875rem;
+  /* Between two cards of rows without a heading on the iPhone (Settings: 35). */
+  --spacing-group-gap: 2.1875rem;
+
+  /* The page frame: side margin and the room under the bar. Both shells. */
+  --spacing-gutter: 1rem;
+  --spacing-gutter-wide: 1.5rem;
+  --spacing-page-top: 1.5rem;
+  --spacing-page-top-wide: 2rem;
+  /* Room under a page's last row. Phone: clear of the floating tab bar (plus
+     the home indicator, added in FRAME). Mac: a little air, nothing more; the
+     running timer's room is added only while it shows (globals.css). */
+  --spacing-tabbar-clear: 7rem;
+  --spacing-page-foot: 2rem;
+
+  /* Type: the six text sizes (Brooks, 2026-10-24: the app and the website
+     share one scale). Text is the system font, SF Pro (font-sans); numbers,
+     codes and prices are Plex Mono (font-mono); Taurus only in the logo.
+     A page writes text-body, never text-[15px]. Size only: line height
+     and weight stay with the page (leading-*, font-*). */
+  --text-folder: 2.5rem; /* an opened Apps folder's name, 40: Apple's folder, app only (Brooks 2026-11-03); also the Mini designer's opening line on the phone (2026-11-26) */
+  --text-store: 4rem; /* the customer shop's opening title on a Mac, 64: apple.com/store's "Store" (Brooks 2026-11-25) */
+  --text-title: 1.75rem; /* a page's title, 28 */
+  --text-heading: 1.25rem; /* a section's head, 20 */
+  --text-body: 0.9375rem; /* running text and rows, 15 */
+  --text-read: 1.125rem; /* a reading page's running text, 18, with leading-normal 1.5 (archive stories, 2026-11-11) */
+  --text-small: 0.8125rem; /* secondary lines, notes, 13 */
+  --text-caption: 0.75rem; /* under a photo, a time, 12 */
+  --text-label: 0.6875rem; /* the smallest: a label over a group, 11 */
+  /* Line heights on whole pixels (2026-12-10, style-audit half-pixel on /vehicles): the inherited 1.5
+     gave 22.5 / 19.5 / 16.5 and pushed everything below half a pixel off the grid. Rounded down by
+     half a pixel; a leading-* class still wins. */
+  --text-body--line-height: 1.375rem; /* 22 */
+  --text-small--line-height: 1.1875rem; /* 19 */
+  --text-label--line-height: 1rem; /* 16 */
+
+  /* Width: the one reading and form column, 560 (Brooks 2026-11-10). Class
+     max-w-column (FORM_COLUMN in ui/frame.ts). CI own-width counts a width
+     typed by hand (max-w-[640px]). */
+  --container-column: 35rem;
+  /* The other widths, seven in all, one per role (Brooks 2026-12-10: round UP, never narrower;
+     "geen smalle pagina s op de Mac"). Class max-w-<name>. Under 220 px (a truncated line in a
+     row) and printed paper (A4 794) stay their own. */
+  --container-label: 16rem; /* 256, a label or short line */
+  --container-popover: 21.25rem; /* 340, a popover, a small card */
+  --container-card: 26.25rem; /* 420, a card, a narrow panel */
+  --container-sheet: 32.5rem; /* 520, a narrow column, a popup body */
+  --container-wide: 47.5rem; /* 760, a wide column */
+  --container-page: 68.75rem; /* 1100, a whole page on the Mac */
+  /* Two such columns side by side with a 2rem gap (FORM_TWO_COLUMNS, Brooks 2026-12-10). Class max-w-columns. */
+  --container-columns: 72rem;
+  /* The paper she reads and signs on screen, an A4 page wide (794): her costing sheet and her selling contract
+     (Brooks 2026-12-10, "gelijk trekken"). Class max-w-paper. */
+  --container-paper: 49.625rem;
+
+  /* A sheet's top corners on a phone, 42: measured on Apple Music's player sheet in Brooks's recording
+     (2026-11-21, 126 px at 3x). Class rounded-t-sheet. */
+  --radius-sheet: 2.625rem;
+
+  /* Motion: how a popup slides up and the shade comes in. */
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Motion, the one set (Brooks 2026-11-19: five curves ran through each other).
+     move: something travels, grows or is pressed; Apple's spring without bounce.
+     fade: a colour, a shade or an opacity changes. Nothing else, except linear
+     for a spinner. Tailwind's own transition classes take move by default.
+     Checked live by scripts/live-check/style-audit.mjs (odd-curve). */
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-fade: ease;
+  --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:root {
+  --ui-sheet-ms: 300ms;
+  /* The inspector on a Mac (sheet-shell.tsx side): its width to start with. Dragged between 320 and 560 by its
+     edge and remembered per Mac; the page makes room for it. */
+  --ui-inspector-w: 440px;
+  /* Layers, low to high. A menu that drops from the toolbar sits above every sheet and panel (Brooks 2026-12-10:
+     the + menu hid behind the parts sheet), below a confirm dialog. Use the var, never a number of its own. */
+  --z-chrome: 40;
+  --z-inspector: 50;
+  --z-sheet: 60;
+  --z-menu: 70; /* menus and popovers out of a bar or a sheet: the tabs' + menu */
+  --z-dialog: 100;
+  --z-feedback: 110;
+  --z-feedback-panel: 120;
+  --z-busy: 200;
+}
+
+/* Concentric corner (Apple, iOS 26): inner radius = outer radius minus the gap. Set --outer-radius and --inset. */
+.concentric {
+  border-radius: max(0px, calc(var(--outer-radius) - var(--inset)));
+}
+
+/* The corners, kept on :root even where no class uses one (static): plain
+   CSS files and CSS modules read them as var(--radius-card) etc. */
+:root {
+  /* Corners: seven sizes, one per role (Brooks 2026-12-10, "ja richting" on
+     /mnt/project-files/gedeelde-maten/hoeken-v1.png: 21 sizes folded into 7).
+     A page writes the role, never a number: change a line here and every
+     corner of that role moves, owner and customer, iPhone and Mac.
+     sm 4 a mark or badge, lg 8 a chip, label or icon box, field 10 a field,
+     button or small photo, card 14 a tile, photo or popover, tile 18 a big
+     tile, panel 22 a panel or big card; a card of rows is rounded-group (26,
+     the rows' own token), a sheet rounded-t-sheet (42), round rounded-full.
+     md/xl/2xl/3xl are folded into the roles too, so an old class lands on the
+     same size; CI own-radius counts them and every hand-typed corner. */
+  --radius-xs: 0.125rem; /* 2, a hairline bar */
+  --radius-sm: 0.25rem; /* 4 */
+  --radius-lg: 0.5rem; /* 8 */
+  --radius-field: 0.625rem; /* 10 */
+  --radius-card: 0.875rem; /* 14 */
+  --radius-tile: 1.125rem; /* 18 */
+  --radius-panel: 1.375rem; /* 22 */
+  --radius-md: var(--radius-lg);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-tile);
+  --radius-3xl: var(--radius-panel);
+  /* 26, a card of rows (iOS 26 Settings); the same token as the rows thread's (#1538). */
+  --radius-group: 1.625rem;
+  --radius-4xl: var(--radius-group);
+}
+
 /* Tokens: same palette as the Brooks Motors design system (Apple system colours).
    One scale each for type (34 / 22 / 17 / 15 / 13 / 11), radius and spacing. */
 :root {
@@ -35,7 +210,7 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.06);
   --shadow-float: 0 2px 6px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.14);
   --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.2);
-  --r-sm: 10px;
+  --r-sm: var(--radius-field, 10px);
   --r: 16px;
   --r-lg: 24px;
   --hit: 44px;
@@ -110,7 +285,7 @@ button { touch-action: manipulation; }
 img { display: block; max-width: 100%; }
 a { color: var(--accent); text-decoration: none; }
 h1, h2, h3, p { margin: 0; }
-:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 2px; border-radius: var(--radius-lg,8px); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .spacer { flex: 1; }
 .center { text-align: center; margin-top: 8px; }
@@ -129,7 +304,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .tab {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  background: none; border: 0; border-radius: calc(var(--tabbar) / 2 - 4px); color: var(--stone);
+  background: none; border: 0; border-radius: calc(var(--tabbar) / 2 - var(--radius-sm,4px)); color: var(--stone);
   font-size: 11px; font-weight: 600; letter-spacing: 0.01em; cursor: pointer; position: relative;
   transition: transform 120ms ease-out, background 200ms var(--ease), color 200ms;
 }
@@ -151,7 +326,7 @@ h1, h2, h3, p { margin: 0; }
     background: var(--sunken); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: inset -0.5px 0 0 var(--line);
   }
   .tabbar::before { content: "Chef"; font-weight: 700; font-size: 15px; padding: 0 10px 14px; color: var(--ink); }
-  .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius-lg,8px); font-size: 15px; font-weight: 500; color: var(--ink); }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
   .badge { position: static; margin-left: auto; }
@@ -236,7 +411,7 @@ h1, h2, h3, p { margin: 0; }
 }
 .chip svg { width: 15px; height: 15px; color: var(--stone); }
 .chip.quiet { background: none; box-shadow: inset 0 0 0 1px var(--sep); color: var(--stone); }
-button.chip { cursor: pointer; height: 36px; border-radius: 18px; padding: 0 14px; transition: transform 100ms ease-out, background 160ms, color 160ms; }
+button.chip { cursor: pointer; height: 36px; border-radius: var(--radius-tile,18px); padding: 0 14px; transition: transform 100ms ease-out, background 160ms, color 160ms; }
 button.chip:active { transform: scale(0.95); }
 button.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 button.chip[aria-pressed="true"] svg { color: inherit; }
@@ -322,8 +497,8 @@ button.row:active { background: var(--fill); }
 .row .tick svg { width: 20px; height: 20px; stroke-width: 2.4; }
 .row.have .q, .row.have .n { color: var(--stone); text-decoration: line-through; text-decoration-color: var(--line); }
 .row.have .tick { opacity: 1; transform: none; }
-.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: 18px; height: 36px; }
-.stepper button { width: 40px; height: 36px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; border-radius: 18px; }
+.stepper { display: inline-flex; align-items: center; background: var(--fill); border-radius: var(--radius-tile,18px); height: 36px; }
+.stepper button { width: 40px; height: 36px; border: 0; background: none; color: var(--accent); font-size: 22px; line-height: 1; cursor: pointer; border-radius: var(--radius-tile,18px); }
 .stepper button:active { background: var(--fill-strong); }
 .stepper span { min-width: 92px; text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .steps { list-style: none; counter-reset: s; margin: 0; padding: 0; }
@@ -356,7 +531,7 @@ button.row:active { background: var(--fill); }
 .cook-title span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .cook-top .round.active { background: var(--accent); color: #fff; }
 .cook-progress { display: flex; gap: 4px; padding: 6px var(--gutter) 0; }
-.cook-progress i { flex: 1; height: 4px; border-radius: 2px; background: var(--fill-strong); transition: background 240ms; }
+.cook-progress i { flex: 1; height: 4px; border-radius: var(--radius-xs,2px); background: var(--fill-strong); transition: background 240ms; }
 .cook-progress i.on { background: var(--accent); }
 .cook-progress i.end.on { background: var(--success); }
 .cook-view { flex: 1; min-height: 0; overflow: hidden; overflow: clip; /* clip: focus can never scroll the track sideways */ touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -394,7 +569,7 @@ button.row:active { background: var(--fill); }
 body[data-page="chef"] #timer-root { bottom: calc(var(--dock) + 68px); }
 body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .timer-pill {
-  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: 22px; max-width: calc(100% - 32px);
+  pointer-events: auto; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 14px; border-radius: var(--radius-panel,22px); max-width: calc(100% - 32px);
   background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: rise 320ms var(--ease);
 }
 .timer-pill svg { width: 18px; height: 18px; flex: none; }
@@ -414,7 +589,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .bubble.assistant > :last-child { margin-bottom: 0; }
 .with-photo { display: flex; align-items: center; gap: 6px; font-size: 13px; opacity: 0.85; margin-bottom: 2px; }
 .with-photo svg { width: 15px; height: 15px; }
-.chef-card { margin-top: 12px; padding: 12px; border-radius: 14px; background: var(--fill); }
+.chef-card { margin-top: 12px; padding: 12px; border-radius: var(--radius-card,14px); background: var(--fill); }
 .chef-card-head { margin-bottom: 10px; line-height: 1.3; }
 .chef-card-head strong { display: block; }
 .chef-card-head span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
@@ -438,7 +613,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .chip.ctx { background: var(--card); box-shadow: var(--shadow); padding-right: 2px; height: 34px; border-radius: 17px; max-width: 100%; overflow: hidden; }
 .chip.ctx img { width: 24px; height: 24px; border-radius: 6px; object-fit: cover; margin-left: -6px; }
 .chip.ctx button { width: 30px; height: 30px; border: 0; background: none; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--stone); padding: 0; }
-.input-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line), var(--shadow); }
+.input-wrap { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: var(--radius-panel,22px); background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line), var(--shadow); }
 .input-wrap:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
 .composer textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; padding: 10px 0 10px 16px; border: 0; background: none; outline: none; line-height: 1.4; }
 .composer .send { background: var(--accent); color: #fff; }
@@ -448,10 +623,10 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 @media (min-width: 900px) and (min-height: 500px) { .composer { padding-bottom: 20px; } }
 
 /* ---------- Shopping ---------- */
-.meter { height: 4px; border-radius: 2px; background: var(--fill-strong); overflow: hidden; margin: -6px 0 16px; }
+.meter { height: 4px; border-radius: var(--radius-xs,2px); background: var(--fill-strong); overflow: hidden; margin: -6px 0 16px; }
 .meter i { display: block; height: 100%; background: var(--success); transform-origin: left; transition: transform 400ms var(--ease); }
 .add-row { display: flex; gap: 8px; margin-bottom: 8px; }
-.add-row input { flex: 1; min-width: 0; height: var(--hit); padding: 0 16px; border-radius: 22px; border: 0; background: var(--fill); outline: none; }
+.add-row input { flex: 1; min-width: 0; height: var(--hit); padding: 0 16px; border-radius: var(--radius-panel,22px); border: 0; background: var(--fill); outline: none; }
 .add-row input:focus { box-shadow: 0 0 0 2px var(--accent); }
 .aisle { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--stone); margin: 22px 16px 8px; }
 .aisle.with-action { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
@@ -561,7 +736,7 @@ button.check:active { transform: scale(0.85); }
 #toast {
   position: fixed; left: calc(50% + var(--side) / 2); bottom: calc(var(--dock) + 12px); z-index: 60; max-width: calc(100% - 32px);
   transform: translate(-50%, 16px) scale(0.96); opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 4px;
-  background: var(--ink); color: var(--paper); padding: 0 18px; min-height: 44px; border-radius: 22px; font-weight: 500; font-size: 15px;
+  background: var(--ink); color: var(--paper); padding: 0 18px; min-height: 44px; border-radius: var(--radius-panel,22px); font-weight: 500; font-size: 15px;
   box-shadow: var(--shadow-float); transition: transform 320ms var(--ease), opacity 200ms; white-space: nowrap;
 }
 #toast span { overflow: hidden; text-overflow: ellipsis; }
@@ -673,7 +848,7 @@ button.chip.talk svg { color: inherit; }
 /* ---------- The chef, one tap away ---------- */
 .chef-fab {
   position: fixed; z-index: 19; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(var(--dock) + 14px);
-  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 26px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px; height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: var(--radius-group,26px); cursor: pointer;
   background: linear-gradient(135deg, #ff9f0a, #ff375f); color: #fff; font-weight: 700; font-size: 17px; letter-spacing: -0.01em;
   box-shadow: 0 6px 20px rgba(255, 80, 60, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12); transition: transform 120ms ease-out;
 }
@@ -702,7 +877,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .moment[aria-pressed="true"] .c { color: #fff; }
 .moment[disabled] { background: var(--fill); box-shadow: none; }
 .moment[disabled] .ic { background: var(--stone); }
-.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: 10px; color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
+.shelf-head h2 svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: var(--radius-field,10px); color: #fff; background: linear-gradient(135deg, var(--m2, var(--accent)), var(--m, var(--accent))); }
 .shelf .shelf-head .link { color: var(--m, var(--accent)); }
 .moment-tag[class*="m-"] { background: color-mix(in srgb, var(--m) 88%, transparent); }
 .chip.moment-chip, .chip[data-mo] { background: color-mix(in srgb, var(--m) 14%, transparent); color: var(--m); }
@@ -721,7 +896,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .empty .chef-logo { width: 84px; height: 84px; margin: 0 auto; box-shadow: 0 10px 32px rgba(255, 90, 60, 0.4); }
 .chef-fab { background: linear-gradient(#26262a, #131315); padding: 0 20px 0 6px; gap: 10px; height: 54px; border-radius: 27px;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 8px 28px rgba(255, 90, 60, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3); }
-.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: 14px; box-shadow: none; }
+.chef-fab .chef-logo { width: 42px; height: 42px; border-radius: var(--radius-card,14px); box-shadow: none; }
 .tab[aria-current="page"] svg { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 55%, transparent)); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .noimg[class*="m-"] { background: linear-gradient(145deg, color-mix(in srgb, var(--m) 46%, #101012), color-mix(in srgb, var(--m) 28%, #101012)); color: var(--m2); }
