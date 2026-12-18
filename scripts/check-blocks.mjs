@@ -36,7 +36,7 @@ else {
       console.error(`check-blocks: kit ${lock.appCommit.slice(0, 8)} is behind ai-rules ${head.appCommit.slice(0, 8)} (${Math.round(hours)} h old). Merge the open "Bouwblokken bijwerken" PR.`);
       bad++;
     }
-  } catch (e) { console.warn(`check-blocks: could not read ai-rules (${e.message}), skipped the 'up to date' check`); }
+  } catch (e) { console.warn(`check-blocks: could not read ai-rules (${e instanceof Error ? e.message : String(e)}), skipped the 'up to date' check`); }
 }
 if (!bad) console.log(`check-blocks: ok (kit ${lock.appCommit.slice(0, 8)}, ${Object.keys(lock.files).length} files)`);
 process.exit(bad ? 1 : 0);

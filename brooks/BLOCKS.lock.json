@@ -1,8 +1,9 @@
 {
-  "appCommit": "416cd310c149e15bfeea0bb7bf9fc169288d002b",
-  "generatedAt": "2026-12-18T11:27:07Z",
+  "appCommit": "537848e509b7527da587abcf916908117ce3c52d",
+  "generatedAt": "2026-12-18T11:29:28Z",
   "files": {
-    "brooks/brooks-measures.css": "e06623a70cc79dc0164ced6adaa891990061268f1cc44c5526989dc2f502079c",
+    "brooks/brooks-measures.css": "b2b3e268b6b19a6b7c3ce5d7b098e4f83ac9eec040c36ca1acb12255d2e1191f",
+    "brooks/brooks-kit.css": "b143e483c9eee01f814e98f05ae57416d81e073b208e380d69c65945ff487b9d",
     ".claude/skills/brooks-apple/SKILL.md": "ce873a005c09354265f5e8eb150a4ec27a6303a3c1ca01a74bdc8052437fabcf",
     ".claude/skills/emil-animate/SKILL.md": "88c46ba45e6cdca328ea2b9f0a0c5ecba2bffb3e3b52ce63e30d23cfb3def1cc",
     ".claude/skills/emil-animation-performance/SKILL.md": "c2e868346bd1b216d23cc6228f844aebb9b61c10877cabbdeb2dd41c620b8bc6",
@@ -10,6 +11,6 @@
     ".claude/skills/emil-choreograph/SKILL.md": "698e1b976d487cef2a67429e947d875be62e0679033da63b7a0d6f6e99dccc1e",
     ".claude/skills/emil-pick-ui-library/SKILL.md": "0ff22f4434c983f1d127f4ea3b0a4e8813463a7b4b78d1d91d3cb58a8e9ed44a",
     ".claude/skills/emil-review-animations/SKILL.md": "dd400f9ce00a6dfd94dd43d2fa2a3bc38605c80af6911a266495df89b17ac954",
-    "scripts/check-blocks.mjs": "93e4daf5dd5f6f0a8030f43f54f72da02fdafd6c9071a8c530179f2bf5ca5f71"
+    "scripts/check-blocks.mjs": "5c3dd327bd2cb3c27c2391449661983eefd80f8a69a9ee0dafc223b63a6b7c71"
   }
 }
