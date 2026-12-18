@@ -12,8 +12,457 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
+/* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
+   packages/design-system/src (tokens.css + components.css) at app commit 537848e509b7527da587abcf916908117ce3c52d.
+   Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
+   Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
+   .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active) */
+
+/* Brooks Motors design tokens — the palette, the radius scale and the two font
+   stacks, split out of styles.css on 2026-08-21.
+
+   The app does NOT import this file. globals.css owns the app's tokens, and it
+   declares them inside Tailwind's @theme, which compiles to @layer theme. This
+   package's stylesheet is imported into @layer kit, which sits ABOVE theme — so
+   anything named here would outrank the app's own value. That is not a
+   hypothetical: it swallowed Renk's IBM Plex Mono for an afternoon.
+
+   This file exists for the standalone package: Claude Design loads the combined
+   dist/styles.css, where these tokens are the only thing giving the components
+   colour. Keep the values identical to globals.css; check-drift compares them
+   and the build fails if they disagree. */
+
+:root {
+  /* Measures from src/app/ui/tokens.css, for the standalone kit. */
+  --spacing-btn-text: 2.25rem;
+  --spacing-btn-text-small: 1.875rem;
+  --paper: #f7f7f7;
+  --card: #ffffff;
+  --chrome: #ffffff;
+  --sunken: #e3e3e3;
+  --ink: #000000;
+  --stone: #636366;
+  --line: rgba(60, 60, 67, 0.29);
+  --sep: rgba(60, 60, 67, 0.14); /* quiet separator — divides rows INSIDE a
+    card, where full-strength --line stacks up and reads as a grid */
+  --brick: #0071e3; /* the one accent color: Apple's button blue on apple.com (Renk 2026-10-10, house rule 8) */
+  --clay-soft: #e8f0fe;
+  --danger: #d70015;
+  --danger-soft: #ffece9;
+  --danger-fill: #d70015;
+  --success-fill: #1d7a35;
+  --success: #34c759;
+  --success-text: #1a7431;
+  --warning: #ff9500;
+  --warning-text: #c43200;
+  --warning-soft: #fff2e0;
+  --indigo: #5856d6; /* systemIndigo — work UNDERWAY, vs late (--warning),
+    finished (--success), destructive (--danger). Not a second accent. */
+  --radius-scale: 1;
+
+  --background: var(--paper);
+  --foreground: var(--ink);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui,
+    "Segoe UI", Roboto, sans-serif;
+  /* Must track globals.css's @theme value. This package's stylesheet is
+     imported into @layer kit, and that layer sits ABOVE @layer theme, where
+     the app declares its design tokens — so every token named here outranks
+     the app's. Twenty of the twenty-one happen to be identical; this one was
+     not, and it silently swallowed Renk's IBM Plex Mono the day it shipped.
+     The var() fallback keeps the package standalone in Claude Design, where
+     --font-plex-mono does not exist. */
+  --font-mono: var(--font-plex-mono, ui-monospace), "SF Mono", "SFMono-Regular", Menlo, Consolas,
+    monospace;
+}
+
+
+/* Brooks Motors component styles — the half of the kit the app actually imports
+   (see globals.css). Split from the tokens on 2026-08-21 so that pulling the
+   components into the app cannot bring a second, competing set of design tokens
+   with it. Everything here reads tokens; nothing here declares one. */
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums lining-nums;
+  color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brick) 55%, transparent);
+  outline-offset: 1px;
+  border-radius: calc(var(--radius-sm, 4px) * var(--radius-scale));
+}
+
+/* Form controls don't inherit font-family from the page by default in most
+   browsers' UA stylesheet (textarea in particular defaults to monospace) —
+   the real app gets this reset for free from Tailwind's preflight, which
+   this standalone package doesn't ship. Without it, Textarea/Select/Input
+   silently render in the wrong typeface here even though .field itself is
+   otherwise correct. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+/* ── Buttons — SwiftUI .bordered / .borderedProminent ────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: calc(999px * var(--radius-scale));
+  padding: 0.4rem 1.05rem;
+  min-height: var(--spacing-btn-text);
+  font-size: 0.875rem;
+  font-weight: 590;
+  line-height: 1.15;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1);
+  border: 1px solid transparent;
+  /* ButtonLink renders `.btn` on an <a>, and anchors carry a UA-default
+     underline. The real app never shows one because Tailwind's preflight
+     resets `a { text-decoration: inherit }` — the same reason the form-control
+     font-family reset above has to be explicit here. Without this line every
+     ButtonLink in the design system (and in every design built from it)
+     renders underlined while production doesn't. */
+  text-decoration: none;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.btn-primary {
+  background: color-mix(in srgb, var(--brick) 88%, black);
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brick) 85%, black);
+}
+.btn-accent {
+  background: var(--sunken);
+  color: var(--ink);
+}
+.btn-accent:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sunken) 85%, black);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--line);
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--sunken);
+}
+.btn-danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--line);
+}
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+.btn-sm {
+  padding: 0.35rem 0.8rem;
+  font-size: 0.8125rem;
+  gap: 0.3rem;
+}
+
+/* ── Native form controls ─────────────────────────────────────────────────── */
+.field {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius-field, 10px) * var(--radius-scale));
+  padding: 0.5rem 0.75rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  width: 100%;
+}
+.field:focus {
+  outline: none;
+  border-color: var(--brick);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brick) 20%, transparent);
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brick);
+}
+
+/* ── Switch — iOS-style Toggle, driven by a controlled prop (not :checked) ── */
+.switch-btn {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: calc(999px * var(--radius-scale));
+  background: var(--sunken);
+  border: 1px solid var(--line);
+  cursor: pointer;
+  flex-shrink: 0;
+  padding: 0;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.switch-btn::before {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.switch-btn.is-on {
+  background: var(--success);
+  border-color: var(--success);
+}
+.switch-btn.is-on::before {
+  transform: translateX(18px);
+}
+/* Invisible 44 high press area, the look stays 26. */
+.switch-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.switch-btn:active {
+  transform: scale(0.95);
+}
+.switch-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.switch-sm {
+  width: 34px;
+  height: 20px;
+}
+.switch-sm::before {
+  width: 16px;
+  height: 16px;
+}
+.switch-sm.is-on::before {
+  transform: translateX(14px);
+}
+
+/* sm size: after .switch-btn, so equal specificity resolves this way.
+   Deliberately also in the app's globals.css, like .switch-btn. Change both. */
+.switch-btn.switch-sm {
+  width: 34px;
+  height: 20px;
+}
+.switch-btn.switch-sm::before {
+  width: 16px;
+  height: 16px;
+}
+.switch-btn.switch-sm.is-on::before {
+  transform: translateX(14px);
+}
+
+/* ── Panels — grouped-list cards, macOS window elevation ─────────────────── */
+.panel {
+  background: var(--card);
+  border-radius: calc(var(--radius-card, 14px) * var(--radius-scale));
+  box-shadow: var(--panel-shadow, 0 1px 3px rgba(0, 0, 0, 0.06), 0 2px 10px rgba(0, 0, 0, 0.05));
+  overflow: hidden;
+  transition: box-shadow 0.15s ease;
+}
+.panel-hairline {
+  border: 1px solid var(--line);
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.875rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+.panel-body {
+  padding: var(--panel-pad, 1rem 1.1rem 1.1rem);
+}
+.panel-head-plain {
+  border-bottom-color: transparent;
+}
+
+/* ── Notices — flat tinted rows for status/confirmation ───────────────────── */
+.notice {
+  background: var(--sunken);
+  border-radius: calc(var(--radius-field, 10px) * var(--radius-scale));
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  color: var(--stone);
+}
+.notice-success {
+  background: color-mix(in srgb, var(--success) 15%, var(--sunken));
+  color: var(--ink);
+}
+.notice-warning {
+  background: var(--warning-soft);
+  color: var(--ink);
+}
+.notice-danger {
+  background: var(--danger-soft);
+  color: var(--ink);
+}
+
+/* ── Badge — small status pill (verified/sold/for-sale style chips) ──────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: calc(999px * var(--radius-scale));
+  padding: 0.15rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  color: var(--stone);
+}
+.badge-brick {
+  border-color: color-mix(in srgb, var(--brick) 45%, transparent);
+  color: var(--brick);
+  background: var(--clay-soft);
+}
+.badge-success {
+  border-color: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+}
+.badge-warning {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+.badge-danger {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+/* Small-caps grey section label, like an iOS grouped-table section header */
+.section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--stone);
+}
+
+/* ── Segmented control: iOS 26 capsule, white chosen pill (2026-10-31) ──── */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--sunken);
+  border-radius: 999px;
+  padding: 3px;
+}
+.segmented > * {
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  border: none;
+  background: transparent;
+}
+.segmented > .is-active {
+  background: #ffffff;
+  color: #000000;
+  font-weight: 600;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+@media (prefers-color-scheme: dark) {
+  .segmented > * {
+    color: rgba(235, 235, 245, 0.85);
+  }
+  .segmented > .is-active {
+    background: #ffffff;
+    color: #000000;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ── Avatar chip — round initials chip standing in for a profile photo ───── */
+.avatar-chip {
+  display: flex;
+  height: 1.75rem;
+  width: 1.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(999px * var(--radius-scale));
+  background: var(--brick);
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* ── Search field — Spotlight/Notes/Music style filled pill ──────────────── */
+.search-field {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: calc(999px * var(--radius-scale));
+  background: var(--sunken);
+  height: 2.125rem;
+  padding: 0 1.1rem 0 2.6rem;
+  font-size: 0.9375rem;
+  color: var(--ink);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.search-field::placeholder {
+  color: var(--stone);
+}
+.search-field:focus {
+  outline: none;
+  background: var(--card);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brick) 20%, transparent);
+}
+.search-field-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.search-field-wrap > svg:first-of-type {
+  position: absolute;
+  left: 0.9rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--stone);
+  pointer-events: none;
+}
+
+/* Chef-brug voor brooks-kit.css (die blijft onaangeroerd): de kit leest de eigen tokens (zelfde namen als de Brooks-palet:
+   paper, card, sunken, ink, stone, line, sep, danger, success); alleen wat Chef anders noemt wordt hier gekoppeld.
+   De donkere stand van de kit wordt in scripts/lib.mjs weggelaten: die komt uit Chefs eigen CSS (systeem + data-theme). */
+:root{--brick:var(--accent);--clay-soft:var(--accent-soft);--danger-soft:color-mix(in srgb,var(--danger) 14%,transparent)}
+
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 416cd310c149e15bfeea0bb7bf9fc169288d002b.
+   brooks-motors-app src/app/ui/tokens.css at app commit 537848e509b7527da587abcf916908117ce3c52d.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -116,6 +565,8 @@
      "geen smalle pagina s op de Mac"). Class max-w-<name>. Under 220 px (a truncated line in a
      row) and printed paper (A4 794) stay their own. */
   --container-label: 16rem; /* 256, a label or short line */
+  --container-tag: 6.5rem; /* 104, a small cap: a chip label, a corner text (Brooks ja 2026-12-18) */
+  --container-name: 11rem; /* 176, a name cap: a chip, a file name, a short row line (Brooks ja 2026-12-18) */
   --container-popover: 21.25rem; /* 340, a popover, a small card */
   --container-card: 26.25rem; /* 420, a card, a narrow panel */
   --container-sheet: 32.5rem; /* 520, a narrow column, a popup body */
@@ -344,7 +795,7 @@ h1, h2, h3, p { margin: 0; }
 .tab svg { width: 24px; height: 24px; }
 .tab[aria-current="page"] { color: var(--accent); background: var(--fill); }
 .tab:active { transform: scale(0.94); }
-.badge {
+.tab-count {
   position: absolute; top: 4px; left: calc(50% + 6px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-lg, 8px);
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -362,7 +813,7 @@ h1, h2, h3, p { margin: 0; }
   .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius-lg,8px); font-size: 15px; font-weight: 500; color: var(--ink); }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
-  .badge { position: static; margin-left: auto; }
+  .tab-count { position: static; margin-left: auto; }
   .main { padding-bottom: 48px; width: 100%; min-width: 0; }
 }
 
@@ -403,18 +854,8 @@ h1, h2, h3, p { margin: 0; }
 @keyframes pop { 40% { transform: scale(1.35); } }
 
 /* ---------- Buttons ---------- */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: var(--hit); padding: 0 20px; border-radius: 980px; border: 0; cursor: pointer;
-  font-weight: 600; font-size: 17px; background: var(--fill); color: var(--accent); white-space: nowrap;
-  transition: transform 100ms ease-out, opacity 120ms;
-}
-.btn:active { transform: scale(0.97); }
-.btn[disabled] { opacity: 0.4; pointer-events: none; }
-.btn.primary { background: var(--accent); color: #fff; }
-.btn.danger { color: var(--danger); }
+/* Knop = kit (.btn .btn-primary|accent|danger|sm uit brooks-kit.css). Hier alleen layout en Chefs eigen glazen knop. */
 .btn.block { width: 100%; }
-.btn.small { min-height: 36px; padding: 0 14px; font-size: 15px; }
 .btn.glassy { background: rgba(30, 30, 32, 0.42); color: #fff; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .btn svg { width: 20px; height: 20px; flex: none; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -583,7 +1024,7 @@ button.row:active { background: var(--fill); }
 .btn.timer.running { background: var(--accent); color: #fff; }
 .cook-nav { display: flex; gap: 10px; padding: 10px var(--gutter) 12px; max-width: var(--container-wide, 760px); width: 100%; margin: 0 auto; }
 .cook-nav .btn { flex: 1; min-height: 54px; }
-.cook-nav .btn.primary { flex: 2; }
+.cook-nav .btn-primary { flex: 2; }
 .cook-ings {
   position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); max-height: 52%; overflow-y: auto;
   padding: 16px; border-radius: var(--r-lg); background: var(--glass-thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
@@ -629,7 +1070,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .chef-card-head strong { display: block; }
 .chef-card-head span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.chef-card .btn:not(.primary) { background: var(--card); }
+.chef-card .btn-accent { background: var(--card); }
 .typing { display: inline-flex; gap: 5px; padding: 6px 2px; }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: blink 1.2s infinite; }
 .typing i:nth-child(2) { animation-delay: 0.2s; } .typing i:nth-child(3) { animation-delay: 0.4s; }
@@ -690,15 +1131,11 @@ button.check:active { transform: scale(0.85); }
 @media (pointer: coarse) { .item .x { display: none; } }
 
 /* ---------- Forms ---------- */
-.field { display: block; margin-bottom: 14px; }
-.field > span { display: block; font-size: 13px; color: var(--stone); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; }
-.field input, .field textarea, .field select {
-  width: 100%; min-height: var(--hit); padding: 10px 14px; border-radius: var(--radius-card, 14px);
-  border: 0; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line); outline: none;
-}
-.field textarea { resize: vertical; min-height: 96px; line-height: 1.45; display: block; }
-.field input:focus, .field textarea:focus, .field select:focus { box-shadow: inset 0 0 0 2px var(--accent); }
-.field small { display: block; color: var(--stone); font-size: 13px; margin: 6px 4px 0; letter-spacing: 0; }
+.fieldrow { display: block; margin-bottom: 14px; }
+.fieldrow > span { display: block; font-size: 13px; color: var(--stone); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; }
+/* Het invoerveld zelf is de kit-.field (brooks-kit.css); hier alleen het label eromheen. */
+.fieldrow textarea { resize: vertical; min-height: 96px; line-height: 1.45; display: block; }
+.fieldrow small { display: block; color: var(--stone); font-size: 13px; margin: 6px 4px 0; letter-spacing: 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .saved { color: var(--stone); font-size: 15px; min-width: 80px; text-align: right; padding-right: 8px; }
 .error { color: var(--danger); font-size: 15px; margin: 0 4px 8px; }
@@ -765,7 +1202,7 @@ button.check:active { transform: scale(0.85); }
 .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: var(--radius-tile, 18px); box-shadow: var(--shadow-float); }
 .login h1 { font-size: 34px; letter-spacing: -0.024em; line-height: 1.1; margin-bottom: 6px; }
 .login p { color: var(--stone); margin-bottom: 26px; }
-.login .field { text-align: left; }
+.login .fieldrow { text-align: left; }
 
 /* ---------- Toast + offline note ---------- */
 #toast {
@@ -2341,7 +2778,7 @@ Verhaal: ${r.story}` : "");
   }
   function confirmSheet({ title, text, action, onConfirm }) {
     const body = document.createElement("div");
-    body.innerHTML = `<p class="sheet-text">${esc(text)}</p><button class="btn block danger">${esc(action)}</button>`;
+    body.innerHTML = `<p class="sheet-text">${esc(text)}</p><button class="btn block btn-danger">${esc(action)}</button>`;
     const s = openSheet({ title, body });
     $("button", body).onclick = async () => {
       s.close();
@@ -2428,7 +2865,7 @@ Verhaal: ${r.story}` : "");
       };
       badgeHtml = () => {
         const open = new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size;
-        return open ? `<span class="badge" aria-label="${open} nog te halen">${open}</span>` : "";
+        return open ? `<span class="tab-count" aria-label="${open} nog te halen">${open}</span>` : "";
       };
     }
   });
@@ -2654,12 +3091,12 @@ Verhaal: ${r.story}` : "");
     <div class="cook-view"><div class="cook-track">
       ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><div class="num">Stap ${i + 1}</div><p>${esc(s)}</p><div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step done" aria-label="Klaar"><div class="done-mark">${icon("check")}</div><p>Eet smakelijk</p><span class="sub">${esc(r.title)} is klaar.</span>
-        <button class="btn primary" data-log>${icon("star")}Zet in kooklog</button></section>
+        <button class="btn btn-primary" data-log>${icon("star")}Zet in kooklog</button></section>
     </div></div>
     <aside class="cook-ings" hidden><h3>Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
-      <button class="btn" data-prev>${icon("back")}Vorige</button>
-      <button class="btn primary" data-next>Volgende${icon("next")}</button>
+      <button class="btn btn-accent" data-prev>${icon("back")}Vorige</button>
+      <button class="btn btn-primary" data-next>Volgende${icon("next")}</button>
     </footer>`;
     document.body.append(root);
     document.body.classList.add("cooking");
@@ -2733,7 +3170,7 @@ Verhaal: ${r.story}` : "");
         const i = Number(box.dataset.step);
         box.innerHTML = findTimers(steps[i]).map((t, k) => {
           const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1e3 : 0;
-          return `<button class="btn timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? left <= 0 ? "Klaar" : fmtClock(left) : `Timer ${esc(t.label)}`}</span></button>`;
+          return `<button class="btn btn-accent timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? left <= 0 ? "Klaar" : fmtClock(left) : `Timer ${esc(t.label)}`}</span></button>`;
         }).join("");
       });
       $$(".cook-timers button", root).forEach((b) => b.onclick = () => {
@@ -2844,20 +3281,20 @@ Verhaal: ${r.story}` : "");
       <button class="round on-photo" data-back aria-label="Terug naar recepten">${icon("back")}</button><span class="small-title">${esc(r.title)}</span>
       <button class="round on-photo" data-fav aria-label="Favoriet" aria-pressed="${r.favorite}">${icon("heart", "", r.favorite)}</button>
       <button class="round on-photo" data-more aria-label="Meer">${icon("more")}</button></div></div>
-    <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
+    <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn btn-sm glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1>${esc(r.title)}</h1>
       <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip m-${momentOf(r).id}">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="cta-row">
-        <button class="btn primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
-        <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
+        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
+        <button class="btn btn-accent" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
       <div class="cta-row second" ${state.me.ai ? "" : "hidden"}>
-        <button class="btn small" data-adjust>${icon("sparkle")}Pas aan met AI</button>
-        <button class="btn small" data-variant>${icon("sparkle")}Maak een variant</button>
-        <button class="btn small" data-ask>${icon("chef")}Vraag de chef hierover</button>
+        <button class="btn btn-accent btn-sm" data-adjust>${icon("sparkle")}Pas aan met AI</button>
+        <button class="btn btn-accent btn-sm" data-variant>${icon("sparkle")}Maak een variant</button>
+        <button class="btn btn-accent btn-sm" data-ask>${icon("chef")}Vraag de chef hierover</button>
       </div>
     </div>
     <div class="recipe-body">
@@ -2873,11 +3310,11 @@ Verhaal: ${r.story}` : "");
           ${r.steps.length ? `<ol class="steps">${r.steps.map((s, i) => `<li><div><span>${esc(s)}</span><div class="step-timers" data-step="${i}"></div></div></li>`).join("")}</ol>` : `<p class="hint">Nog geen stappen. Tik op \u22EF en Bewerk.</p>`}
         </section>
         <section class="section" aria-labelledby="h-log">
-          <div class="section-head"><h2 id="h-log">Kooklog</h2><button class="btn small" data-cooked>${icon("check")}Gemaakt</button></div>
+          <div class="section-head"><h2 id="h-log">Kooklog</h2><button class="btn btn-accent btn-sm" data-cooked>${icon("check")}Gemaakt</button></div>
           <div id="log"></div>
         </section>
         <div class="foot-actions">
-          ${source ? `<a class="btn small" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
+          ${source ? `<a class="btn btn-accent btn-sm" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
         </div>
       </div>
     </div>`, { page: "recept" });
@@ -3138,9 +3575,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     let pick = "";
     body.innerHTML = `<p class="sheet-text">${adjust2 ? `Wat moet er anders aan ${esc(r.title)}? Dit recept wordt aangepast; foto, sterren en kooklog blijven.` : `Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.`}</p>
     <div class="chips pickable" role="group" aria-label="Soort variant">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
-    <label class="field"><span>Of zeg het zelf</span><input name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
+    <label class="fieldrow"><span>Of zeg het zelf</span><input class="field" name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-make>${icon("sparkle")}<span>${adjust2 ? "Pas het recept aan" : "Maak de variant"}</span></button>`;
+    <button class="btn btn-primary block" data-make>${icon("sparkle")}<span>${adjust2 ? "Pas het recept aan" : "Maak de variant"}</span></button>`;
     const s = openSheet({ title: adjust2 ? "Aanpassen" : "Variant", body });
     const make = $("[data-make]", body), err = $(".error", body);
     $$("[data-v]", body).forEach((b) => b.onclick = () => {
@@ -3181,10 +3618,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const body = document.createElement("div");
     body.innerHTML = `<p class="sheet-text">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
     <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
-    <label class="field"><span>Notitie voor de volgende keer</span><textarea rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
-    <div class="btn-row"><button class="btn small" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <label class="fieldrow"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
+    <div class="btn-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
-    <button class="btn primary block" data-save>${icon("check")}Zet in kooklog</button>`;
+    <button class="btn btn-primary block" data-save>${icon("check")}Zet in kooklog</button>`;
     const s = openSheet({ title: "Gemaakt", body });
     let photo = null;
     const picked = $(".picked", body);
@@ -3230,21 +3667,21 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function editSheet(r, { fresh = false } = {}) {
     const body = document.createElement("form");
     body.innerHTML = `
-    <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <label class="fieldrow"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
     <div class="two">
-      <label class="field"><span>Soort</span><select name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
-      <label class="field"><span>Soort gerecht</span><select name="category">${[.../* @__PURE__ */ new Set([...r.category ? [r.category] : [""], ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies\u2026")}</option>`).join("")}</select></label>
+      <label class="fieldrow"><span>Soort</span><select class="field" name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
+      <label class="fieldrow"><span>Soort gerecht</span><select class="field" name="category">${[.../* @__PURE__ */ new Set([...r.category ? [r.category] : [""], ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies\u2026")}</option>`).join("")}</select></label>
     </div>
     <datalist id="cats">${["ontbijt", "lunch", "hoofdgerecht", "bijgerecht", "voorgerecht", "dessert", "snack", "saus", "cocktail", "mocktail", "koffie", "bakken"].map((c) => `<option value="${c}">`).join("")}</datalist>
-    <label class="field"><span>Waar vandaan</span><input name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
+    <label class="fieldrow"><span>Waar vandaan</span><input class="field" name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
     <div class="two">
-      <label class="field"><span>Voor hoeveel</span><input name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
-      <label class="field"><span>Minuten</span><input name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
+      <label class="fieldrow"><span>Voor hoeveel</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
+      <label class="fieldrow"><span>Minuten</span><input class="field" name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
     </div>
-    <label class="field"><span>Ingredi\xEBnten</span><textarea name="ingredients" rows="7" placeholder="E\xE9n per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>E\xE9n per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
-    <label class="field"><span>Bereiding</span><textarea name="steps" rows="7" placeholder="E\xE9n stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
-    <label class="field"><span>Verhaal of herinnering</span><textarea name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
-    <label class="field"><span>Labels</span><input name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
+    <label class="fieldrow"><span>Ingredi\xEBnten</span><textarea class="field" name="ingredients" rows="7" placeholder="E\xE9n per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>E\xE9n per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
+    <label class="fieldrow"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="E\xE9n stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
+    <label class="fieldrow"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
+    <label class="fieldrow"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
     body.kind.value = r.kind;
     body.onsubmit = (e) => e.preventDefault();
     const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
@@ -3323,7 +3760,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       };
       stopTimerWatch = null;
       othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
-      listButtons = (r, label, disabled = false) => othersOnList(r) ? `<button class="btn primary block" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn block" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn primary block" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
+      listButtons = (r, label, disabled = false) => othersOnList(r) ? `<button class="btn btn-primary block" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent block" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn btn-primary block" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
     }
   });
@@ -3409,7 +3846,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const list = all.filter(matches);
       const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
       const picked = MOMENTS.find((m) => m.id === state.moment);
-      $("#list").innerHTML = all.length === 0 ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn primary" data-new>Eerste recept</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Dit staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.</p><div class="btn-row center-row">${state.me.ai ? `<button class="btn primary" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn" data-ask>Vraag de chef</button></div></div>` : `<div class="result-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span>${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
+      $("#list").innerHTML = all.length === 0 ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn btn-primary" data-new>Eerste recept</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Dit staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.</p><div class="btn-row center-row">${state.me.ai ? `<button class="btn btn-primary" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="result-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span>${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
            <div class="grid">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `<div class="after-grid">${discoverBanner(state.origin)}</div>` : ""}`;
       $$("#list [data-discover]").forEach((b) => b.onclick = () => discoverSheet(b.dataset.discover, state.moment));
       $$("#list [data-new]").forEach((b) => b.onclick = newRecipeSheet);
@@ -3456,10 +3893,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const picks = [.../* @__PURE__ */ new Set([...country ? [country] : [], ...COUNTRIES])];
     body.innerHTML = `
     <div class="chips pickable" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
-    <label class="field"><span>Ander land of een wens</span><input name="wish" placeholder="Bijv. Georgi\xEB, of: iets met vis, vegetarisch" autocomplete="off"></label>
+    <label class="fieldrow"><span>Ander land of een wens</span><input class="field" name="wish" placeholder="Bijv. Georgi\xEB, of: iets met vis, vegetarisch" autocomplete="off"></label>
     <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip m-${m.id}" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-find>${icon("sparkle")}<span>Kom met idee\xEBn</span></button>
+    <button class="btn btn-primary block" data-find>${icon("sparkle")}<span>Kom met idee\xEBn</span></button>
     <div class="ideas" aria-live="polite"></div>`;
     const s = openSheet({ title: "Ontdekken", left: "Klaar", body });
     const err = $(".error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
@@ -3482,7 +3919,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         if (!list.length) throw new Error("Daar kwam niets uit. Probeer een ander land.");
         ideas.innerHTML = list.map((d, i) => `<div class="idea"><div class="idea-text"><strong>${esc(d.title)}</strong>
         <span>${[withFlag(d.origin), momentOf(d).label, d.minutes ? `${d.minutes} min` : ""].filter(Boolean).map(esc).join(" \xB7 ")}</span><p>${esc(d.pitch)}</p></div>
-        <button class="btn small" data-make="${i}">Maak recept</button></div>`).join("");
+        <button class="btn btn-accent btn-sm" data-make="${i}">Maak recept</button></div>`).join("");
         $$("[data-make]", ideas).forEach((b) => b.onclick = async () => {
           const d = list[Number(b.dataset.make)], was = b.innerHTML;
           $$("[data-make]", ideas).forEach((x) => x.disabled = true);
@@ -3516,8 +3953,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   }
   function profileSheet() {
     const body = document.createElement("div");
-    body.innerHTML = `<label class="field"><span>Goed om te weten voor de chef</span>
-    <textarea name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Imme eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
+    body.innerHTML = `<label class="fieldrow"><span>Goed om te weten voor de chef</span>
+    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Imme eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
     <small>De chef houdt hier altijd rekening mee. Jullie delen deze notitie.</small></label>`;
     const s = openSheet({ title: "Over ons", left: "Klaar", body, focus: true, onClose: () => flush() });
     const ta = $("textarea", body);
@@ -3548,15 +3985,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function newRecipeSheet() {
     const body = document.createElement("div");
     body.innerHTML = `
-    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
+    <label class="fieldrow"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
     <div class="btn-row">
-      <button class="btn small mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
-      <button class="btn small" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
-      <button class="btn small" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
+      <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
     </div>
     <div class="picked" hidden></div>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
+    <button class="btn btn-primary block" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <div class="center"><button class="link" data-self>Of vul het zelf in</button></div>`;
     const s = openSheet({ title: "Nieuw recept", body, focus: true });
     const text = $("textarea", body), err = $(".error", body), picked = $(".picked", body), read = $("[data-read]", body);
@@ -3937,7 +4374,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const save2 = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
       if (d.recipe?.ingredients?.length) {
         const b = document.createElement("button");
-        b.className = "btn small primary";
+        b.className = "btn btn-primary btn-sm";
         b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
         b.onclick = async () => {
           b.disabled = true;
@@ -3951,7 +4388,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         acts.append(b);
       } else if (d.shopping?.length) {
         const b = document.createElement("button");
-        b.className = "btn small primary";
+        b.className = "btn btn-primary btn-sm";
         b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
         b.onclick = async () => {
           b.disabled = true;
@@ -3969,7 +4406,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
       if (d.recipe) {
         const b = document.createElement("button");
-        b.className = "btn small";
+        b.className = "btn btn-accent btn-sm";
         b.innerHTML = `${icon("book")}Bewaar recept`;
         b.onclick = async () => {
           b.disabled = true;
@@ -4099,7 +4536,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         $("[data-lmin]", el).onclick = () => step(-1);
         $("[data-lplus]", el).onclick = () => step(1);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn btn-accent" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn btn-accent" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       $("[data-more]").hidden = !total;
       $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
@@ -4261,10 +4698,10 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
   function editItem(item, redraw, onRemove) {
     const body = document.createElement("form");
     const many = item.items.length > 1;
-    body.innerHTML = `<label class="field"><span>Wat</span><input name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="field"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="row"><span class="n">${esc(s2.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="field"><span>Hoeveel</span><input name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
-    <label class="field"><span>Gangpad</span><select name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
-    body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
+    body.innerHTML = `<label class="fieldrow"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
+    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="row"><span class="n">${esc(s2.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="fieldrow"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
+    <label class="fieldrow"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
+    body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block btn-danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
     const save2 = async (close) => {
       const name = body.name.value.trim();
       if (!name) return;
@@ -4609,9 +5046,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
       <p>Jullie eigen receptenboek met een chef die meedenkt.</p>
       ${auth.mode === "google" ? `<div id="g" style="display:flex;justify-content:center;margin-top:20px"></div>` : auth.mode === "code" ? `
       <form id="f" style="margin-top:18px;text-align:left;max-width:320px;margin-inline:auto">
-        <label class="field"><span>Je naam</span><input name="name" autocomplete="given-name" required></label>
-        <label class="field"><span>Toegangscode</span><input name="code" type="password" autocomplete="current-password" required></label>
-        <button class="btn primary block">Naar binnen</button></form>` : `<p>Inloggen staat nog niet aan op deze server.</p>`}
+        <label class="fieldrow"><span>Je naam</span><input class="field" name="name" autocomplete="given-name" required></label>
+        <label class="fieldrow"><span>Toegangscode</span><input class="field" name="code" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary block">Naar binnen</button></form>` : `<p>Inloggen staat nog niet aan op deze server.</p>`}
       <div class="error" id="err" aria-live="assertive"></div></div></div>`;
       const err = document.getElementById("err");
       const submit = async (path, body) => {
@@ -4650,7 +5087,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
         me2 = await (await fetch("/api/me", { credentials: "same-origin" })).json();
         break;
       } catch {
-        document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn primary" id="retry">Opnieuw proberen</button></div></div>`;
+        document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary" id="retry">Opnieuw proberen</button></div></div>`;
         await new Promise((ok) => {
           const go2 = () => {
             removeEventListener("online", go2);

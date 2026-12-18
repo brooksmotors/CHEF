@@ -89,10 +89,10 @@ export function renderList() {
     const active = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
     const picked = MOMENTS.find((m) => m.id === state.moment);
     $("#list").innerHTML = all.length === 0
-      ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn primary" data-new>Eerste recept</button></div>`
+      ? `<div class="empty">${icon("book")}<h2>Jullie boek is nog leeg</h2><p>Plak een recept, spreek het in of maak een foto van een gerecht. De rest doe ik.</p><button class="btn btn-primary" data-new>Eerste recept</button></div>`
       : !active ? shelves()
       : list.length === 0
-        ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Dit staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.</p><div class="btn-row center-row">${state.me.ai ? `<button class="btn primary" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn" data-ask>Vraag de chef</button></div></div>`
+        ? `<div class="empty">${icon("search")}<h2>Niets gevonden</h2><p>Dit staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.</p><div class="btn-row center-row">${state.me.ai ? `<button class="btn btn-primary" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>`
         : `<div class="result-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span>${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
            <div class="grid">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `<div class="after-grid">${discoverBanner(state.origin)}</div>` : ""}`;
     $$("#list [data-discover]").forEach((b) => (b.onclick = () => discoverSheet(b.dataset.discover, state.moment)));
@@ -123,10 +123,10 @@ export function discoverSheet(country = "", moment = "") {
   const picks = [...new Set([...(country ? [country] : []), ...COUNTRIES])];
   body.innerHTML = `
     <div class="chips pickable" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
-    <label class="field"><span>Ander land of een wens</span><input name="wish" placeholder="Bijv. Georgië, of: iets met vis, vegetarisch" autocomplete="off"></label>
+    <label class="fieldrow"><span>Ander land of een wens</span><input class="field" name="wish" placeholder="Bijv. Georgië, of: iets met vis, vegetarisch" autocomplete="off"></label>
     <div class="chips pickable" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip m-${m.id}" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
+    <button class="btn btn-primary block" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
     <div class="ideas" aria-live="polite"></div>`;
   const s = openSheet({ title: "Ontdekken", left: "Klaar", body });
   const err = $(".error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
@@ -140,7 +140,7 @@ export function discoverSheet(country = "", moment = "") {
       if (!list.length) throw new Error("Daar kwam niets uit. Probeer een ander land.");
       ideas.innerHTML = list.map((d, i) => `<div class="idea"><div class="idea-text"><strong>${esc(d.title)}</strong>
         <span>${[withFlag(d.origin), momentOf(d).label, d.minutes ? `${d.minutes} min` : ""].filter(Boolean).map(esc).join(" · ")}</span><p>${esc(d.pitch)}</p></div>
-        <button class="btn small" data-make="${i}">Maak recept</button></div>`).join("");
+        <button class="btn btn-accent btn-sm" data-make="${i}">Maak recept</button></div>`).join("");
       $$("[data-make]", ideas).forEach((b) => (b.onclick = async () => {
         const d = list[Number(b.dataset.make)], was = b.innerHTML;
         $$("[data-make]", ideas).forEach((x) => (x.disabled = true)); b.innerHTML = cheffing;
@@ -165,8 +165,8 @@ function installApp() {
 // ---------- "Over ons": what the chef should always keep in mind ----------
 function profileSheet() {
   const body = document.createElement("div");
-  body.innerHTML = `<label class="field"><span>Goed om te weten voor de chef</span>
-    <textarea name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Imme eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
+  body.innerHTML = `<label class="fieldrow"><span>Goed om te weten voor de chef</span>
+    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Imme eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
     <small>De chef houdt hier altijd rekening mee. Jullie delen deze notitie.</small></label>`;
   const s = openSheet({ title: "Over ons", left: "Klaar", body, focus: true, onClose: () => flush() });
   const ta = $("textarea", body);
@@ -186,15 +186,15 @@ const looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 export function newRecipeSheet() {
   const body = document.createElement("div");
   body.innerHTML = `
-    <label class="field"><span>Plak, typ of vertel</span><textarea name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit…'"></textarea></label>
+    <label class="fieldrow"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit…'"></textarea></label>
     <div class="btn-row">
-      <button class="btn small mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
-      <button class="btn small" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
-      <button class="btn small" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
+      <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
     </div>
     <div class="picked" hidden></div>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
+    <button class="btn btn-primary block" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <div class="center"><button class="link" data-self>Of vul het zelf in</button></div>`;
   const s = openSheet({ title: "Nieuw recept", body, focus: true });
   const text = $("textarea", body), err = $(".error", body), picked = $(".picked", body), read = $("[data-read]", body);

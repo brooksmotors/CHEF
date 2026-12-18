@@ -32,20 +32,20 @@ export async function renderRecipe(id) {
       <button class="round on-photo" data-back aria-label="Terug naar recepten">${icon("back")}</button><span class="small-title">${esc(r.title)}</span>
       <button class="round on-photo" data-fav aria-label="Favoriet" aria-pressed="${r.favorite}">${icon("heart", "", r.favorite)}</button>
       <button class="round on-photo" data-more aria-label="Meer">${icon("more")}</button></div></div>
-    <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn small glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
+    <div class="hero ${r.photo_url ? "" : "empty-photo"}">${hero}${r.photo_url ? "" : `<button class="btn btn-sm glassy" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1>${esc(r.title)}</h1>
       <div class="chips">${r.origin ? `<span class="chip">${flag(r.origin) ? `<span class="flag">${flag(r.origin)}</span>` : icon("pin")}${esc(r.origin)}</span>` : ""}${r.minutes ? `<span class="chip">${icon("clock")}${r.minutes} min</span>` : ""}<span class="chip moment-chip m-${momentOf(r).id}">${icon(momentOf(r).icon)}${momentOf(r).label}</span>${r.category && r.category.toLowerCase() !== momentOf(r).label.toLowerCase() ? `<span class="chip">${esc(r.category)}</span>` : ""}${r.tags.filter((t) => t !== r.category).map((t) => `<span class="chip quiet">${esc(t)}</span>`).join("")}</div>
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="cta-row">
-        <button class="btn primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
-        <button class="btn" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
+        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
+        <button class="btn btn-accent" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
       <div class="cta-row second" ${state.me.ai ? "" : "hidden"}>
-        <button class="btn small" data-adjust>${icon("sparkle")}Pas aan met AI</button>
-        <button class="btn small" data-variant>${icon("sparkle")}Maak een variant</button>
-        <button class="btn small" data-ask>${icon("chef")}Vraag de chef hierover</button>
+        <button class="btn btn-accent btn-sm" data-adjust>${icon("sparkle")}Pas aan met AI</button>
+        <button class="btn btn-accent btn-sm" data-variant>${icon("sparkle")}Maak een variant</button>
+        <button class="btn btn-accent btn-sm" data-ask>${icon("chef")}Vraag de chef hierover</button>
       </div>
     </div>
     <div class="recipe-body">
@@ -61,11 +61,11 @@ export async function renderRecipe(id) {
           ${r.steps.length ? `<ol class="steps">${r.steps.map((s, i) => `<li><div><span>${esc(s)}</span><div class="step-timers" data-step="${i}"></div></div></li>`).join("")}</ol>` : `<p class="hint">Nog geen stappen. Tik op ⋯ en Bewerk.</p>`}
         </section>
         <section class="section" aria-labelledby="h-log">
-          <div class="section-head"><h2 id="h-log">Kooklog</h2><button class="btn small" data-cooked>${icon("check")}Gemaakt</button></div>
+          <div class="section-head"><h2 id="h-log">Kooklog</h2><button class="btn btn-accent btn-sm" data-cooked>${icon("check")}Gemaakt</button></div>
           <div id="log"></div>
         </section>
         <div class="foot-actions">
-          ${source ? `<a class="btn small" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
+          ${source ? `<a class="btn btn-accent btn-sm" href="${esc(r.source_url)}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(source)}</a>` : ""}
         </div>
       </div>
     </div>`, { page: "recept" });
@@ -177,8 +177,8 @@ function shareRecipe(r) {
 /** Another dish (or something typed) is already on the list: choose to add this one or start over. */
 const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
 const listButtons = (r, label, disabled = false) => othersOnList(r)
-  ? `<button class="btn primary block" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn block" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
-  : `<button class="btn primary block" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
+  ? `<button class="btn btn-primary block" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent block" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
+  : `<button class="btn btn-primary block" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
@@ -238,9 +238,9 @@ function variantSheet(r, { adjust = false } = {}) {
   let pick = "";
   body.innerHTML = `<p class="sheet-text">${adjust ? `Wat moet er anders aan ${esc(r.title)}? Dit recept wordt aangepast; foto, sterren en kooklog blijven.` : `Wat moet er anders aan ${esc(r.title)}? Het origineel blijft staan, de variant komt ernaast.`}</p>
     <div class="chips pickable" role="group" aria-label="Soort variant">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
-    <label class="field"><span>Of zeg het zelf</span><input name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
+    <label class="fieldrow"><span>Of zeg het zelf</span><input class="field" name="wish" placeholder="Bijv. zonder room, met kip, met wat er nog in huis is: prei en feta" autocomplete="off"></label>
     <div class="error" aria-live="assertive"></div>
-    <button class="btn primary block" data-make>${icon("sparkle")}<span>${adjust ? "Pas het recept aan" : "Maak de variant"}</span></button>`;
+    <button class="btn btn-primary block" data-make>${icon("sparkle")}<span>${adjust ? "Pas het recept aan" : "Maak de variant"}</span></button>`;
   const s = openSheet({ title: adjust ? "Aanpassen" : "Variant", body });
   const make = $("[data-make]", body), err = $(".error", body);
   $$("[data-v]", body).forEach((b) => (b.onclick = () => { pick = pick === b.dataset.v ? "" : b.dataset.v; $$("[data-v]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === pick)); }));
@@ -266,10 +266,10 @@ export function cookedSheet(r, onSaved) {
   const body = document.createElement("div");
   body.innerHTML = `<p class="sheet-text">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
     <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
-    <label class="field"><span>Notitie voor de volgende keer</span><textarea rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
-    <div class="btn-row"><button class="btn small" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <label class="fieldrow"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
+    <div class="btn-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
-    <button class="btn primary block" data-save>${icon("check")}Zet in kooklog</button>`;
+    <button class="btn btn-primary block" data-save>${icon("check")}Zet in kooklog</button>`;
   const s = openSheet({ title: "Gemaakt", body });
   let photo = null;
   const picked = $(".picked", body);
@@ -295,21 +295,21 @@ export function cookedSheet(r, onSaved) {
 export function editSheet(r, { fresh = false } = {}) {
   const body = document.createElement("form");
   body.innerHTML = `
-    <label class="field"><span>Naam</span><input name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <label class="fieldrow"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
     <div class="two">
-      <label class="field"><span>Soort</span><select name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
-      <label class="field"><span>Soort gerecht</span><select name="category">${[...new Set([...(r.category ? [r.category] : [""]), ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies…")}</option>`).join("")}</select></label>
+      <label class="fieldrow"><span>Soort</span><select class="field" name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
+      <label class="fieldrow"><span>Soort gerecht</span><select class="field" name="category">${[...new Set([...(r.category ? [r.category] : [""]), ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies…")}</option>`).join("")}</select></label>
     </div>
     <datalist id="cats">${["ontbijt", "lunch", "hoofdgerecht", "bijgerecht", "voorgerecht", "dessert", "snack", "saus", "cocktail", "mocktail", "koffie", "bakken"].map((c) => `<option value="${c}">`).join("")}</datalist>
-    <label class="field"><span>Waar vandaan</span><input name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
+    <label class="fieldrow"><span>Waar vandaan</span><input class="field" name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
     <div class="two">
-      <label class="field"><span>Voor hoeveel</span><input name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
-      <label class="field"><span>Minuten</span><input name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
+      <label class="fieldrow"><span>Voor hoeveel</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
+      <label class="fieldrow"><span>Minuten</span><input class="field" name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
     </div>
-    <label class="field"><span>Ingrediënten</span><textarea name="ingredients" rows="7" placeholder="Eén per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>Eén per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
-    <label class="field"><span>Bereiding</span><textarea name="steps" rows="7" placeholder="Eén stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
-    <label class="field"><span>Verhaal of herinnering</span><textarea name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
-    <label class="field"><span>Labels</span><input name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
+    <label class="fieldrow"><span>Ingrediënten</span><textarea class="field" name="ingredients" rows="7" placeholder="Eén per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>Eén per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
+    <label class="fieldrow"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="Eén stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
+    <label class="fieldrow"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
+    <label class="fieldrow"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
   body.kind.value = r.kind;
   body.onsubmit = (e) => e.preventDefault();
   const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });

@@ -133,7 +133,7 @@ export function openMenu(anchor, items) {
 
 export function confirmSheet({ title, text, action, onConfirm }) {
   const body = document.createElement("div");
-  body.innerHTML = `<p class="sheet-text">${esc(text)}</p><button class="btn block danger">${esc(action)}</button>`;
+  body.innerHTML = `<p class="sheet-text">${esc(text)}</p><button class="btn block btn-danger">${esc(action)}</button>`;
   const s = openSheet({ title, body });
   $("button", body).onclick = async () => { s.close(); await onConfirm(); };
 }

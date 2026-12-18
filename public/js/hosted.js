@@ -148,9 +148,9 @@ function loginScreen(auth) {
       <p>Jullie eigen receptenboek met een chef die meedenkt.</p>
       ${auth.mode === "google" ? `<div id="g" style="display:flex;justify-content:center;margin-top:20px"></div>` : auth.mode === "code" ? `
       <form id="f" style="margin-top:18px;text-align:left;max-width:320px;margin-inline:auto">
-        <label class="field"><span>Je naam</span><input name="name" autocomplete="given-name" required></label>
-        <label class="field"><span>Toegangscode</span><input name="code" type="password" autocomplete="current-password" required></label>
-        <button class="btn primary block">Naar binnen</button></form>` : `<p>Inloggen staat nog niet aan op deze server.</p>`}
+        <label class="fieldrow"><span>Je naam</span><input class="field" name="name" autocomplete="given-name" required></label>
+        <label class="fieldrow"><span>Toegangscode</span><input class="field" name="code" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary block">Naar binnen</button></form>` : `<p>Inloggen staat nog niet aan op deze server.</p>`}
       <div class="error" id="err" aria-live="assertive"></div></div></div>`;
     const err = document.getElementById("err");
     const submit = async (path, body) => { err.textContent = ""; try { await post(path, body); done(); } catch (e) { err.textContent = e.message; } };
@@ -170,7 +170,7 @@ export async function installClaude() {
   for (;;) { // no connection: say so and try again instead of showing a blank page
     try { me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); break; }
     catch {
-      document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn primary" id="retry">Opnieuw proberen</button></div></div>`;
+      document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary" id="retry">Opnieuw proberen</button></div></div>`;
       await new Promise((ok) => { const go = () => { removeEventListener("online", go); ok(); }; addEventListener("online", go); document.getElementById("retry").onclick = go; });
     }
   }

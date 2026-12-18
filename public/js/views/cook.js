@@ -25,12 +25,12 @@ export function openCook(r, servings, onFinished) {
     <div class="cook-view"><div class="cook-track">
       ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><div class="num">Stap ${i + 1}</div><p>${esc(s)}</p><div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step done" aria-label="Klaar"><div class="done-mark">${icon("check")}</div><p>Eet smakelijk</p><span class="sub">${esc(r.title)} is klaar.</span>
-        <button class="btn primary" data-log>${icon("star")}Zet in kooklog</button></section>
+        <button class="btn btn-primary" data-log>${icon("star")}Zet in kooklog</button></section>
     </div></div>
     <aside class="cook-ings" hidden><h3>Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
-      <button class="btn" data-prev>${icon("back")}Vorige</button>
-      <button class="btn primary" data-next>Volgende${icon("next")}</button>
+      <button class="btn btn-accent" data-prev>${icon("back")}Vorige</button>
+      <button class="btn btn-primary" data-next>Volgende${icon("next")}</button>
     </footer>`;
   document.body.append(root);
   document.body.classList.add("cooking");
@@ -92,7 +92,7 @@ export function openCook(r, servings, onFinished) {
       const i = Number(box.dataset.step);
       box.innerHTML = findTimers(steps[i]).map((t, k) => {
         const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1000 : 0;
-        return `<button class="btn timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? (left <= 0 ? "Klaar" : fmtClock(left)) : `Timer ${esc(t.label)}`}</span></button>`;
+        return `<button class="btn btn-accent timer ${run ? "running" : ""}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? (left <= 0 ? "Klaar" : fmtClock(left)) : `Timer ${esc(t.label)}`}</span></button>`;
       }).join("");
     });
     $$(".cook-timers button", root).forEach((b) => (b.onclick = () => {
