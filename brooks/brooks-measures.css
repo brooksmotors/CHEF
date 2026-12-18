@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 416cd310c149e15bfeea0bb7bf9fc169288d002b.
+   brooks-motors-app src/app/ui/tokens.css at app commit 537848e509b7527da587abcf916908117ce3c52d.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -102,6 +102,8 @@
      "geen smalle pagina s op de Mac"). Class max-w-<name>. Under 220 px (a truncated line in a
      row) and printed paper (A4 794) stay their own. */
   --container-label: 16rem; /* 256, a label or short line */
+  --container-tag: 6.5rem; /* 104, a small cap: a chip label, a corner text (Brooks ja 2026-12-18) */
+  --container-name: 11rem; /* 176, a name cap: a chip, a file name, a short row line (Brooks ja 2026-12-18) */
   --container-popover: 21.25rem; /* 340, a popover, a small card */
   --container-card: 26.25rem; /* 420, a card, a narrow panel */
   --container-sheet: 32.5rem; /* 520, a narrow column, a popup body */
