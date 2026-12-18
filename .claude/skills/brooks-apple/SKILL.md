@@ -49,7 +49,7 @@ Pixelpin (no paid account), show them next to the sketch, and say what we take o
 | Confirmation only for irreversible actions | Same, and deleting an order still asks (the parts on it go too) | Claude, 2026-10-27, told to Brooks |
 
 The other choices (euro after the amount, the blue picked row on the Mac, chips on one line, compact chat rows,
-44 press area without a 44 row, white close button in dark mode, no AI line) differ from Apple, not from Emil: they
+44 press area without a 44 row, no AI line) differ from Apple, not from Emil: they
 are in `docs/agents/apple-way.md` part 3. The picture of all of them side by side is
 `docs/agents/emil-vs-brooks.html`.
 
@@ -86,6 +86,9 @@ HTML/CSS/JS. Where a rule is a WCAG 2.2 criterion as well, it is named, because 
 - **Always a press state** on a custom button (HIG: "Without a press state, a button can feel unresponsive"). Web:
   `:active` styles on pointer-down (section 1), plus `:hover` on the Mac and `:focus-visible` for the keyboard.
   A disabled button looks disabled (`aria-disabled` or `disabled`) and says why somewhere near it.
+  **Which press (Brooks 2026-12-17, Apple's own):** a filled button darkens, a plain button dims, a glass button swells
+  a little (iOS 26), a row greys, a photo tile shrinks a little. Never a shrink on a plain or filled button. All in
+  globals.css (`docs/agents/design-system.md`, "The press, as Apple"); a page never writes its own `active:scale-*`.
 - **One or two prominent (filled, accent) buttons per view**, for the most likely action. More than two raises the
   cost of every choice.
 - **Style, not size, marks the preferred choice.** Two options side by side are the same size; the preferred one
@@ -108,10 +111,13 @@ HTML/CSS/JS. Where a rule is a WCAG 2.2 criterion as well, it is named, because 
 - **Buttons**: Cancel/Close on the leading (left) edge of the sheet's top bar, Done/Save on the trailing (right).
   **Never Done alone**: pair it with Cancel (or Back in a multi-step flow). Never Cancel, Done and Back together.
   **Brooks differs (2026-12-03, house rule 4, `sheet-shell.tsx`):** a phone sheet is as high as its content
-  (measured; full only when the content fills it or `large`). A SMALL sheet (fitted, with grabber; the Mac's middle
-  card) has no corner buttons: Close left + its one blue button right, side by side at its foot, like Apple Pay and
+  (measured; full only when the content fills it or `large`). A SMALL sheet (fitted; the Mac's middle
+  card) has no ✓ on top: Close left + its one blue button right, side by side at its foot, like Apple Pay and
   macOS sheets. A FULL-height sheet keeps Cancel/✕ left and Done/✓ right on top. Never draw a foot or corner of
   your own: pass `action` and the shell decides.
+- **Grabber and ✕ as Apple** (Brooks 2026-12-11, "Zoals Apple"; replaces "grabber or ✕" of 2026-12-05): a fitted
+  sheet shows the ✕ and no grabber (none on top when Close is at its foot), a resizable sheet the grabber AND the
+  ✕, a full one the ✕. `(app)/sheet-top.ts` decides.
 - **A grabber on every resizable sheet**; it drags *and* a tap on it cycles the resting heights (detents: medium
   about half, large is full). Content that is better full height (composing, long forms) skips the medium detent.
 - **Swipe down dismisses.** With unsaved changes, the swipe (and Cancel, and Esc) asks first with an action sheet
@@ -691,3 +697,9 @@ Found when every page was read rule by rule; none of these was written here befo
 - **Claude in the app** (Apple's generative AI page). She stays in control: a result can be changed or taken back,
   nothing that cannot be undone happens without her yes, and waiting shows what is happening. Apple also says to tell
   where AI is used; for answers to customers Brooks decided otherwise (`docs/agents/apple-way.md`, part 3).
+
+## 54. Copy & anti-AI-tells (2026-12-15)
+
+- **Identieke knop- en toast-naam:** gebruik hetzelfde werkwoord door de hele flow (*"Publiceer"* → toast *"Gepubliceerd"*, niet *"Versturen"* → *"Opgeslagen"*).
+- **Geen AI-sjabloon-chrome:** geen loze ALL-CAPS eyebrow labels boven elke kop, geen enkel schuin/gekleurd accentwoord in een titel, en geen nummering (`01 / 02`) als iets geen echte volgorde is.
+- **Fouten en lege schermen geven richting:** geen excuses (*"Sorry, er ging iets mis"*), maar concreet wat er misging en wat nu werkt; een leeg scherm nodigt uit tot één actie.

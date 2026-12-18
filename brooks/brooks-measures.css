@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 12dcdaab6dd4d5831d71cfd95139f4516de6511b.
+   brooks-motors-app src/app/ui/tokens.css at app commit 416cd310c149e15bfeea0bb7bf9fc169288d002b.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -66,26 +66,33 @@
   --spacing-tabbar-clear: 7rem;
   --spacing-page-foot: 2rem;
 
-  /* Type: the six text sizes (Brooks, 2026-10-24: the app and the website
-     share one scale). Text is the system font, SF Pro (font-sans); numbers,
-     codes and prices are Plex Mono (font-mono); Taurus only in the logo.
-     A page writes text-body, never text-[15px]. Size only: line height
-     and weight stay with the page (leading-*, font-*). */
-  --text-folder: 2.5rem; /* an opened Apps folder's name, 40: Apple's folder, app only (Brooks 2026-11-03); also the Mini designer's opening line on the phone (2026-11-26) */
-  --text-store: 4rem; /* the customer shop's opening title on a Mac, 64: apple.com/store's "Store" (Brooks 2026-11-25) */
-  --text-title: 1.75rem; /* a page's title, 28 */
-  --text-heading: 1.25rem; /* a section's head, 20 */
-  --text-body: 0.9375rem; /* running text and rows, 15 */
-  --text-read: 1.125rem; /* a reading page's running text, 18, with leading-normal 1.5 (archive stories, 2026-11-11) */
-  --text-small: 0.8125rem; /* secondary lines, notes, 13 */
-  --text-caption: 0.75rem; /* under a photo, a time, 12 */
-  --text-label: 0.6875rem; /* the smallest: a label over a group, 11 */
-  /* Line heights on whole pixels (2026-12-10, style-audit half-pixel on /vehicles): the inherited 1.5
-     gave 22.5 / 19.5 / 16.5 and pushed everything below half a pixel off the grid. Rounded down by
-     half a pixel; a leading-* class still wins. */
+  /* Type: the text styles, named as Apple's Dynamic Type (Brooks 2026-12-17: "Eén letterschaal", picture
+     /mnt/project-files/type-scale/letterschaal-v5.png, plan in type-scale/plan.md). Six styles + one Display.
+     Phone / Mac pixels (the Mac override is the media block at the foot of this file):
+       large-title  34 / 34   a page's title, a big head
+       title        22 / 20   a block's head, every bold line from 18 to 22 (Mac 20 = today's head and toolbar title, Brooks 2026-12-17)
+       body         17 / 15   running text and rows
+       subheadline  15 / 13   secondary lines, notes
+       footnote     13 / 12   under a photo, a time
+       caption      12 / 11   the smallest: a label over a group
+       display      64        the customer shop's opening title on a Mac, apple.com/store's "Store" (Brooks 2026-11-25)
+     Text is the system font, SF Pro (font-sans); numbers, codes and prices are Plex Mono (font-mono); Taurus only in
+     the logo. A page writes text-body, never text-[15px]. Size and line height; weight stays with the page (font-*),
+     a leading-* class still wins. The Mac keeps nearly today's sizes on purpose (Brooks 2026-12-17: Apple's 13 pt
+     body is too small for this web app; our window title is 22 bold, Apple's is 13). */
+  --text-display: 4rem;
+  --text-large-title: 2.125rem; /* 34 */
+  --text-large-title--line-height: 2.5625rem; /* 41 */
+  --text-title: 1.375rem; /* 22 */
+  --text-title--line-height: 1.75rem; /* 28 */
+  --text-body: 1.0625rem; /* 17 */
   --text-body--line-height: 1.375rem; /* 22 */
-  --text-small--line-height: 1.1875rem; /* 19 */
-  --text-label--line-height: 1rem; /* 16 */
+  --text-subheadline: 0.9375rem; /* 15 */
+  --text-subheadline--line-height: 1.25rem; /* 20 */
+  --text-footnote: 0.8125rem; /* 13 */
+  --text-footnote--line-height: 1.125rem; /* 18 */
+  --text-caption: 0.75rem; /* 12 */
+  --text-caption--line-height: 1rem; /* 16 */
 
   /* Width: the one reading and form column, 560 (Brooks 2026-11-10). Class
      max-w-column (FORM_COLUMN in ui/frame.ts). CI own-width counts a width
@@ -100,6 +107,8 @@
   --container-sheet: 32.5rem; /* 520, a narrow column, a popup body */
   --container-wide: 47.5rem; /* 760, a wide column */
   --container-page: 68.75rem; /* 1100, a whole page on the Mac */
+  --container-frame: 96rem; /* 1536, the page frame of both shells (FRAME) */
+  --container-shell: 112.5rem; /* 1800, the whole window: sidebar + frame */
   /* Two such columns side by side with a 2rem gap (FORM_TWO_COLUMNS, Brooks 2026-12-10). Class max-w-columns. */
   --container-columns: 72rem;
   /* The paper she reads and signs on screen, an A4 page wide (794): her costing sheet and her selling contract
@@ -119,6 +128,8 @@
      Checked live by scripts/live-check/style-audit.mjs (odd-curve). */
   --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-fade: ease;
+  /* spring: only the switch's knob, which springs a little past its place (button behaviour 5, Brooks ja 2026-12-16). */
+  --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -129,12 +140,16 @@
   --ui-inspector-w: 440px;
   /* Layers, low to high. A menu that drops from the toolbar sits above every sheet and panel (Brooks 2026-12-10:
      the + menu hid behind the parts sheet), below a confirm dialog. Use the var, never a number of its own. */
+  --z-field-list: 20; /* a list under its field (FieldList): over the page, under the bars, as content is */
   --z-chrome: 40;
   --z-inspector: 50;
   --z-sheet: 60;
   --z-menu: 70; /* menus and popovers out of a bar or a sheet: the tabs' + menu */
   --z-dialog: 100;
   --z-feedback: 110;
+  /* The one Menu (chat/hold-menu.tsx MenuPopover): open only while it is used and gone before any dialog it starts,
+     so it stands over a full-screen layer (dialog level) and over the feedback tab on the edge (Brooks 2026-12-11). */
+  --z-popover: 115;
   --z-feedback-panel: 120;
   --z-busy: 200;
 }
@@ -171,4 +186,22 @@
   /* 26, a card of rows (iOS 26 Settings); the same token as the rows thread's (#1538). */
   --radius-group: 1.625rem;
   --radius-4xl: var(--radius-group);
+  /* 36 and 52, an iPhone home-screen folder: closed on Apps/Reach, opened (Brooks 2026-11-21). */
+  /* 1, a swatch strip's corner: as it was before the fold. */
+  --radius-hairline: 0.0625rem;
+  --radius-folder: 2.25rem;
+  --radius-folder-open: 3.25rem;
+}
+
+/* The Mac sizes of the type styles (Brooks 2026-12-17): nearly today's, page title 34 and head 22 as on the phone.
+   Unlayered, so it wins over the @theme values above; the condition is DESKTOP_MEDIA (md:). */
+@media (width >= 48rem) and (height >= 500px) {
+  :root {
+    --text-title: 1.25rem; /* 20 */
+    --text-body: 0.9375rem; /* 15 */
+    --text-subheadline: 0.8125rem; /* 13 */
+    --text-subheadline--line-height: 1.1875rem; /* 19 */
+    --text-footnote: 0.75rem; /* 12 */
+    --text-caption: 0.6875rem; /* 11 */
+  }
 }
