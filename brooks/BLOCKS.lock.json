@@ -11,6 +11,7 @@
     ".claude/skills/emil-choreograph/SKILL.md": "698e1b976d487cef2a67429e947d875be62e0679033da63b7a0d6f6e99dccc1e",
     ".claude/skills/emil-pick-ui-library/SKILL.md": "0ff22f4434c983f1d127f4ea3b0a4e8813463a7b4b78d1d91d3cb58a8e9ed44a",
     ".claude/skills/emil-review-animations/SKILL.md": "dd400f9ce00a6dfd94dd43d2fa2a3bc38605c80af6911a266495df89b17ac954",
-    "scripts/check-blocks.mjs": "5c3dd327bd2cb3c27c2391449661983eefd80f8a69a9ee0dafc223b63a6b7c71"
+    "scripts/check-blocks.mjs": "5c3dd327bd2cb3c27c2391449661983eefd80f8a69a9ee0dafc223b63a6b7c71",
+    "scripts/check-colours.mjs": "e450ab04deee02e3ecfbd94b193d41d5a333e958cefbe9700761e8ce0dbffb99"
   }
 }
