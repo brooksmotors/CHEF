@@ -179,7 +179,7 @@ function bubble(m, animate = true) {
     let saved = null;
     const save = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
     if (d.recipe?.ingredients?.length) {
-      const b = document.createElement("button"); b.className = "btn small primary"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
+      const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
       b.onclick = async () => {
         b.disabled = true;
         try { servingsSheet(await save()); } catch (ex) { toast(ex.message); }
@@ -187,7 +187,7 @@ function bubble(m, animate = true) {
       };
       acts.append(b);
     } else if (d.shopping?.length) {
-      const b = document.createElement("button"); b.className = "btn small primary"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
+      const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
       b.onclick = async () => {
         b.disabled = true;
         try { state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } }); refreshBadge(); toast("Op de boodschappenlijst ✓", { action: "Bekijk", run: () => go("#/boodschappen") }); b.innerHTML = `${icon("check")}Op de lijst`; }
@@ -196,7 +196,7 @@ function bubble(m, animate = true) {
       acts.append(b);
     }
     if (d.recipe) {
-      const b = document.createElement("button"); b.className = "btn small"; b.innerHTML = `${icon("book")}Bewaar recept`;
+      const b = document.createElement("button"); b.className = "btn btn-accent btn-sm"; b.innerHTML = `${icon("book")}Bewaar recept`;
       b.onclick = async () => {
         b.disabled = true;
         try { const r = await save(); toast("In jullie receptenboek ✓"); b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${r.id}`); }

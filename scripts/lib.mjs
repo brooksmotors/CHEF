@@ -37,5 +37,8 @@ for (let at = css.indexOf(MEDIA); at >= 0; at = css.indexOf(MEDIA, at)) {
   at += next.length;
 }
 css = css.replaceAll("/*dark*/", "@");
-return css;
+// Gedeelde knoppen/badges/velden (brooks-kit.css) + eigen brug vooraan: de eigen CSS komt erna en wint bij gelijke naam.
+// De donkere stand van de kit gaat eruit: die staat in Chefs eigen CSS (systeem + data-theme).
+const kit = fs.readFileSync("brooks/brooks-kit.css", "utf8").replace(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.force-light\) \{[^}]*\}\s*\}/, "");
+return kit + "\n" + fs.readFileSync("kit-bridge.css", "utf8") + "\n" + css;
 }

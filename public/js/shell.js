@@ -18,7 +18,7 @@ export const back = () => { current = trail.pop() || "#/recepten"; dispatchEvent
 
 const badgeHtml = () => {
   const open = new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size; // same thing from two dishes is one row
-  return open ? `<span class="badge" aria-label="${open} nog te halen">${open}</span>` : "";
+  return open ? `<span class="tab-count" aria-label="${open} nog te halen">${open}</span>` : "";
 };
 
 /** Update the number on the shopping tab without redrawing the page. */

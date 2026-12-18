@@ -101,7 +101,7 @@ h1, h2, h3, p { margin: 0; }
 .tab svg { width: 24px; height: 24px; }
 .tab[aria-current="page"] { color: var(--accent); background: var(--fill); }
 .tab:active { transform: scale(0.94); }
-.badge {
+.tab-count {
   position: absolute; top: 4px; left: calc(50% + 6px);
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-lg, 8px);
   background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center;
@@ -119,7 +119,7 @@ h1, h2, h3, p { margin: 0; }
   .tab { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 10px; height: 36px; padding: 0 10px; border-radius: var(--radius-lg,8px); font-size: 15px; font-weight: 500; color: var(--ink); }
   .tab svg { width: 20px; height: 20px; color: var(--accent); }
   .tab[aria-current="page"] { background: var(--fill-strong); color: var(--ink); }
-  .badge { position: static; margin-left: auto; }
+  .tab-count { position: static; margin-left: auto; }
   .main { padding-bottom: 48px; width: 100%; min-width: 0; }
 }
 
@@ -160,18 +160,8 @@ h1, h2, h3, p { margin: 0; }
 @keyframes pop { 40% { transform: scale(1.35); } }
 
 /* ---------- Buttons ---------- */
-.btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  min-height: var(--hit); padding: 0 20px; border-radius: 980px; border: 0; cursor: pointer;
-  font-weight: 600; font-size: 17px; background: var(--fill); color: var(--accent); white-space: nowrap;
-  transition: transform 100ms ease-out, opacity 120ms;
-}
-.btn:active { transform: scale(0.97); }
-.btn[disabled] { opacity: 0.4; pointer-events: none; }
-.btn.primary { background: var(--accent); color: #fff; }
-.btn.danger { color: var(--danger); }
+/* Knop = kit (.btn .btn-primary|accent|danger|sm uit brooks-kit.css). Hier alleen layout en Chefs eigen glazen knop. */
 .btn.block { width: 100%; }
-.btn.small { min-height: 36px; padding: 0 14px; font-size: 15px; }
 .btn.glassy { background: rgba(30, 30, 32, 0.42); color: #fff; -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .btn svg { width: 20px; height: 20px; flex: none; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -337,7 +327,7 @@ button.row:active { background: var(--fill); }
 .btn.timer.running { background: var(--accent); color: #fff; }
 .cook-nav { display: flex; gap: 10px; padding: 10px var(--gutter) 12px; max-width: var(--container-wide, 760px); width: 100%; margin: 0 auto; }
 .cook-nav .btn { flex: 1; min-height: 54px; }
-.cook-nav .btn.primary { flex: 2; }
+.cook-nav .btn-primary { flex: 2; }
 .cook-ings {
   position: absolute; z-index: 2; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); max-height: 52%; overflow-y: auto;
   padding: 16px; border-radius: var(--r-lg); background: var(--glass-thick); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
@@ -383,7 +373,7 @@ body.cooking #timer-root { left: 0; bottom: auto; top: calc(var(--st) + 84px); }
 .chef-card-head strong { display: block; }
 .chef-card-head span { font-size: 13px; color: var(--stone); letter-spacing: 0; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.chef-card .btn:not(.primary) { background: var(--card); }
+.chef-card .btn-accent { background: var(--card); }
 .typing { display: inline-flex; gap: 5px; padding: 6px 2px; }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: 0.35; animation: blink 1.2s infinite; }
 .typing i:nth-child(2) { animation-delay: 0.2s; } .typing i:nth-child(3) { animation-delay: 0.4s; }
@@ -444,15 +434,11 @@ button.check:active { transform: scale(0.85); }
 @media (pointer: coarse) { .item .x { display: none; } }
 
 /* ---------- Forms ---------- */
-.field { display: block; margin-bottom: 14px; }
-.field > span { display: block; font-size: 13px; color: var(--stone); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; }
-.field input, .field textarea, .field select {
-  width: 100%; min-height: var(--hit); padding: 10px 14px; border-radius: var(--radius-card, 14px);
-  border: 0; background: var(--card); box-shadow: inset 0 0 0 0.5px var(--line); outline: none;
-}
-.field textarea { resize: vertical; min-height: 96px; line-height: 1.45; display: block; }
-.field input:focus, .field textarea:focus, .field select:focus { box-shadow: inset 0 0 0 2px var(--accent); }
-.field small { display: block; color: var(--stone); font-size: 13px; margin: 6px 4px 0; letter-spacing: 0; }
+.fieldrow { display: block; margin-bottom: 14px; }
+.fieldrow > span { display: block; font-size: 13px; color: var(--stone); margin: 0 4px 6px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 500; }
+/* Het invoerveld zelf is de kit-.field (brooks-kit.css); hier alleen het label eromheen. */
+.fieldrow textarea { resize: vertical; min-height: 96px; line-height: 1.45; display: block; }
+.fieldrow small { display: block; color: var(--stone); font-size: 13px; margin: 6px 4px 0; letter-spacing: 0; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .saved { color: var(--stone); font-size: 15px; min-width: 80px; text-align: right; padding-right: 8px; }
 .error { color: var(--danger); font-size: 15px; margin: 0 4px 8px; }
@@ -519,7 +505,7 @@ button.check:active { transform: scale(0.85); }
 .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: var(--radius-tile, 18px); box-shadow: var(--shadow-float); }
 .login h1 { font-size: 34px; letter-spacing: -0.024em; line-height: 1.1; margin-bottom: 6px; }
 .login p { color: var(--stone); margin-bottom: 26px; }
-.login .field { text-align: left; }
+.login .fieldrow { text-align: left; }
 
 /* ---------- Toast + offline note ---------- */
 #toast {
