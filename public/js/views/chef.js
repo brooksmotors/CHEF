@@ -29,6 +29,24 @@ const plainText = (t) => t.replace(/\*\*/g, "").replace(/^#{1,4}\s+/gm, "").repl
 let readAloud = true;
 try { readAloud = localStorage.getItem("rb_read_aloud") !== "0"; } catch { /* default on */ }
 
+/** Reads a chef answer aloud in the system's Dutch voice. False when this device has none. */
+export function speak(text, onEnd = () => {}) {
+  const ss = synth(), voice = dutchVoice();
+  if (!ss || !voice) return false;
+  try {
+    ss.cancel();
+    const parts = plainText(text).split(/(?<=[.!?:])\s+|\n+/).map((p) => p.trim()).filter(Boolean).slice(0, 60);
+    parts.forEach((part, i) => {
+      const u = new SpeechSynthesisUtterance(part); u.lang = voice.lang; u.voice = voice;
+      if (i === parts.length - 1) u.onend = u.onerror = onEnd;
+      ss.speak(u);
+    });
+    return true;
+  } catch { return false; /* silent is fine */ }
+}
+export const stopSpeaking = () => { try { synth()?.cancel(); } catch { /* fine */ } };
+export const wantsAloud = () => readAloud;
+
 let talkSession = null; // the hands-free conversation, if one is running
 export const stopTalking = () => talkSession?.stop();
 
@@ -88,19 +106,7 @@ export async function renderChef() {
     const t = heard.trim(); if (!t) return;
     heard = ""; ta.value = t; submit();
   };
-  const say = (text) => {
-    const ss = synth(), voice = dutchVoice();
-    if (!talk || !readAloud || !ss || !voice) return;
-    try {
-      ss.cancel();
-      const parts = plainText(text).split(/(?<=[.!?:])\s+|\n+/).map((p) => p.trim()).filter(Boolean).slice(0, 60);
-      parts.forEach((part, i) => {
-        const u = new SpeechSynthesisUtterance(part); u.lang = voice.lang; u.voice = voice;
-        if (i === parts.length - 1) u.onend = u.onerror = () => { muteUntil = Date.now() + 700; };
-        ss.speak(u);
-      });
-    } catch { /* silent is fine */ }
-  };
+  const say = (text) => { if (talk && readAloud) speak(text, () => { muteUntil = Date.now() + 700; }); };
   function startTalk(started = false) {
     if (talk || !d) return;
     talk = true; heard = "";

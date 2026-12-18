@@ -350,6 +350,77 @@ export async function chefTurn({ message, recipeId = null, photo = null, onText 
   return answer;
 }
 
+/** What a proposal changes, worked out here from the two versions (never taken from the chef's own words). */
+export function recipeChanges(a, b) {
+  const out = [], key = (i) => i.name.trim().toLowerCase(), amt = (i) => ingToLine({ ...i, name: "", note: "" }).trim() || "naar smaak";
+  const old = new Map(a.ingredients.map((i) => [key(i), i])), now = new Map(b.ingredients.map((i) => [key(i), i]));
+  for (const i of b.ingredients) {
+    const o = old.get(key(i));
+    if (!o) out.push({ what: i.name, from: "", to: amt(i), kind: "nieuw" });
+    else if (amt(o) !== amt(i) || (o.note || "") !== (i.note || "")) out.push({ what: i.name, from: [amt(o), o.note].filter(Boolean).join(", "), to: [amt(i), i.note].filter(Boolean).join(", "), kind: "anders" });
+  }
+  for (const i of a.ingredients) if (!now.has(key(i))) out.push({ what: i.name, from: amt(i), to: "", kind: "weg" });
+  const n = Math.max(a.steps.length, b.steps.length);
+  for (let i = 0; i < n; i++) {
+    const o = a.steps[i], s = b.steps[i];
+    if (o === s) continue;
+    out.push({ what: `Stap ${i + 1}`, from: o || "", to: s || "", kind: !o ? "nieuw" : !s ? "weg" : "anders", step: true });
+  }
+  if (a.minutes !== b.minutes && b.minutes) out.push({ what: "Totale tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min`, kind: "anders" });
+  if (a.servings !== b.servings) out.push({ what: "Voor", from: String(a.servings), to: String(b.servings), kind: "anders" });
+  return out;
+}
+
+/**
+ * While cooking: a question gets a short answer; a remark about the dish ("te zout",
+ * "moet langer") gets a proposal to change the recipe. Nothing is saved here: the cook
+ * says yes first (applyProposal). This talk is separate from the chef's own chat.
+ */
+export async function cookTurn({ recipeId, step = 0, servings = 0, message, history = [], onText = () => {} }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const r = needRecipe(recipeId);
+  const text = String(message || "").trim().slice(0, 2000);
+  if (!text) throw fail("Typ of zeg iets.");
+  const intro = [
+    RULES,
+    `Iemand staat NU te koken met dit recept uit hun eigen boek en zegt of vraagt iets, vaak ingesproken met vieze handen. Antwoord in hooguit drie korte zinnen, zoals je tegen iemand aan het fornuis praat. Geen opsommingen, geen inleiding.\n- Is het een vraag (iets vervangen, hoe lang nog, hoe zie ik dat het gaar is, wat als ik X niet heb): geef direct het antwoord voor dit recept en deze stap. Geen JSON.\n- Is het een opmerking over het recept zelf, iets dat de volgende keer beter moet (te zout, moet langer garen, te veel knoflook, een stap klopt niet of ontbreekt): zeg eerst in één zin wat ze nu nog kunnen doen om het te redden, als dat kan. Stel daarna voor hoe het recept verandert.\n- Vragen ze zelf om het recept te veranderen: doe dat als voorstel.\n- Weet je niet zeker wat ze bedoelen: vraag één ding terug, zonder voorstel.\nJe past het recept nooit zelf aan; de kok zegt eerst ja op je voorstel.`,
+    `Vorm van je antwoord: eerst gewone tekst. Alleen bij een voorstel sluit je af met een regel met exact ${MARK} en daarna alleen één JSON-object: het HELE recept met de wijziging erin, in deze vorm: ${RECIPE_SHAPE}. Verander alleen wat nodig is en laat elke andere regel letterlijk staan (zelfde titel, zelfde aantal personen, zelfde verhaal). Schrijf niets na de JSON. Zonder voorstel laat je de regel met ${MARK} helemaal weg.`,
+    me.name ? `Je praat nu met ${me.name}.` : "",
+    me.notes ? `Goed om te weten over dit huishouden (door henzelf opgeschreven):\n${me.notes}` : "",
+    `Het recept:\n\n${fullRecipe(r)}`,
+    `Ze zijn nu bij ${step >= r.steps.length ? "het einde: het gerecht is klaar" : `stap ${step + 1} van ${r.steps.length}`}${servings && servings !== r.servings ? ` en koken voor ${servings} in plaats van ${r.servings}` : ""}.`,
+  ].filter(Boolean).join("\n\n");
+  const past = history.slice(-12).filter((m) => m.role === "user" || m.role === "assistant").map((m) => ({ role: m.role, content: m.content }));
+  while (past.length && past[0].role !== "user") past.shift();
+  let raw;
+  try {
+    ({ text: raw } = await sample([{ role: "user", content: intro }, ...past, { role: "user", content: text }], { cache: false, onText: ({ text: t }) => { const v = visibleReply(t); if (v) onText(v); } }));
+  } catch (e) { throw aiError(e); }
+  const [reply, tail] = raw.split(MARK);
+  const d = tail ? looseJson(tail) : null;
+  let proposal = null;
+  if (d && (d.ingredients?.length || d.steps?.length)) {
+    const next = { ...cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...d }), story: r.story, source_url: r.source_url };
+    const changes = recipeChanges(r, next);
+    if (changes.length) proposal = { recipe: next, changes };
+  }
+  return { role: "assistant", content: reply.trim() || (proposal ? "Dit zou ik aanpassen." : "Zeg het nog eens?"), proposal };
+}
+
+/** The cook said yes: the recipe gets the proposed version; photo, stars and log stay. Returns the old one for "Zet terug". */
+async function applyProposal({ id, recipe }) {
+  const r = needRecipe(id);
+  const before = docOf(r);
+  const v = cleanRecipe({ ...recipe, source_url: r.source_url });
+  if (!v.ingredients.length && !v.steps.length) throw fail("Dit voorstel is leeg.", 400);
+  return { recipe: await saveRecipe(r.id, { ...before, ...v, source_url: r.source_url, updated_at: sqlNow() }), before };
+}
+/** "Zet terug": the version from before the proposal. */
+async function restoreRecipe({ id, before }) {
+  const r = needRecipe(id);
+  return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe(before), source_url: r.source_url, updated_at: sqlNow() });
+}
+
 // ---------- the calls the screens make (same paths as the hosted version) ----------
 export async function api(path, opts = {}) {
   const method = opts.method || (opts.json !== undefined ? "POST" : "GET");
@@ -468,6 +539,8 @@ export async function api(path, opts = {}) {
   if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept"), source: String(form?.get("source") || "") });
   if (p === "/api/variant") return variant(body);
   if (p === "/api/adjust") return adjust(body);
+  if (p === "/api/adjust/apply") return applyProposal(body);
+  if (p === "/api/adjust/restore") return restoreRecipe(body);
   if (p === "/api/discover") return discover(body);
   if (p === "/api/discover/recipe") return writeRecipe(body);
   if (p === "/api/chat" && method === "GET") {
