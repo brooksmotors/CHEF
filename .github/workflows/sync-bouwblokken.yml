@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with: { repository: brooksmotors/ai-rules, token: '${{ secrets.AI_RULES_TOKEN }}', path: .ai-rules }
-      - run: bash scripts/sync-bouwblokken.sh .ai-rules
+      - run: node .ai-rules/bouwblokken/consumer/apply.mjs .
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: rm -rf .ai-rules
