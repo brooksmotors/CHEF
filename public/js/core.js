@@ -1,4 +1,5 @@
 // Small shared toolkit: DOM helpers, state, API calls, icons, toast.
+import "../../brooks/brooks-icons.js"; // zet globalThis.brooksIcon + BROOKS_ICONS
 export const $ = (sel, el = document) => el.querySelector(sel);
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 export const app = $("#app");
@@ -49,7 +50,17 @@ const I = {
   speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.4M19 13a10 10 0 0 0-5-2.7M2 9.5A15 15 0 0 1 6.5 6.6M22 9.5a15 15 0 0 0-11-4"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
 };
-export const icon = (n, label, filled = false) =>
+// Gedeelde getekende iconen (brooks/brooks-icons.js, uit ai-rules) waar Chef er een heeft; de rest (keuken, offline) blijft eigen tekening.
+const SHARED = {"book": "Book", "cart": "Cart", "plus": "Plus", "back": "ChevronLeft", "next": "ChevronRight", "more": "Ellipsis", "heart": "Heart", "star": "Star", "search": "Search", "mic": "Mic", "check": "Check", "x": "Close", "clock": "Clock", "timer": "Timer", "pin": "MapPin", "photo": "ImageIcon", "camera": "Camera", "pencil": "Pencil", "trash": "Trash", "share": "Share", "sparkle": "Sparkles", "sun": "Sun", "link": "LinkIcon", "play": "Play", "list": "ListIcon", "person": "UserIcon", "logout": "LogOut", "wave": "Waveform"};
+export const icon = (n, label, filled = false) => {
+  const shared = SHARED[n];
+  if (shared && !filled && globalThis.BROOKS_ICONS[shared]) {
+    const svg = globalThis.brooksIcon(shared, { size: 24 });
+    return label ? svg.replace('aria-hidden="true"', `role="img" aria-label="${label}"`) : svg;
+  }
+  return ownIcon(n, label, filled);
+};
+const ownIcon = (n, label, filled = false) =>
   `<svg viewBox="0 0 24 24" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${I[n]}</svg>`;
 
 import { momentOf } from "./moments.js";
