@@ -1,0 +1,26 @@
+# Daily: pull newest Brooks measures + skills from ai-rules/bouwblokken and open a PR when they changed.
+# Needs secret AI_RULES_TOKEN (fine-grained PAT: read ai-rules; write contents + pull requests here).
+name: sync-bouwblokken
+on:
+  schedule: [{ cron: '17 5 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write, pull-requests: write }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { repository: brooksmotors/ai-rules, token: '${{ secrets.AI_RULES_TOKEN }}', path: .ai-rules }
+      - run: bash scripts/sync-bouwblokken.sh .ai-rules
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: rm -rf .ai-rules
+      - run: npm ci && npm run build && npm run build:artifact
+      - uses: peter-evans/create-pull-request@v6
+        with:
+          token: '${{ secrets.AI_RULES_TOKEN }}'
+          branch: bot/bouwblokken
+          title: 'Bouwblokken bijwerken vanuit ai-rules'
+          commit-message: 'Bouwblokken bijwerken vanuit ai-rules'
+          body: 'Automatisch: nieuwste maten en skills uit ai-rules/bouwblokken.'
