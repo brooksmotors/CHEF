@@ -1,1 +1,30 @@
-{"kit":"brooks/brooks-kit.css"}
+{
+ "kit": "brooks/brooks-kit.css",
+ "colours": {
+  "files": [
+   "public/app.css",
+   "public/index.html",
+   "public/feedback.js",
+   "scripts/build-web.mjs",
+   "scripts/build-artifact.mjs",
+   "kit-bridge.css",
+   "public/js/backend.js",
+   "public/js/core.js",
+   "public/js/flags.js",
+   "public/js/hosted.js",
+   "public/js/ingredients.js",
+   "public/js/logo.js",
+   "public/js/moments.js",
+   "public/js/motion.js",
+   "public/js/shell.js",
+   "public/js/timers.js",
+   "public/js/ui.js",
+   "public/js/views/chef.js",
+   "public/js/views/cook.js",
+   "public/js/views/list.js",
+   "public/js/views/recipe.js",
+   "public/js/views/shopping.js"
+  ],
+  "baseline": "brooks/colours-baseline.json"
+ }
+}
