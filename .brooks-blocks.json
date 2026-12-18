@@ -26,5 +26,38 @@
    "public/js/views/shopping.js"
   ],
   "baseline": "brooks/colours-baseline.json"
+ },
+ "icons": {
+  "file": "brooks/brooks-icons.js",
+  "names": [
+   "Book",
+   "Camera",
+   "Cart",
+   "Check",
+   "ChevronLeft",
+   "ChevronRight",
+   "Clock",
+   "Close",
+   "Ellipsis",
+   "Heart",
+   "ImageIcon",
+   "LinkIcon",
+   "ListIcon",
+   "LogOut",
+   "MapPin",
+   "Mic",
+   "Pencil",
+   "Play",
+   "Plus",
+   "Search",
+   "Share",
+   "Sparkles",
+   "Star",
+   "Sun",
+   "Timer",
+   "Trash",
+   "UserIcon",
+   "Waveform"
+  ]
  }
 }
