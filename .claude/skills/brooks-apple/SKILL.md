@@ -8,6 +8,8 @@ description: "Our own layer on top of Emil Kowalski's design skills (copied into
 > One door: `docs/agents/apple-way.md`. Brooks, 2026-12-03: "Is het niet beter om zijn skills te gebruiken, die hij
 > elke keer update, en daarnaast nog een eigen soort skill te hebben met onze eigen versie en eigen dingen?"
 
+> **Before a new screen or behaviour (Brooks 2026-12-18):** read the short HIG summary of its pattern in `docs/agents/hig/<name>.md` and reuse the block it names; open the real Apple page only when the summary lacks the case or is over 6 months old.
+
 ## How the layers work
 
 1. **Emil's skills are the base and are never edited here.** His skills are copied into `.claude/skills/emil-*`

@@ -1,8 +1,9 @@
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 537848e509b7527da587abcf916908117ce3c52d.
+   packages/design-system/src (tokens.css + components.css) at app commit d3e52f07b4b8c242e5398c992ee5f3f5771a1ed4.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
-   .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active) */
+   .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
+   .steps-segments|line|list  .metro  [data-tap]  .choice-box  .bubble.me|them  .chat-bar  .send-capsule  .chat-chip  (plain twins, scripts/plain-extras.css; examples: plain/brooks-kit-examples.html) */
 
 /* Brooks Motors design tokens — the palette, the radius scale and the two font
    stacks, split out of styles.css on 2026-08-21.
@@ -142,6 +143,18 @@ textarea {
      ButtonLink in the design system (and in every design built from it)
      renders underlined while production doesn't. */
   text-decoration: none;
+}
+/* Looks 36 high, presses 44 (Apple's touch minimum): an invisible hit area that grows only where the button is shorter. */
+.btn {
+  position: relative;
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  top: min(0px, calc((100% - 44px) / 2));
+  bottom: min(0px, calc((100% - 44px) / 2));
+  left: min(0px, calc((100% - 44px) / 2));
+  right: min(0px, calc((100% - 44px) / 2));
 }
 .btn:disabled {
   opacity: 0.5;
@@ -463,3 +476,453 @@ input[type="radio"] {
   color: var(--stone);
   pointer-events: none;
 }
+/* ---- Plain twins of the app's React-only blocks (Steps, Timeline/metro, TapArea, ChoiceBox) ----
+   Source of truth: brooks-motors-app src/app/ui/steps.tsx, tap-area.tsx, choice-tiles.tsx (ChoiceBox),
+   (app)/vehicles/[id]/service-timeline.tsx (Bar). Same measures and colours; if the app block changes, change this file
+   (bouwblokken/scripts/plain-extras.css) in the same sync. Examples: plain/brooks-kit-examples.html.
+   Classes: .steps-segments .steps-line .steps-list (> li.is-done|is-now, .turn-hers|.turn-ours)  .metro (> .metro-row)
+   [data-tap]  .choice-box[aria-checked]  .round-btn .phone-top .hand-bar .gside .mac-bar (page shell) */
+
+/* Steps: --step-now is blue while we are busy, orange when it is her turn (.turn-hers). */
+.steps-segments, .steps-list { list-style: none; margin: 0; padding: 0; }
+.steps-segments { display: flex; gap: 3px; --step-now: var(--brick); }
+.steps-list, .steps-line { --step-now: var(--brick); }
+.turn-hers { --step-now: var(--warning); }
+.steps-segments > li { flex: 1 1 0; min-width: 0; }
+.steps-segments .step-bar { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 9999px; background: var(--sunken); }
+.steps-segments .is-done .step-bar { background: var(--success); }
+.steps-segments .is-now .step-bar::after { content: ""; position: absolute; inset: 0 50% 0 0; border-radius: 9999px; background: var(--step-now); }
+.steps-segments .step-name { display: block; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--stone); }
+.steps-segments .is-done .step-name { color: var(--success-text); }
+.steps-segments .is-now .step-name { font-weight: 600; color: var(--step-now); }
+.steps-segments button { display: block; width: 100%; padding: 8px 0; margin: -8px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+
+/* Line: one white capsule, the bar, "2 of 5", ONE button at the end. --steps = number of steps, --along = 0..1 filled. */
+.steps-line { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 9999px; background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 1px 3px rgb(0 0 0 / 0.06); }
+.steps-line .step-track { position: relative; flex: 1 1 0; min-width: 0; height: 4px; border-radius: 9999px; --seg: calc(100% / var(--steps, 5)); background: repeating-linear-gradient(90deg, var(--line) 0 calc(var(--seg) - 3px), transparent calc(var(--seg) - 3px) var(--seg)); }
+.steps-line .step-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--along, 0) * 100%); border-radius: 9999px; background: var(--step-now); }
+.steps-line .step-count { flex: none; font-size: 0.8125rem; color: var(--stone); }
+.steps-note { margin: 6px 14px 0; font-size: 0.8125rem; color: var(--stone); }
+
+/* List: the steps under each other on a 2px rail; the open one holds its line and its one button. */
+.steps-list > li { position: relative; display: flex; gap: 14px; padding-bottom: 16px; }
+.steps-list > li:last-child { padding-bottom: 0; }
+.steps-list > li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--sep); }
+.steps-list > li.is-done:not(:last-child)::before { background: var(--success); }
+.steps-list .step-dot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); font-size: 0.9375rem; font-weight: 600; color: var(--stone); }
+.steps-list .is-done .step-dot { background: var(--success); box-shadow: none; color: #fff; }
+.steps-list .is-now .step-dot { background: var(--step-now); box-shadow: none; color: #fff; }
+.steps-list .step-body { flex: 1 1 0; min-width: 0; padding-top: 3px; font-size: 1.0625rem; line-height: 1.25; color: var(--stone); }
+.steps-list .is-done .step-body { color: var(--ink); }
+.steps-list .is-now .step-body { font-weight: 600; color: var(--ink); }
+.steps-list .step-says { margin: 2px 0 0; font-weight: 400; color: var(--stone); }
+
+/* Metro: the service line. One thick bar (18px, round at both ends) per visit, a white dot per stop, a thin white
+   line inside it. Set --metro per visit (the app uses the kind's colour); .is-past dims it; .is-now = Vandaag. */
+.metro { --metro: var(--brick); }
+.metro-row { position: relative; display: grid; grid-template-columns: 44px 22px minmax(0, 1fr); min-height: 44px; }
+.metro-row .metro-bar { position: relative; }
+.metro-row .metro-bar::before { content: ""; position: absolute; left: 2px; width: 18px; top: 0; bottom: 0; background: var(--metro); }
+.metro-row.is-first .metro-bar::before { top: 11px; border-radius: 9px 9px 0 0; }
+.metro-row.is-last .metro-bar::before { bottom: auto; height: 32px; border-radius: 0 0 9px 9px; }
+.metro-row.is-first.is-last .metro-bar::before { border-radius: 9px; }
+.metro-row .metro-bar::after { content: ""; position: absolute; left: 7.5px; top: 18px; width: 7px; height: 7px; border-radius: 9999px; background: #fff; box-shadow: 0 0 2px rgb(0 0 0 / 0.35); }
+.metro-row .metro-stop { min-width: 0; padding: 10px 0 10px 10px; font-size: 0.9375rem; line-height: 1.3; color: var(--ink); }
+.metro-row .metro-stop small { display: block; font-size: 0.8125rem; color: var(--stone); }
+.metro-row.is-past .metro-bar::before { filter: brightness(0.55); }
+.metro-row.is-wait .metro-bar::before { background: var(--warning); }
+/* An unfolded work order: its round icon (.metro-badge, 32) stays ON the line as the head, the bar runs on down through
+   the tasks, and the head row sticks (.is-head) while they scroll. */
+.metro-row.is-head { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+.metro-row.is-head .metro-bar::before { top: 22px; bottom: 0; border-radius: 0; }
+.metro-row.is-head .metro-bar::after { display: none; }
+.metro-badge { position: absolute; left: -5px; top: 6px; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; background: var(--metro); color: #fff; }
+.metro-badge svg { width: 16px; height: 16px; }
+
+/* TapArea: a whole row or chip answers a press like a button (the real button or link stays INSIDE it). */
+[data-tap]:active { opacity: 0.7; transition: none; }
+
+/* ChoiceBox: one choice as a tile with a line round it; a hairline off, the accent edge when chosen (drawn inside,
+   so it never jumps a pixel). advice = dashed accent edge ("our advice"). Put role="radio" + aria-checked on it. */
+.choice-box { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius-tile, 18px); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 0.15s; }
+.choice-box[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--brick); }
+.choice-box.is-advice:not([aria-checked="true"]) { box-shadow: none; outline: 1.5px dashed var(--brick); outline-offset: -1.5px; }
+.choice-box[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+
+/* Canvas page (CanvasStage / MapFrame in the app): the whole window is one surface (map, drawing, 3D), with a few
+   things standing on it. .canvas = the surface; .canvas-map fills it; .canvas-panel = ONE glass card (left, 340px) on a
+   Mac and a bottom sheet on a phone; .canvas-controls = round glass buttons in a corner; .canvas-legend = a small strip
+   at the foot. Everything on it is glass, nothing scrolls except the panel body. */
+.canvas { position: relative; height: 100dvh; overflow: hidden; background: var(--paper, #fff); color: var(--ink); }
+.canvas-map { position: absolute; inset: 0; }
+.canvas-panel, .canvas-controls, .canvas-legend { position: absolute; z-index: 2; background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(24px) saturate(110%); backdrop-filter: blur(24px) saturate(110%); border: 1px solid var(--line); box-shadow: 0 8px 28px rgb(0 0 0 / 0.14); }
+.canvas-panel { left: 12px; top: 12px; width: 340px; max-height: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-tile, 18px); }
+.canvas-panel > .canvas-panel-body { min-height: 0; flex: 1; overflow-y: auto; padding: 0 14px 24px; }
+.canvas-controls { right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 9999px; }
+.canvas-legend { left: 12px; bottom: 12px; padding: 6px 12px; border-radius: 9999px; font-size: 0.8125rem; }
+@media (max-width: 47.99rem) {
+  .canvas-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46%; border-radius: var(--radius-tile, 18px) var(--radius-tile, 18px) 0 0; }
+  .canvas-legend { bottom: calc(46% + 8px); }
+}
+/* Canvas v3: panel sizes, info as plain text (no glass), zoom shown only while the pointer is on the canvas (Mac). */
+.canvas-panel[data-size="narrow"] { width: 280px; } .canvas-panel[data-size="wide"] { width: 440px; }
+.canvas-info { position: absolute; z-index: 2; bottom: 12px; font-size: 0.8125rem; font-weight: 600; pointer-events: none; text-shadow: 0 0 3px var(--paper, #fff), 0 0 6px var(--paper, #fff); }
+.canvas-info[data-side="right"] { right: 12px; bottom: 32px; } .canvas-info[data-side="left"] { left: 12px; }
+@media (hover: hover) { .canvas .canvas-zoom { opacity: 0; transition: opacity 0.2s; } .canvas:hover .canvas-zoom { opacity: 1; } }
+/* ---- Page shell (twin of AppShell: round buttons, phone top bar, bottom HandBar, Mac sidebar + bar) ----
+   Source: ui/round.ts (ROUND), (app)/hand-bar.tsx + globals.css .hand-bar/.hand-tab, .gside/.gside-row, .glass-btn,
+   .material-glass. Search is .search-field (kit, above). Phone below 48rem or 500px high, Mac above.
+   Classes: .round-btn .round-nav|bar|plain|accent  .phone-top  .hand-bar > .hand-tab[.hand-tab-on]  .app-shell > .gside + .app-main  .mac-bar
+   Differences from the app: the word under a sign is typed (the app sets Brooks's own hand letters); the picked
+   plate does not slide (the app animates it with JS, 520 ms). Glass needs something behind it to show. */
+:root {
+  --material-glass-bg: rgb(255 255 255 / 0.44);
+  --material-glass-blur: blur(14px) saturate(190%) brightness(1.05);
+  --material-glass-shadow-small: inset 1px 1px 0.5px -0.25px rgb(255 255 255 / 0.95), inset -1px -1px 0.5px -0.25px rgb(255 255 255 / 0.6), 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 2px 10px rgb(0 0 0 / 0.1);
+  --bar-btn: var(--material-glass-bg);
+  --bar-btn-grey: rgb(118 118 128 / 0.16);
+  --bar-picked: #dedee3;
+  --bar-top: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    --material-glass-bg: rgb(60 60 64 / 0.6);
+    --material-glass-blur: blur(14px) saturate(180%);
+    --material-glass-shadow-small: inset 0 0 0 0.5px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 10px rgb(0 0 0 / 0.3);
+    --bar-btn-grey: rgb(118 118 128 / 0.32);
+    --bar-picked: #0c0c0e;
+  }
+}
+
+/* Round button: label it (aria-label), the glyph inside is decoration. */
+.round-btn { display: grid; flex: none; place-items: center; padding: 0; border: 0; border-radius: 9999px; color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; transition: opacity 0.15s; }
+.round-btn:active, a.round-btn[data-round-link]:active { opacity: 0.6; transition: none; }
+.round-btn svg { width: 22px; height: 22px; }
+.round-nav { width: 44px; height: 44px; background: var(--bar-btn); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); }
+.round-nav svg { width: 30px; height: 30px; transform: translateX(-1.5px); }
+.round-bar { width: 40px; height: 40px; background: var(--bar-btn); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); }
+.round-plain { width: 36px; height: 36px; background: var(--sunken); }
+.round-accent { width: 36px; height: 36px; background: var(--brick); color: #fff; }
+
+/* Phone: top bar (back, title, buttons) and the bottom HandBar. */
+.phone-top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: var(--bar-top) 12px 8px; }
+.phone-top h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.375rem; line-height: 2.75rem; font-weight: 700; letter-spacing: -0.01em; }
+.hand-bar { --hand-tab: var(--ink); --hand-ink: var(--bar-picked); --hand-ink-text: var(--brick); position: relative; display: flex; align-items: center; width: 100%; max-width: 420px; height: 62px; margin: 0 auto; padding: 0 4px; border-radius: 22px; background: var(--material-glass-bg); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); }
+.hand-tab { position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 54px; padding: 0 2px; border: 0; border-radius: 18px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--hand-tab); font: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color 0.2s ease; }
+.hand-tab-on { background: var(--hand-ink); color: var(--hand-ink-text); }
+.hand-tab-sign { display: grid; place-items: center; transition: transform 0.12s cubic-bezier(0.32, 0.72, 0, 1); }
+.hand-tab:active .hand-tab-sign { transform: scale(0.88); }
+.hand-tab-sign svg { width: 25px; height: 25px; }
+.hand-tab-word { font-size: 9px; font-weight: 500; line-height: 1; }
+@media (width >= 48rem) and (height >= 500px) { .phone-top, .hand-bar { display: none; } }
+
+/* Mac: sidebar (184 wide, 60 as a rail with data-rail="1") beside the page, and the page's bar. */
+.mac-bar, .gside { display: none; }
+@media (width >= 48rem) and (height >= 500px) {
+  .app-shell { --sidebar-w: 184px; display: flex; gap: 8px; min-height: 100vh; padding: 8px; box-sizing: border-box; }
+  .app-shell[data-rail="1"] { --sidebar-w: 60px; }
+  .app-main { flex: 1 1 0; min-width: 0; }
+  .gside { display: block; flex: none; align-self: flex-start; position: sticky; top: 8px; box-sizing: border-box; width: var(--sidebar-w); padding: 8px; border-radius: var(--radius-tile, 18px); background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 20px -8px rgb(0 0 0 / 0.16); transition: width 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .gside-row { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-lg, 8px); background: none; font: inherit; font-size: 13px; line-height: 1; color: var(--ink); white-space: nowrap; text-decoration: none; cursor: pointer; }
+  .gside-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .gside-row[aria-current="page"] { background: color-mix(in srgb, var(--ink) 8%, transparent); font-weight: 500; }
+  .gside-row > svg { width: 16px; height: 16px; flex: none; color: var(--brick); }
+  .app-shell[data-rail="1"] .gside-label { display: none; }
+  .mac-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; }
+  .mac-bar h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 600; }
+  .mac-bar .round-btn { width: 32px; height: 32px; background: var(--bar-btn-grey); color: var(--stone); }
+}
+
+/* ---- Chat kit (twins of ui/chat-kit.tsx ChatBubble, ChatBar, BarButton, SendCapsule, ChatChip and chat/list-row.tsx) ----
+   Source: globals.css .bubble / .chat-bar / .chat-bar-btn / .send-capsule / .chat-chip, chat/list-row.tsx (ChatListRow).
+   Markup: <div class="bubble me|them [more] [bubble-lg]" data-way="whatsapp|mail|instagram|facebook"> (parent: flex column;
+   `more` = another bubble of the same side follows, so no tail)  <form class="chat-bar"><button class="chat-bar-btn"> <textarea
+   class="chat-bar-field"> <button class="send-capsule" data-way=... [data-round]>  <button class="chat-chip" [data-quiet]>
+   <a class="list-row [is-open]"><span class="row-avatar">A</span><span class="row-body"><span class="row-top"><b class="row-title">
+   <span class="row-time [is-open|is-late]"> <span class="row-bottom"><span class="row-line"> <span class="row-badge [is-late]">.
+   Differences from the app: no voice wave, no Kees glow, no plus menu (those stay in the app). */
+.bubble { max-width: 82%; padding: 8px 14px; border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale, 1)); font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
+.bubble.me { align-self: flex-end; max-width: 75%; background: var(--brick); color: #fff; border-bottom-right-radius: var(--radius-lg, 8px); }
+.bubble.them { align-self: flex-start; max-width: 78%; background: var(--sunken); color: var(--ink); border-bottom-left-radius: var(--radius-lg, 8px); }
+.bubble.bubble-lg { max-width: 85%; padding: 8px 13px; font-size: 17px; line-height: 1.32; }
+.bubble.me:not(.more), .bubble.them:not(.more) { position: relative; }
+.bubble.me:not(.more)::after, .bubble.them:not(.more)::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 18px; background: inherit; pointer-events: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%; }
+.bubble.me:not(.more)::after { right: -6px; }
+.bubble.them:not(.more)::after { left: -6px; transform: scaleX(-1); }
+.bubble.me:not(.more) { border-bottom-right-radius: 0; }
+.bubble.them:not(.more) { border-bottom-left-radius: 0; }
+.bubble.me[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+.bubble.me[data-way="mail"] { background: color-mix(in srgb, var(--brick) 16%, var(--card)); color: var(--ink); }
+.bubble.me[data-way="instagram"], .send-capsule[data-way="instagram"]:not(:disabled) { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+.bubble.me[data-way="instagram"]::after { background: #8134af; }
+.bubble.me[data-way="facebook"], .send-capsule[data-way="facebook"]:not(:disabled) { background: #1877f2; }
+
+/* Typing bar: a pill 52 high, 38 round buttons, words and buttons on one centre line; it grows upward. */
+.chat-bar { display: flex; align-items: flex-end; gap: 6px; min-height: 52px; padding: 7px; border-radius: 26px; background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgb(0 0 0 / 0.09); }
+.chat-bar .chat-bar-field, .chat-bar .chat-bar-field:focus { display: block; flex: 1; min-width: 0; min-height: 38px; max-height: 170px; margin: 0; padding: 8px 6px; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; resize: none; font: inherit; font-size: 17px; line-height: 22px; color: var(--ink); }
+.chat-bar .chat-bar-field::placeholder { color: var(--stone); }
+.chat-bar-btn { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--sunken); color: var(--stone); cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
+.chat-bar-btn:active:not(:disabled) { transform: scale(0.94); }
+.chat-bar-btn:disabled { opacity: 0.4; }
+.chat-bar-btn[data-tone="guido"] { background: var(--success-fill, #1d7a35); color: #fff; }
+.chat-bar-btn[data-tone="lit"] { background: var(--brick); color: #fff; }
+.chat-bar-btn[data-tone="danger"] { background: var(--danger); color: #fff; }
+
+/* Send: a capsule that names the channel in its colour; round (data-round) with only the arrow inside the app. */
+.send-capsule { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; height: 38px; padding: 0 12px 0 14px; border: 0; border-radius: var(--radius-tile, 18px); background: var(--brick); color: #fff; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
+.send-capsule[data-round] { width: 38px; padding: 0; }
+.send-capsule[data-tone="guido"] { background: var(--success-fill, #1d7a35); }
+.send-capsule:active:not(:disabled) { transform: scale(0.95); }
+.send-capsule[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+.send-capsule:disabled { background: var(--sunken); color: var(--stone); cursor: default; }
+
+/* Chip: a one-tap quick action above the field; data-quiet = the grey "Done". */
+.chat-chip { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: var(--clay-soft, color-mix(in srgb, var(--brick) 12%, transparent)); color: var(--brick-text, var(--brick)); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform 100ms ease-out; }
+.chat-chip[data-quiet] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 0.5px var(--sep); }
+.chat-chip:active { transform: scale(0.97); }
+
+/* List row: 72 high, round picture of 48, name + time, line + count; hairline from the text to the edge above every
+   row but the first. What waits: time and count in blue, red after an hour (.is-late). Full width on a phone. */
+.list-row { position: relative; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 var(--spacing-gutter, 16px); color: var(--ink); text-decoration: none; }
+.list-row + .list-row::before { content: ""; position: absolute; top: 0; right: 0; left: 76px; border-top: 1px solid var(--sep); }
+.list-row .row-avatar { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 9999px; background: var(--sunken); background-size: cover; background-position: center; font-size: 1.0625rem; font-weight: 600; }
+.list-row .row-body { flex: 1 1 0; min-width: 0; }
+.list-row .row-top, .list-row .row-bottom { display: flex; gap: 8px; min-width: 0; }
+.list-row .row-top { align-items: baseline; }
+.list-row .row-bottom { align-items: center; margin-top: 2px; }
+.list-row .row-title, .list-row .row-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; }
+.list-row .row-title { font-weight: 600; color: var(--ink); }
+.list-row .row-line { color: var(--stone); }
+.list-row .row-time { flex: none; font-size: 0.9375rem; color: var(--stone); }
+.list-row .row-time.is-open { font-weight: 600; color: var(--brick); }
+.list-row .row-time.is-late { font-weight: 600; color: var(--danger); }
+.list-row .row-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--brick); color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.list-row .row-badge.is-late { background: var(--danger-fill, var(--danger)); }
+@media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 14px 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } .list-row + .list-row::before { left: 72px; } }
+/* ---- Chat twins (verbatim from the app's globals.css; do not edit, change the app) ---- */
+:root { --color-stone-brand: var(--stone); --brick-text: var(--brick); --panel-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09); }
+/* Chat bubble shape. .me sends brick and right, .them sits sunken and left. */
+.bubble {
+  max-width: 82%;
+  border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale));
+  padding: 8px 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+/* One bubble shape in every chat: the corner at the writer's side is tight (chat kit, 2026-11-25). */
+.bubble.me {
+  align-self: flex-end;
+  background: var(--brick);
+  color: #fff;
+  max-width: 75%;
+  border-bottom-right-radius: var(--radius-lg);
+}
+.bubble.them {
+  align-self: flex-start;
+  background: var(--sunken);
+  color: var(--ink);
+  max-width: 78%;
+  border-bottom-left-radius: var(--radius-lg);
+}
+/* Kees's and the Blueprint mail's bubble stay at the sketch's size: 17px, padding 13, 85% wide (ChatBubble large). */
+.bubble.bubble-lg { max-width: 85%; padding: 8px 13px; font-size: 17px; line-height: 1.32; }
+/* The tail (Brooks 2026-12-04: "een armpje, dat je ziet dat die van rechts komt of van links komt"), as in Messages:
+   on the last bubble of a run, at the writer's side, in the bubble's own colour (mask, so every colour and theme fits).
+   The tail stops at the bubble's edge and its 6px corner, so a see-through bubble colour never doubles. */
+.bubble.me:not(.more):not(.vm), .bubble.them:not(.more):not(.vm) { position: relative; }
+.bubble.me:not(.more):not(.vm)::after, .bubble.them:not(.more):not(.vm)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 18px;
+  background: inherit;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+  pointer-events: none;
+}
+.bubble.me:not(.more):not(.vm)::after { right: -6px; }
+.bubble.them:not(.more):not(.vm)::after { left: -6px; transform: scaleX(-1); }
+/* The tail fills the corner it grows from: a rounded corner under it left a thin white sliver (Brooks 2026-12-18, "dat witte lijntje"). */
+.bubble.me:not(.more):not(.vm) { border-bottom-right-radius: 0; }
+.bubble.them:not(.more):not(.vm) { border-bottom-left-radius: 0; }
+
+/* A note on a paper or a sheet: the old bubble box (width, padding, size), never a message bubble. */
+.paper-note {
+  max-width: 82%;
+  border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale));
+  padding: 8px 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+/* Chat kit: the one typing bar. A pill 52 high; it grows upward, buttons stay at the foot. */
+.chat-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 52px;
+  padding: 7px;
+  border-radius: 26px;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09);
+}
+/* One line of words is as high as the buttons, so both share the centre line. */
+.chat-bar .chat-bar-field, .chat-bar .chat-bar-field:focus {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  max-height: 170px;
+  margin: 0;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  resize: none;
+  font-size: 17px;
+  line-height: 22px;
+  color: var(--ink);
+}
+.chat-bar .chat-bar-field::placeholder { color: var(--color-stone-brand); }
+/* Kees listens: the words take the whole first row, the voice wave, Kees and Send the second (voice-wave.tsx). */
+.dictating-row { flex-wrap: wrap; row-gap: 2px; }
+.dictating-row > .dictating-field { flex: 1 0 100%; order: -1; }
+.voice-wave { display: block; height: 38px; color: var(--color-stone-brand); }
+/* Kees listens: the words still being heard show grey, drawn over the field (chat/ui/heard-words.tsx). */
+.chat-bar .chat-bar-field[data-heard] { color: transparent; caret-color: var(--ink); }
+.chat-bar .chat-heard { position: absolute; inset: 0; pointer-events: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+/* A thing linked with @ in Kees's field: a pale blue token; the shadow pads it without moving a letter (link-picker.tsx). */
+.chat-bar .kees-token { color: var(--brick-text); background: color-mix(in srgb, var(--brick) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brick) 16%, transparent); border-radius: 5px; }
+/* Kees listens or writes: the bar wears a soft green glow that breathes. */
+.chat-bar[data-guido] {
+  animation: guido-glow 1.8s ease-in-out infinite;
+}
+@keyframes guido-glow {
+  0%, 100% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--success-fill) 70%, transparent), 0 0 0 0 color-mix(in srgb, var(--success-fill) 30%, transparent), 0 6px 22px rgba(0, 0, 0, 0.09); }
+  50% { box-shadow: 0 0 0 1.5px var(--success-fill), 0 0 0 7px color-mix(in srgb, var(--success-fill) 14%, transparent), 0 6px 22px rgba(0, 0, 0, 0.09); }
+}
+/* What the plus opens: a black list that rises out of the plus. Black in light and dark, so it stands out. */
+.plus-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 5px;
+  border-radius: var(--radius-tile);
+  background: #1c1c1e;
+  color: #fff;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.28);
+  transform-origin: 22px 100%;
+  animation: plus-rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+.plus-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 14px 0 12px;
+  border-radius: 15px;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  color: #fff;
+}
+.plus-menu-row:active:not(:disabled), .plus-menu-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.plus-menu-row:disabled { opacity: 0.4; }
+@keyframes plus-rise { from { opacity: 0; transform: translateY(10px) scale(0.6); } to { opacity: 1; transform: none; } }
+/* Chat kit: a round button in the bar. */
+.chat-bar-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--sunken);
+  color: var(--color-stone-brand);
+  transition: transform 100ms ease-out, background 150ms;
+}
+.chat-bar-btn:active:not(:disabled) { transform: scale(0.94); }
+.chat-bar-btn:disabled { opacity: 0.4; }
+.chat-bar-btn[data-tone="guido"] { background: var(--success-fill); color: #fff; }
+/* Kees listens: no button around him, Kees in ink at the end of the voice wave, which walks out of his lines
+   (Brooks 2026-12-04: "Het hoeft dan ook geen rond knopje meer te zijn"); the press area stays 38px. */
+.chat-bar-btn[data-listening] { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; filter: none; color: var(--ink); margin-left: -9px; }
+/* While he listens Kees's lines go softly from his lamp's ink into the voice wave's grey, line by line, so the
+   wave reads as coming out of him (Brooks 2026-12-04: "laat de zwarte kleur voorzichtig overgaan in dat grijzige"). */
+.kees-line { stroke: color-mix(in oklab, var(--ink) 60%, var(--color-stone-brand)); }
+.kees-line-0 { stroke: color-mix(in oklab, var(--ink) 88%, var(--color-stone-brand)); }
+.kees-line-1 { stroke: color-mix(in oklab, var(--ink) 74%, var(--color-stone-brand)); }
+/* Kees lies down a quarter turn as he listens; with reduced motion he is simply turned. */
+.kees-turn { transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1); }
+@media (prefers-reduced-motion: reduce) { .kees-turn { transition: none; } }
+.chat-bar-btn[data-tone="lit"] { background: var(--brick); color: #fff; }
+.chat-bar-btn[data-tone="danger"] { background: var(--danger); color: #fff; }
+/* Chat kit: Send. A capsule naming the channel in its colour; round with only the arrow inside the app. */
+.send-capsule {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 12px 0 14px;
+  border-radius: var(--radius-tile);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--brick);
+  transition: transform 100ms ease-out, background 150ms;
+}
+.send-capsule[data-round] { width: 38px; padding: 0; }
+.send-capsule[data-tone="guido"] { background: var(--success-fill); }
+.send-capsule:active:not(:disabled) { transform: scale(0.95); }
+/* WhatsApp's own green, with dark words so they stay readable. */
+.send-capsule[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+/* Nothing to send: flat and quiet. */
+.send-capsule:disabled {
+  background: var(--sunken);
+  color: var(--color-stone-brand);
+}
+/* Chat kit: ONE bubble (.bubble me|them, ChatBubble in ui/chat-kit.tsx); ours takes the channel colour when it is told the way. */
+.bubble.me[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+/* Ours by mail is not in her app: a soft tint, so it never looks like the app's own blue (Brooks 2026-12-10). */
+.bubble.me[data-way="mail"] { background: color-mix(in srgb, var(--brick) 16%, var(--card)); color: var(--ink); }
+/* Chat kit: Instagram and Facebook wear their own colours on Send and on our bubbles. */
+.send-capsule[data-way="instagram"]:not(:disabled),
+.bubble.me[data-way="instagram"] {
+  background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af);
+}
+/* The tail takes the gradient's last colour, where it meets the bubble. */
+.bubble.me[data-way="instagram"]::after { background: #8134af; }
+.send-capsule[data-way="facebook"]:not(:disabled),
+.bubble.me[data-way="facebook"] {
+  background: #1877f2;
+}
+/* Chat kit: a one-tap quick action above the field, a tinted capsule (grey for Done). */
+.chat-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--clay-soft);
+  color: var(--brick-text);
+  transition: transform 100ms ease-out;
+}
+.chat-chip[data-quiet] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 0.5px var(--sep); }
+.chat-chip:active { transform: scale(0.97); }
+.chat-time { font-size: 11px; color: var(--stone); margin: -2px 6px 4px; }
+.chat-time.me { align-self: flex-end; }
+.chat-time.them { align-self: flex-start; }
