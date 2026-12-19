@@ -5,6 +5,7 @@
 // Step 2 needs a token (AI_RULES_TOKEN or GH_TOKEN); without one it only warns, so fork PRs are not blocked.
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -37,6 +38,12 @@ else {
       bad++;
     }
   } catch (e) { console.warn(`check-blocks: could not read ai-rules (${e instanceof Error ? e.message : String(e)}), skipped the 'up to date' check`); }
+}
+// Shell ratchet (own nav/sidebar/tab bar only go down), run here so every app's CI already covers it.
+for (const c of ["check-shell", "check-tokens"]) {
+  if (!existsSync(path.join(ROOT, `scripts/${c}.mjs`))) continue;
+  const r = spawnSync(process.execPath, [path.join(ROOT, `scripts/${c}.mjs`)], { cwd: ROOT, stdio: "inherit" });
+  if (r.status) bad++;
 }
 if (!bad) console.log(`check-blocks: ok (kit ${lock.appCommit.slice(0, 8)}, ${Object.keys(lock.files).length} files)`);
 process.exit(bad ? 1 : 0);
