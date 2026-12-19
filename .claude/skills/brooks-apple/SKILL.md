@@ -8,6 +8,8 @@ description: "Our own layer on top of Emil Kowalski's design skills (copied into
 > One door: `docs/agents/apple-way.md`. Brooks, 2026-12-03: "Is het niet beter om zijn skills te gebruiken, die hij
 > elke keer update, en daarnaast nog een eigen soort skill te hebben met onze eigen versie en eigen dingen?"
 
+> **Before a new screen or behaviour (Brooks 2026-12-18):** read the short HIG summary of its pattern in `docs/agents/hig/<name>.md` and reuse the block it names; open the real Apple page only when the summary lacks the case or is over 6 months old.
+
 ## How the layers work
 
 1. **Emil's skills are the base and are never edited here.** His skills are copied into `.claude/skills/emil-*`
@@ -48,7 +50,7 @@ Pixelpin (no paid account), show them next to the sketch, and say what we take o
 | Respect the text-size setting (Dynamic Type) | Zoom is locked app-wide; reading lists have their own text size buttons | Brooks, 2026-10-15 |
 | Confirmation only for irreversible actions | Same, and deleting an order still asks (the parts on it go too) | Claude, 2026-10-27, told to Brooks |
 
-The other choices (euro after the amount, the blue picked row on the Mac, chips on one line, compact chat rows,
+The other choices (euro before the amount, the blue picked row on the Mac, chips on one line, compact chat rows,
 44 press area without a 44 row, no AI line) differ from Apple, not from Emil: they
 are in `docs/agents/apple-way.md` part 3. The picture of all of them side by side is
 `docs/agents/emil-vs-brooks.html`.
