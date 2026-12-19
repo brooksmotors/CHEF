@@ -1,3 +1,4 @@
+// @ts-nocheck: plain JS twin, apps that typecheck .js (brooks-cad) must not fail on it
 /* Brooks formats, plain JS (twin of brooks-motors-app src/lib/format.ts). Hand-written; ai-rules check-twins.mjs
    hashes the app source, so a change there goes red until this file follows. Works as a script (global brooksFormat),
    CommonJS and ESM-by-bundler. One place for money, dates, plates and VINs: never build them by hand in an app.

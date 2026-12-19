@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// @ts-nocheck: plain script, apps that typecheck .mjs (brooks-cad) must not fail on it
 // Euro-sign ratchet (Brooks 2026-12-19: "euro teken ervoor graag", everywhere). Copied into an app by consumer/apply.mjs when
 // the app has "format" in .brooks-blocks.json:
 //   { "format": { "file": "brooks/brooks-format.js", "files": ["index.html", "src/app.js"], "baseline": "brooks/format-baseline.json" } }
