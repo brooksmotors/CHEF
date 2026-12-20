@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- STARTER SCREEN of the plain kit: the Brooks web-app look in one page. Copy this file, keep every kit class, change only the words,
+     rows and data. Mac window frame (icon strip, top row, page card) with a settings-style page (grey ground, label + white group of rows) + Kees (chat) at the right; phone: bars below 48rem. For a chat page use .split-list (chats) + .split-main (.thread-head + conversation) like the app /chat.
+     Link order: brooks-measures.css, brooks-kit.css, then the project's own thin glue. Never restyle a kit class; the only own CSS is the
+     layout glue below (marked). Examples of single blocks: brooks-kit-examples.html; shell only: brooks-kit-shell-example.html. -->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brooks kit, starter screen</title>
+<link rel="stylesheet" href="brooks-measures.css"><link rel="stylesheet" href="brooks-kit.css">
+<style>
+/* layout glue (own, layout only: no colours, no sizes of kit pieces) */
+body { margin: 0; font: 17px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; background: var(--paper); color: var(--ink); }
+.app-main { box-sizing: border-box; padding-bottom: 90px; }
+.stage-row { flex: 1 1 0; display: flex; min-height: 0; min-width: 0; }
+.set-ground { flex: 1 1 0; min-width: 0; }
+.kees { display: flex; flex: none; flex-direction: column; gap: 4px; box-sizing: border-box; width: 24rem; min-width: 0; min-height: 0; padding: 0 16px 16px; border-left: 1px solid var(--sep); }
+.kees-log { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 4px; padding: 12px 0 6px; }
+.dock { position: fixed; left: 12px; right: 12px; bottom: 12px; }
+@media (width >= 48rem) and (height >= 500px) { .dock { display: none; } .app-main { padding-bottom: 0; } }
+@media (width < 48rem) { .stage-row { flex-direction: column; } .kees { width: auto; border-left: 0; } }
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+ <symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ <symbol id="dot" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.75"/></symbol>
+</defs></svg>
+
+<div class="app-shell" data-strip>
+  <aside class="gside gside-strip"><div class="strip-col"><nav class="strip-places" aria-label="Primary">
+    <a class="strip-row" href="#"><span class="strip-sign"><svg><use href="#dot"/></svg></span><span class="strip-label">Chat</span></a>
+    <a class="strip-row" href="#" data-on><span class="strip-sign"><svg><use href="#dot"/></svg></span><span class="strip-label">Printer</span></a>
+    <a class="strip-row" href="#"><span class="strip-sign"><svg><use href="#dot"/></svg></span><span class="strip-label">Filament</span></a>
+  </nav></div></aside>
+  <div class="app-toolbar">
+    <button class="glass-btn toolbar-nav" aria-label="Back"><svg><use href="#back"/></svg></button>
+    <h1 class="toolbar-title">Printer</h1>
+    <div class="toolbar-end"><button class="glass-btn is-text">Clear chat</button></div>
+  </div>
+  <main class="app-main">
+    <header class="phone-top"><h1>Printer</h1></header>
+    <div class="split">
+      <div class="split-main">
+        <div class="stage-row">
+          <div class="set-ground"><div class="set-page">
+            <h2 class="group-label">H2D</h2>
+            <div class="group">
+              <div class="set-row is-plain"><div class="set-text"><div class="set-title">Status</div></div><span class="set-value">Idle</span></div>
+              <div class="set-row is-plain"><div class="set-text"><div class="set-title">Nozzle / bed</div></div><span class="set-value">24° / 23°</span></div>
+              <div class="set-row is-plain"><button class="btn btn-primary">Refresh</button><span class="badge badge-success">Online</span></div>
+            </div>
+            <h2 class="group-label">AMS</h2>
+            <div class="group"><div class="set-body" style="display:grid;gap:8px">
+              <select class="field" aria-label="Slot 1"><option>Slot 1: TPU</option><option>Slot 1: empty</option></select>
+              <p class="notice notice-warning">Starting weight not filled in yet.</p>
+              <div class="segmented" role="tablist"><button class="is-active">Spool</button><button>Weight</button></div>
+              <label class="file-pick"><span>Choose a label photo</span><input type="file" accept="image/*"></label>
+            </div></div>
+          </div></div>
+          <aside class="kees" aria-label="Kees">
+            <div class="kees-log">
+              <div class="bubble bubble-lg me">Which filament for the exhaust tip?</div>
+              <div class="bubble bubble-lg them more">TPU is too soft there.</div>
+              <div class="bubble bubble-lg them">Take PETG-CF, 260 °C.</div>
+              <span class="chat-time them">09:20</span>
+            </div>
+            <form class="chat-bar" onsubmit="return false"><textarea class="chat-bar-field" rows="1" placeholder="Ask Kees" aria-label="Ask Kees"></textarea><button class="send-capsule" data-round aria-label="Send">↑</button></form>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<div class="dock"><nav class="hand-bar" aria-label="Primary"><a class="hand-tab hand-tab-on" href="#"><span class="hand-tab-sign"><svg><use href="#dot"/></svg></span><span class="hand-tab-word">Printer</span></a></nav></div>
