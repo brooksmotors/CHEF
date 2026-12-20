@@ -22,7 +22,7 @@ const baseFile = path.join(ROOT, baseRel);
 const SKIP = new Set(["node_modules", ".git", "brooks", "scripts", "docs", "dist", "build", ".next", ".claude", ".ai-rules", "coverage", "test", "tests", ...(cfg.skip ?? [])]);
 const lockFile = path.join(ROOT, all.lock || "brooks/BLOCKS.lock.json");
 const SHARED = new Set(existsSync(lockFile) ? Object.keys(JSON.parse(readFileSync(lockFile, "utf8")).files ?? {}) : []);
-const KIT = /\.(?:btn(?:-[\w-]+)?|field|bubble|chat-bar(?:-[\w-]+)?|chat-chip|chat-time|send-capsule|panel(?:-[\w-]+)?|badge(?:-[\w-]+)?|notice(?:-[\w-]+)?|segmented|section-label|round-btn|list-row|choice-box|steps-[\w-]+|metro(?:-[\w-]+)?|search-field|gside(?:-[\w-]+)?|hand-(?:bar|tab[\w-]*)|mac-bar|phone-top)(?![\w-])/g;
+const KIT = /\.(?:btn(?:-[\w-]+)?|field|bubble|chat-bar(?:-[\w-]+)?|chat-chip|chat-time|send-capsule|panel(?:-[\w-]+)?|badge(?:-[\w-]+)?|notice(?:-[\w-]+)?|segmented|section-label|round-btn|list-row|choice-box|steps-[\w-]+|metro(?:-[\w-]+)?|search-field|gside(?:-[\w-]+)?|hand-(?:bar|tab[\w-]*)|mac-bar|phone-top|strip-[\w-]+|glass-btn|toolbar-[\w-]+|search-pill|split-[\w-]+|thread-head|nav-item|nav-tile|group(?:-label)?|set-[\w-]+|file-pick(?:-[\w-]+)?)(?![\w-])/g;
 const NATIVE = /(?:^|[\s,>+~(])(?:textarea|select|input|button|form)(?![\w-])/g;
 const TWIN = /[.#](?:msg|card|me|them|chat-input|chat-form|send|ask)(?![\w-])/g;
 

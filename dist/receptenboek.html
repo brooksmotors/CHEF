@@ -2,10 +2,11 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <style>
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 537848e509b7527da587abcf916908117ce3c52d.
+   packages/design-system/src (tokens.css + components.css) at app commit ffaa7c2ad0c9801a04787554653f07fe328aaa56.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
-   .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active) */
+   .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
+   .steps-segments|line|list  .metro  [data-tap]  .choice-box  .bubble.me|them  .chat-bar  .send-capsule  .chat-chip .form-error[-box] --sp-N --system-*  (plain twins, scripts/plain-extras.css; examples: plain/brooks-kit-examples.html) */
 
 /* Brooks Motors design tokens — the palette, the radius scale and the two font
    stacks, split out of styles.css on 2026-08-21.
@@ -22,6 +23,9 @@
    and the build fails if they disagree. */
 
 :root {
+  /* Motion: same values as the app's ui/tokens.css. */
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 200ms;
   /* Measures from src/app/ui/tokens.css, for the standalone kit. */
   --spacing-btn-text: 2.25rem;
   --spacing-btn-text-small: 1.875rem;
@@ -114,7 +118,7 @@ textarea {
   line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s var(--ease-move);
   border: 1px solid transparent;
   /* ButtonLink renders `.btn` on an <a>, and anchors carry a UA-default
      underline. The real app never shows one because Tailwind's preflight
@@ -123,6 +127,18 @@ textarea {
      ButtonLink in the design system (and in every design built from it)
      renders underlined while production doesn't. */
   text-decoration: none;
+}
+/* Looks 36 high, presses 44 (Apple's touch minimum): an invisible hit area that grows only where the button is shorter. */
+.btn {
+  position: relative;
+}
+.btn::after {
+  content: "";
+  position: absolute;
+  top: min(0px, calc((100% - 44px) / 2));
+  bottom: min(0px, calc((100% - 44px) / 2));
+  left: min(0px, calc((100% - 44px) / 2));
+  right: min(0px, calc((100% - 44px) / 2));
 }
 .btn:disabled {
   opacity: 0.5;
@@ -212,7 +228,7 @@ input[type="radio"] {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 0, 0, 0.1);
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--dur-fast) var(--ease-move);
 }
 .switch-btn.is-on {
   background: var(--success);
@@ -372,7 +388,7 @@ input[type="radio"] {
   font-weight: 500;
   color: var(--ink);
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
   border: none;
   background: transparent;
 }
@@ -444,6 +460,767 @@ input[type="radio"] {
   color: var(--stone);
   pointer-events: none;
 }
+/* ---- Plain twins of the app's React-only blocks (Steps, Timeline/metro, TapArea, ChoiceBox) ----
+   Source of truth: brooks-motors-app src/app/ui/steps.tsx, tap-area.tsx, choice-tiles.tsx (ChoiceBox),
+   (app)/vehicles/[id]/service-timeline.tsx (Bar). Same measures and colours; if the app block changes, change this file
+   (bouwblokken/scripts/plain-extras.css) in the same sync. Examples: plain/brooks-kit-examples.html.
+   Classes: .steps-segments .steps-line .steps-list (> li.is-done|is-now, .turn-hers|.turn-ours)  .metro (> .metro-row)
+   [data-tap]  .choice-box[aria-checked]  .round-btn .phone-top .hand-bar .gside .mac-bar (page shell) */
+
+/* Steps: --step-now is blue while we are busy, orange when it is her turn (.turn-hers). */
+.steps-segments, .steps-list { list-style: none; margin: 0; padding: 0; }
+.steps-segments { display: flex; gap: 4px; --step-now: var(--brick); }
+.steps-list, .steps-line { --step-now: var(--brick); }
+.turn-hers { --step-now: var(--warning); }
+.steps-segments > li { flex: 1 1 0; min-width: 0; }
+.steps-segments .step-bar { position: relative; display: block; height: 6px; overflow: hidden; border-radius: 9999px; background: var(--sunken); }
+.steps-segments .is-done .step-bar { background: var(--success); }
+.steps-segments .is-now .step-bar::after { content: ""; position: absolute; inset: 0 50% 0 0; border-radius: 9999px; background: var(--step-now); }
+.steps-segments .step-name { display: block; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; line-height: 1.2; color: var(--stone); }
+.steps-segments .is-done .step-name { color: var(--success-text); }
+.steps-segments .is-now .step-name { font-weight: 600; color: var(--step-now); }
+.steps-segments button { display: block; width: 100%; padding: 8px 0; margin: -8px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+
+/* Line: one white capsule, the bar, "2 of 5", ONE button at the end. --steps = number of steps, --along = 0..1 filled. */
+.steps-line { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 9999px; background: var(--card); box-shadow: var(--shadow-raise, 0 2px 8px rgba(0, 0, 0, 0.25)); }
+.steps-line .step-track { position: relative; flex: 1 1 0; min-width: 0; height: 4px; border-radius: 9999px; --seg: calc(100% / var(--steps, 5)); background: repeating-linear-gradient(90deg, var(--line) 0 calc(var(--seg) - 3px), transparent calc(var(--seg) - 3px) var(--seg)); }
+.steps-line .step-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--along, 0) * 100%); border-radius: 9999px; background: var(--step-now); }
+.steps-line .step-count { flex: none; font-size: 0.8125rem; color: var(--stone); }
+.steps-note { margin: 6px 14px 0; font-size: 0.8125rem; color: var(--stone); }
+
+/* List: the steps under each other on a 2px rail; the open one holds its line and its one button. */
+.steps-list > li { position: relative; display: flex; gap: 14px; padding-bottom: 16px; }
+.steps-list > li:last-child { padding-bottom: 0; }
+.steps-list > li:not(:last-child)::before { content: ""; position: absolute; left: 13px; top: 32px; bottom: 4px; width: 2px; background: var(--sep); }
+.steps-list > li.is-done:not(:last-child)::before { background: var(--success); }
+.steps-list .step-dot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); font-size: 0.9375rem; font-weight: 600; color: var(--stone); }
+.steps-list .is-done .step-dot { background: var(--success); box-shadow: none; color: #fff; }
+.steps-list .is-now .step-dot { background: var(--step-now); box-shadow: none; color: #fff; }
+.steps-list .step-body { flex: 1 1 0; min-width: 0; padding-top: 4px; font-size: 1.0625rem; line-height: 1.25; color: var(--stone); }
+.steps-list .is-done .step-body { color: var(--ink); }
+.steps-list .is-now .step-body { font-weight: 600; color: var(--ink); }
+.steps-list .step-says { margin: 2px 0 0; font-weight: 400; color: var(--stone); }
+
+/* Metro: the service line. One thick bar (18px, round at both ends) per visit, a white dot per stop, a thin white
+   line inside it. Set --metro per visit (the app uses the kind's colour); .is-past dims it; .is-now = Vandaag. */
+.metro { --metro: var(--brick); }
+.metro-row { position: relative; display: grid; grid-template-columns: 44px 22px minmax(0, 1fr); min-height: 44px; }
+.metro-row .metro-bar { position: relative; }
+.metro-row .metro-bar::before { content: ""; position: absolute; left: 2px; width: 18px; top: 0; bottom: 0; background: var(--metro); }
+.metro-row.is-first .metro-bar::before { top: 11px; border-radius: 9px 9px 0 0; }
+.metro-row.is-last .metro-bar::before { bottom: auto; height: 32px; border-radius: 0 0 9px 9px; }
+.metro-row.is-first.is-last .metro-bar::before { border-radius: 9px; }
+.metro-row .metro-bar::after { content: ""; position: absolute; left: 7.5px; top: 18px; width: 7px; height: 7px; border-radius: 9999px; background: #fff; box-shadow: var(--shadow-lift, 0 1px 3px rgba(0, 0, 0, 0.2)); }
+.metro-row .metro-stop { min-width: 0; padding: 10px 0 10px 10px; font-size: 0.9375rem; line-height: 1.3; color: var(--ink); }
+.metro-row .metro-stop small { display: block; font-size: 0.8125rem; color: var(--stone); }
+.metro-row.is-past .metro-bar::before { filter: brightness(0.55); }
+.metro-row.is-wait .metro-bar::before { background: var(--warning); }
+/* An unfolded work order: its round icon (.metro-badge, 32) stays ON the line as the head, the bar runs on down through
+   the tasks, and the head row sticks (.is-head) while they scroll. */
+.metro-row.is-head { position: sticky; top: 0; z-index: 2; background: var(--paper); }
+.metro-row.is-head .metro-bar::before { top: 22px; bottom: 0; border-radius: 0; }
+.metro-row.is-head .metro-bar::after { display: none; }
+.metro-badge { position: absolute; left: -5px; top: 6px; z-index: 1; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9999px; background: var(--metro); color: #fff; }
+.metro-badge svg { width: 16px; height: 16px; }
+
+/* TapArea: a whole row or chip answers a press like a button (the real button or link stays INSIDE it). */
+[data-tap]:active { opacity: 0.7; transition: none; }
+
+/* ChoiceBox: one choice as a tile with a line round it; a hairline off, the accent edge when chosen (drawn inside,
+   so it never jumps a pixel). advice = dashed accent edge ("our advice"). Put role="radio" + aria-checked on it. */
+.choice-box { display: block; width: 100%; padding: 0; border: 0; border-radius: var(--radius-tile, 18px); background: var(--card); color: inherit; font: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: box-shadow 0.15s; }
+.choice-box[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--brick); }
+.choice-box.is-advice:not([aria-checked="true"]) { box-shadow: none; outline: 1.5px dashed var(--brick); outline-offset: -1.5px; }
+.choice-box[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+
+/* Canvas page (CanvasStage / MapFrame in the app): the whole window is one surface (map, drawing, 3D), with a few
+   things standing on it. .canvas = the surface; .canvas-map fills it; .canvas-panel = ONE glass card (left, 340px) on a
+   Mac and a bottom sheet on a phone; .canvas-controls = round glass buttons in a corner; .canvas-legend = a small strip
+   at the foot. Everything on it is glass, nothing scrolls except the panel body. */
+.canvas { position: relative; height: 100dvh; overflow: hidden; background: var(--paper, #fff); color: var(--ink); }
+.canvas-map { position: absolute; inset: 0; }
+.canvas-panel, .canvas-controls, .canvas-legend { position: absolute; z-index: 2; background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(24px) saturate(110%); backdrop-filter: blur(24px) saturate(110%); border: 1px solid var(--line); box-shadow: 0 8px 28px rgb(0 0 0 / 0.14); }
+.canvas-panel { left: 12px; top: 12px; width: 340px; max-height: calc(100% - 24px); display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-tile, 18px); }
+.canvas-panel > .canvas-panel-body { min-height: 0; flex: 1; overflow-y: auto; padding: 0 14px 24px; }
+.canvas-controls { right: 12px; top: 12px; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 9999px; }
+.canvas-legend { left: 12px; bottom: 12px; padding: 6px 12px; border-radius: 9999px; font-size: 0.8125rem; }
+@media (max-width: 47.99rem) {
+  .canvas-panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 46%; border-radius: var(--radius-tile, 18px) var(--radius-tile, 18px) 0 0; }
+  .canvas-legend { bottom: calc(46% + 8px); }
+}
+/* Canvas v3: panel sizes, info as plain text (no glass), zoom shown only while the pointer is on the canvas (Mac). */
+.canvas-panel[data-size="narrow"] { width: 280px; } .canvas-panel[data-size="wide"] { width: 440px; }
+.canvas-info { position: absolute; z-index: 2; bottom: 12px; font-size: 0.8125rem; font-weight: 600; pointer-events: none; text-shadow: 0 0 3px var(--paper, #fff), 0 0 6px var(--paper, #fff); }
+.canvas-info[data-side="right"] { right: 12px; bottom: 32px; } .canvas-info[data-side="left"] { left: 12px; }
+@media (hover: hover) { .canvas .canvas-zoom { opacity: 0; transition: opacity 0.2s; } .canvas:hover .canvas-zoom { opacity: 1; } }
+/* ---- Page shell (twin of AppShell: round buttons, phone top bar, bottom HandBar, Mac sidebar + bar) ----
+   Source: ui/round.ts (ROUND), (app)/hand-bar.tsx + globals.css .hand-bar/.hand-tab, .gside/.gside-row, .glass-btn,
+   .material-glass. Search is .search-field (kit, above). Phone below 48rem or 500px high, Mac above.
+   Classes: .round-btn .round-nav|bar|plain|accent  .phone-top  .hand-bar > .hand-tab[.hand-tab-on]  .app-shell > .gside + .app-main  .mac-bar
+   Differences from the app: the word under a sign is typed (the app sets Brooks's own hand letters); the picked
+   plate does not slide (the app animates it with JS, 520 ms). Glass needs something behind it to show. */
+:root {
+  --material-glass-bg: rgb(255 255 255 / 0.44);
+  --material-glass-blur: blur(14px) saturate(190%) brightness(1.05);
+  --material-glass-shadow-small: inset 1px 1px 0.5px -0.25px rgb(255 255 255 / 0.95), inset -1px -1px 0.5px -0.25px rgb(255 255 255 / 0.6), 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 2px 10px rgb(0 0 0 / 0.1);
+  --bar-btn: var(--material-glass-bg);
+  --bar-btn-grey: rgb(118 118 128 / 0.16);
+  --bar-picked: #dedee3;
+  --bar-top: 4px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    --material-glass-bg: rgb(60 60 64 / 0.6);
+    --material-glass-blur: blur(14px) saturate(180%);
+    --material-glass-shadow-small: inset 0 0 0 0.5px rgb(255 255 255 / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.22), 0 2px 10px rgb(0 0 0 / 0.3);
+    --bar-btn-grey: rgb(118 118 128 / 0.32);
+    --bar-picked: #0c0c0e;
+  }
+}
+
+/* Round button: label it (aria-label), the glyph inside is decoration. */
+.round-btn { display: grid; flex: none; place-items: center; padding: 0; border: 0; border-radius: 9999px; color: var(--ink); font: inherit; cursor: pointer; text-decoration: none; transition: opacity 0.15s; }
+.round-btn:active, a.round-btn[data-round-link]:active { opacity: 0.6; transition: none; }
+.round-btn svg { width: 22px; height: 22px; }
+.round-nav { width: 44px; height: 44px; background: var(--bar-btn); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); }
+.round-nav svg { width: 30px; height: 30px; transform: translateX(-1.5px); }
+.round-bar { width: 40px; height: 40px; background: var(--bar-btn); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); }
+.round-plain { width: 36px; height: 36px; background: var(--sunken); }
+.round-accent { width: 36px; height: 36px; background: var(--brick); color: #fff; }
+
+/* Phone: top bar (back, title, buttons) and the bottom HandBar. Tabs switch views of one page: the app marks them replace (nav rule 7a), so in plain pages use location.replace, no CSS change. */
+.phone-top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: var(--bar-top) 12px 8px; }
+.phone-top h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.375rem; line-height: 2.75rem; font-weight: 700; letter-spacing: -0.01em; }
+.hand-bar { --hand-tab: var(--ink); --hand-ink: var(--bar-picked); --hand-ink-text: var(--brick); position: relative; display: flex; align-items: center; width: 100%; max-width: 420px; height: 62px; margin: 0 auto; padding: 0 4px; border-radius: 22px; background: var(--material-glass-bg); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); }
+.hand-tab { position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 54px; padding: 0 2px; border: 0; border-radius: 18px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--hand-tab); font: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color 0.2s ease; }
+.hand-tab-on { background: var(--hand-ink); color: var(--hand-ink-text); }
+.hand-tab-sign { display: grid; place-items: center; transition: transform 0.12s var(--ease-move, cubic-bezier(0.32, 0.72, 0, 1)); }
+.hand-tab:active .hand-tab-sign { transform: scale(0.88); }
+.hand-tab-sign svg { width: 25px; height: 25px; }
+.hand-tab-word { font-size: 9px; font-weight: 500; line-height: 1; }
+@media (width >= 48rem) and (height >= 500px) { .phone-top, .hand-bar { display: none; } }
+
+/* Mac: sidebar (184 wide, 60 as a rail with data-rail="1") beside the page, and the page's bar. */
+.mac-bar, .gside { display: none; }
+@media (width >= 48rem) and (height >= 500px) {
+  .app-shell { --sidebar-w: 184px; display: flex; gap: 8px; min-height: 100vh; padding: 8px; box-sizing: border-box; }
+  .app-shell[data-rail="1"] { --sidebar-w: 60px; }
+  .app-main { flex: 1 1 0; min-width: 0; }
+  .gside { display: block; flex: none; align-self: flex-start; position: sticky; top: 8px; box-sizing: border-box; width: var(--sidebar-w); padding: 8px; border-radius: var(--radius-tile, 18px); background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 20px -8px rgb(0 0 0 / 0.16); transition: width 0.38s var(--ease-move, cubic-bezier(0.32, 0.72, 0, 1)); }
+  .gside-row { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-lg, 8px); background: none; font: inherit; font-size: 13px; line-height: 1; color: var(--ink); white-space: nowrap; text-decoration: none; cursor: pointer; }
+  .gside-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .gside-row[aria-current="page"] { background: color-mix(in srgb, var(--ink) 8%, transparent); font-weight: 500; }
+  .gside-row > svg { width: 16px; height: 16px; flex: none; color: var(--brick); }
+  .app-shell[data-rail="1"] .gside-label { display: none; }
+  .mac-bar { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 8px; }
+  .mac-bar h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; font-weight: 600; }
+  .mac-bar .round-btn { width: 32px; height: 32px; background: var(--bar-btn-grey); color: var(--stone); }
+}
+
+/* ---- Chat kit (twins of ui/chat-kit.tsx ChatBubble, ChatBar, BarButton, SendCapsule, ChatChip and chat/list-row.tsx) ----
+   Source: globals.css .bubble / .chat-bar / .chat-bar-btn / .send-capsule / .chat-chip, chat/list-row.tsx (ChatListRow).
+   Markup: <div class="bubble me|them [more] [bubble-lg]" data-way="whatsapp|mail|instagram|facebook"> (parent: flex column;
+   `more` = another bubble of the same side follows, so no tail)  <form class="chat-bar"><button class="chat-bar-btn"> <textarea
+   class="chat-bar-field"> <button class="send-capsule" data-way=... [data-round]>  <button class="chat-chip" [data-quiet]>
+   <a class="list-row [is-open]"><span class="row-avatar">A</span><span class="row-body"><span class="row-top"><b class="row-title">
+   <span class="row-time [is-open|is-late]"> <span class="row-bottom"><span class="row-line"> <span class="row-badge [is-late]">.
+   Differences from the app: no voice wave, no Kees glow, no plus menu (those stay in the app). */
+.bubble { max-width: 82%; padding: 8px 14px; border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale, 1)); font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
+.bubble.me { align-self: flex-end; max-width: 75%; background: var(--brick); color: #fff; border-bottom-right-radius: var(--radius-lg, 8px); }
+.bubble.them { align-self: flex-start; max-width: 78%; background: var(--sunken); color: var(--ink); border-bottom-left-radius: var(--radius-lg, 8px); }
+.bubble.bubble-lg { max-width: 85%; padding: 8px 13px; font-size: 17px; line-height: 1.32; }
+.bubble.me:not(.more), .bubble.them:not(.more) { position: relative; }
+.bubble.me:not(.more)::after, .bubble.them:not(.more)::after { content: ""; position: absolute; bottom: 0; width: 14px; height: 18px; background: inherit; pointer-events: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%; }
+.bubble.me:not(.more)::after { right: -6px; }
+.bubble.them:not(.more)::after { left: -6px; transform: scaleX(-1); }
+.bubble.me:not(.more) { border-bottom-right-radius: 0; }
+.bubble.them:not(.more) { border-bottom-left-radius: 0; }
+.bubble.me[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+.bubble.me[data-way="mail"] { background: color-mix(in srgb, var(--brick) 16%, var(--card)); color: var(--ink); }
+.bubble.me[data-way="instagram"], .send-capsule[data-way="instagram"]:not(:disabled) { background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af); }
+.bubble.me[data-way="instagram"]::after { background: #8134af; }
+.bubble.me[data-way="facebook"], .send-capsule[data-way="facebook"]:not(:disabled) { background: #1877f2; }
+
+/* Typing bar: a pill 52 high, 38 round buttons, words and buttons on one centre line; it grows upward. */
+.chat-bar { display: flex; align-items: flex-end; gap: 6px; min-height: 52px; padding: 7px; border-radius: 26px; background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgb(0 0 0 / 0.09); }
+.chat-bar .chat-bar-field, .chat-bar .chat-bar-field:focus { display: block; flex: 1; min-width: 0; min-height: 38px; max-height: 170px; margin: 0; padding: 8px 6px; border: 0; border-radius: 0; background: transparent; box-shadow: none; outline: none; resize: none; font: inherit; font-size: 17px; line-height: 22px; color: var(--ink); }
+.chat-bar .chat-bar-field::placeholder { color: var(--stone); }
+.chat-bar-btn { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: var(--sunken); color: var(--stone); cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
+.chat-bar-btn:active:not(:disabled) { transform: scale(0.94); }
+.chat-bar-btn:disabled { opacity: 0.4; }
+.chat-bar-btn[data-tone="guido"] { background: var(--success-fill, #1d7a35); color: #fff; }
+.chat-bar-btn[data-tone="lit"] { background: var(--brick); color: #fff; }
+.chat-bar-btn[data-tone="danger"] { background: var(--danger); color: #fff; }
+
+/* Send: a capsule that names the channel in its colour; round (data-round) with only the arrow inside the app. */
+.send-capsule { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; height: 38px; padding: 0 12px 0 14px; border: 0; border-radius: var(--radius-tile, 18px); background: var(--brick); color: #fff; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
+.send-capsule[data-round] { width: 38px; padding: 0; }
+.send-capsule[data-tone="guido"] { background: var(--success-fill, #1d7a35); }
+.send-capsule:active:not(:disabled) { transform: scale(0.95); }
+.send-capsule[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+.send-capsule:disabled { background: var(--sunken); color: var(--stone); cursor: default; }
+
+/* Chip: a one-tap quick action above the field; data-quiet = the grey "Done". */
+.chat-chip { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; height: 34px; padding: 0 13px; border: 0; border-radius: 17px; background: var(--clay-soft, color-mix(in srgb, var(--brick) 12%, transparent)); color: var(--brick-text, var(--brick)); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform 100ms ease-out; }
+.chat-chip[data-quiet] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 0.5px var(--sep); }
+.chat-chip:active { transform: scale(0.97); }
+
+/* List row: 72 high, round picture of 48, name + time, line + count; hairline from the text to the edge above every
+   row but the first. What waits: time and count in blue, red after an hour (.is-late). Full width on a phone. */
+.list-row { position: relative; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 var(--spacing-gutter, 16px); color: var(--ink); text-decoration: none; }
+.list-row + .list-row::before { content: ""; position: absolute; top: 0; right: 0; left: 76px; border-top: 1px solid var(--sep); }
+.list-row .row-avatar { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 9999px; background: var(--sunken); background-size: cover; background-position: center; font-size: 1.0625rem; font-weight: 600; }
+.list-row .row-body { flex: 1 1 0; min-width: 0; }
+.list-row .row-top, .list-row .row-bottom { display: flex; gap: 8px; min-width: 0; }
+.list-row .row-top { align-items: baseline; }
+.list-row .row-bottom { align-items: center; margin-top: 2px; }
+.list-row .row-title, .list-row .row-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; }
+.list-row .row-title { font-weight: 600; color: var(--ink); }
+.list-row .row-line { color: var(--stone); }
+.list-row .row-time { flex: none; font-size: 0.9375rem; color: var(--stone); }
+.list-row .row-time.is-open { font-weight: 600; color: var(--brick); }
+.list-row .row-time.is-late { font-weight: 600; color: var(--danger); }
+.list-row .row-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--brick); color: #fff; font-size: 0.8125rem; font-weight: 700; }
+.list-row .row-badge.is-late { background: var(--danger-fill, var(--danger)); }
+/* a list row that is a <button> looks the same on a phone as in the Mac list (the Mac list resets it too) */
+button.list-row { box-sizing: border-box; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
+@media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 14px 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } .list-row + .list-row::before { left: 72px; } }
+
+/* ---- Role colours the package tokens do not carry (app globals.css: --system-*). Same hex as the app; dark twin in the media query. ---- */
+:root { --system-gray: #8e8e93; --system-gray-2: #aeaeb2; --system-purple: #af52de; --system-yellow: #ffcc00; --system-teal: #30b0c7; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) { --system-gray-2: #636366; --system-purple: #bf5af2; --system-yellow: #ffd60a; --system-teal: #40c8e0; }
+}
+
+/* ---- Spacing step scale (app: Tailwind 4 px grid + 2/6/10/14, rule own-spacing). Named by pixels: padding: var(--sp-8) var(--sp-16). Offsets above 96 px stay free. ---- */
+:root {
+  --sp-2: 2px; --sp-4: 4px; --sp-6: 6px; --sp-8: 8px; --sp-10: 10px; --sp-12: 12px; --sp-14: 14px; --sp-16: 16px; --sp-20: 20px; --sp-24: 24px;
+  --sp-28: 28px; --sp-32: 32px; --sp-36: 36px; --sp-40: 40px; --sp-44: 44px; --sp-48: 48px; --sp-56: 56px; --sp-64: 64px; --sp-72: 72px; --sp-80: 80px; --sp-96: 96px;
+}
+
+/* ---- FormError (app ui/form-error.tsx): what went wrong, once, under the thing that went wrong. Put role="alert" on it. .form-error-box = soft red card. ---- */
+.form-error { margin: 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--danger); }
+.form-error-box { padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); }
+
+/* ---- FilePick (app ui/file-pick.tsx): a file to pick as one dashed box, the file name after a pick. Markup:
+   <label class="file-pick"><svg class="file-pick-icon">..</svg><span>Choose a photo</span><input type="file"></label>
+   The real input stays inside (visually hidden). Put .is-picked on the label (or the span's text) once a file is chosen. ---- */
+.file-pick { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 12px 16px; border: 1.5px dashed var(--line); border-radius: var(--radius-card, 14px); background: var(--card); color: var(--brick); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.file-pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-pick.is-picked > span { color: var(--ink); }
+.file-pick-icon { width: 20px; height: 20px; flex: none; }
+.file-pick > input[type="file"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.file-pick:focus-within { outline: 2px solid color-mix(in srgb, var(--brick) 40%, transparent); outline-offset: 2px; }
+
+/* ---- Mac window frame (app (app)/place-strip.tsx + globals.css .app-shell[data-strip], .strip-*, .app-toolbar, .glass-btn) ----
+   What the live app renders on a Mac: a 64 wide STRIP of hand-drawn place signs on a grey FRAME, a 56 high top row (back,
+   forward, title, actions) and the page as a white CARD (18 corner) inset in the frame. Where you are = a soft blue disc
+   (--picked) with blue ink; deeper inside a place = grey disc (data-path). Resting in the strip widens it to 204 with names.
+   Markup: <div class="app-shell" data-strip>
+             <aside class="gside gside-strip"><div class="strip-col"><nav class="strip-places"><a class="strip-row" data-on><span class="strip-sign"><svg class="place-icon"/></span><span class="strip-label">Chat</span></a>..</nav><div class="strip-foot">..</div></div></aside>
+             <div class="app-toolbar"><button class="glass-btn">..</button><h1 class="toolbar-title">Chat</h1><div class="toolbar-end">..</div></div>
+             <main class="app-main"> .split / .split-list / .split-main / .split-side  or  .set-page </main></div>
+   Phone (below 48rem or 500 high) keeps .phone-top + .hand-bar; the frame, strip and toolbar only exist on a Mac. ---- */
+:root { --frame: #e8e8ea; --frame-row: 56px; --picked: #e8f0fe; --picked-ink: #005bb8; --path: #e0e0e2; }
+@media (prefers-color-scheme: dark) { :root:not(.force-light) { --frame: #1a1a1c; --picked: #10233d; --picked-ink: #409cff; --path: rgb(255 255 255 / 0.07); } }
+.app-toolbar, .strip-col, .gside-strip { display: none; }
+@media (width >= 48rem) and (height >= 500px) {
+  .app-shell[data-strip] { --sidebar-w: 70px; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); grid-template-rows: var(--frame-row) minmax(0, 1fr); gap: 0; height: 100vh; min-height: 0; padding: 0 14px 14px 0; box-sizing: border-box; background: var(--frame); position: relative; overflow: hidden; }
+  .app-shell[data-strip] .mac-bar, .app-shell[data-strip] .phone-top { display: none; }
+  .app-shell[data-strip] .gside-strip { display: block; grid-column: 1; grid-row: 1 / span 2; position: relative; top: auto; width: var(--sidebar-w); height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 20; align-self: stretch; }
+  .strip-col { position: absolute; top: var(--frame-row); bottom: 0; left: 14px; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box; width: 56px; padding: 10px 8px; border-radius: 0 var(--radius-tile, 18px) var(--radius-tile, 18px) 0; background: var(--frame); overflow: hidden; transition: width 0.25s var(--ease-move, ease), box-shadow 0.25s; }
+  .strip-col[data-peek] { width: 204px; box-shadow: var(--material-glass-shadow-small), 0 18px 40px -12px rgb(0 0 0 / 0.22); }
+  .strip-dock-toggle { position: absolute; z-index: 4; top: calc((var(--frame-row) - 30px) / 2); left: 26px; display: grid; place-items: center; width: 40px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-lg, 8px); background: none; color: var(--stone); cursor: pointer; }
+  .strip-dock-toggle:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  .strip-places { display: flex; flex-direction: column; gap: 2px; min-height: 0; flex: 1; }
+  .strip-gap { flex: none; height: 14px; }
+  .strip-row { position: relative; display: flex; align-items: center; gap: 12px; flex: none; box-sizing: border-box; width: 100%; height: 44px; padding: 0 10px 0 0; border: 0; border-radius: var(--radius-panel, 14px); background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  .strip-sign { position: relative; display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 999px; transition: background-color 0.15s, transform 0.1s; }
+  .strip-sign svg { width: 22px; height: 22px; }
+  .strip-row:active .strip-sign { transform: scale(0.94); }
+  .strip-row[data-on] .strip-sign { background: var(--picked); color: var(--picked-ink); }
+  .strip-row[data-on][data-path] .strip-sign { background: var(--path); color: var(--ink); }
+  .strip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.18s; }
+  .strip-row[data-on] .strip-label { font-weight: 600; }
+  .strip-col[data-peek] .strip-label { opacity: 1; }
+  .strip-col[data-peek] .strip-row:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .strip-col:not([data-peek]) .strip-row:not([data-on]):hover .strip-sign { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .strip-badge { position: absolute; top: -2px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+  .strip-foot { display: flex; flex-direction: column; gap: 2px; flex: none; }
+
+  /* Top row on the frame: round glass buttons of 36, the title, the actions at the right end. */
+  .app-toolbar { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 0 0 0; }
+  .toolbar-title { flex: 0 1 auto; min-width: 0; margin: 0 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+  .toolbar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .glass-btn { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: var(--bar-btn, rgb(255 255 255 / 0.44)); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .glass-btn.is-text { width: auto; padding: 0 14px; }
+  .glass-btn svg { width: 18px; height: 18px; }
+  .glass-btn:disabled { opacity: 0.4; cursor: default; }
+  .glass-btn:active:not(:disabled) { transform: scale(0.96); }
+  .toolbar-nav { color: color-mix(in srgb, var(--ink) 55%, transparent); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .search-pill { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 280px; height: 36px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--bar-btn, rgb(255 255 255 / 0.44)); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); color: var(--stone); font-size: 13px; }
+  .search-pill input { flex: 1 1 0; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+
+  /* The page: a card with an 18 corner, inset in the frame. */
+  .app-shell[data-strip] .app-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0; margin: 6px 0 0 0; padding: 0; overflow: hidden; border-radius: var(--radius-tile, 18px); background: var(--paper); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 1px 3px rgb(0 0 0 / 0.04); }
+
+  /* Panes in the card: list (388, settings 236) | main | side (298). Each scrolls on its own; hairline between. */
+  .split { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .split-list { flex: none; box-sizing: border-box; width: var(--list-w, 388px); overflow: auto; padding: 8px 12px; border-right: 1px solid var(--sep); scrollbar-width: thin; }
+  .split-list.is-narrow { --list-w: 236px; padding: 8px; }
+  .split-main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+  .split-side { flex: none; box-sizing: border-box; width: 298px; overflow: auto; padding: 16px; border-left: 1px solid var(--sep); }
+  .split-list .list-row { border-radius: var(--radius-card, 14px); text-align: left; width: 100%; box-sizing: border-box; border: 0; background: none; font: inherit; cursor: pointer; }
+  .split-list .list-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .split-list .list-row.is-open { background: var(--picked); }
+  .split-list .list-row.is-open + .list-row::before, .split-list .list-row + .list-row.is-open::before { display: none; }
+}
+
+/* Conversation head: picture of 36, name + line, text actions in blue at the right. */
+.thread-head { display: flex; align-items: center; gap: 10px; flex: none; min-height: 56px; box-sizing: border-box; padding: 0 16px; border-bottom: 1px solid var(--sep); background: color-mix(in srgb, var(--picked) 55%, var(--paper)); }
+.thread-head .row-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--sunken); font-size: 0.9375rem; font-weight: 600; }
+.thread-head .head-text { min-width: 0; flex: 1 1 0; line-height: 1.25; }
+.thread-head .head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.thread-head .head-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--stone); }
+.thread-head .head-act { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 6px; color: var(--brick); font: inherit; font-size: 13px; cursor: pointer; }
+.thread-head .head-act:hover { text-decoration: underline; }
+
+/* Settings page (app settings/*): pane list of places with coloured tiles, then white groups of rows on a grey ground.
+   <div class="split-list is-narrow"><button class="nav-item" aria-current="page"><span class="nav-tile">..</span><span>Printer</span></button>..</div>
+   <div class="split-main set-ground"><div class="set-page"><h2 class="group-label">Printer</h2><div class="group"><div class="set-row"><span class="set-tile" style="--tile: var(--brick)">..</span><div class="set-text"><div class="set-title">..</div><div class="set-sub">..</div></div><span class="set-value">..</span></div>..</div></div></div> */
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; height: 34px; margin: 0; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; }
+.nav-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.nav-item[aria-current="page"] { background: var(--picked); color: var(--picked-ink); font-weight: 600; }
+.nav-item .nav-count { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--stone); }
+.nav-tile, .set-tile { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--tile, var(--system-gray)); color: #fff; }
+.nav-tile svg { width: 14px; height: 14px; }
+.nav-sep { height: 1px; margin: 8px; background: var(--sep); }
+.nav-head { margin: 10px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.set-ground { overflow: auto; background: var(--sunken-ground, color-mix(in srgb, var(--ink) 3%, var(--paper))); }
+.set-page { box-sizing: border-box; width: 100%; max-width: 768px; margin: 0 auto; padding: 20px 28px 32px; }
+.group-label { margin: 20px 12px 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.group-label:first-child { margin-top: 0; }
+.group { overflow: hidden; border-radius: 18px; background: var(--card); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04); }
+.set-row { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 52px; padding: 8px 12px; }
+.set-row + .set-row::before { content: ""; position: absolute; top: 0; right: 0; left: 56px; border-top: 1px solid var(--sep); }
+.set-row.is-plain + .set-row::before, .set-row.is-plain::before { left: 12px; }
+.set-tile { width: 32px; height: 32px; border-radius: 8px; }
+.set-tile svg { width: 18px; height: 18px; }
+.set-text { flex: 1 1 0; min-width: 0; }
+.set-title { font-size: 15px; line-height: 1.3; }
+.set-sub { font-size: 13px; line-height: 1.3; color: var(--stone); }
+.set-value { flex: none; font-size: 14px; color: var(--stone); }
+.set-body { padding: 4px 12px 12px; }
+.set-row > .btn, .set-row > select, .set-row > .field { flex: none; }
+
+/* Mac panes: names and lines at 15 (the app's list), the head's two lines stack. */
+@media (width >= 48rem) and (height >= 500px) {
+  .split-list .list-row .row-title, .split-list .list-row .row-line { font-size: 15px; }
+  .split-list .list-row .row-avatar svg { width: 22px; height: 22px; }
+}
+.thread-head .head-text > * { display: block; }
+/* Dark: the frame stays black, the page card is a step lighter so it reads as a card. */
+@media (prefers-color-scheme: dark) and (width >= 48rem) and (height >= 500px) {
+  :root:not(.force-light) { --frame: #1a1a1c; }
+  :root:not(.force-light) .app-shell[data-strip] .app-main { background: var(--paper); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08); }
+}
+
+/* Select as a field: no OS arrow, our chevron. */
+select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+
+/* ---- Skeleton (app ui/skeleton.tsx Bone): grey blocks where the content will be, never text, never a spinner. Size with width/height in the page's glue. ---- */
+.bone { display: block; border-radius: var(--radius-lg, 8px); background: var(--sunken); }
+.bone-line { height: 14px; width: 40%; }
+.bone-tile { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+
+/* ---- Kees's lamp (app (app)/icons.tsx DrawnKees + chat/ui/listening-kees.tsx; JS twin plain/brooks-kees.js) ----
+   Line colours as the app: the three lines under the lamp are a touch lighter than the glass. In a top-row search pill the lamp
+   is the green round button (28): <label class="search-pill"><svg search/><input><button class="chat-bar-btn" data-tone="guido">lamp</button></label> */
+.kees-line { stroke: color-mix(in oklab, var(--ink) 60%, var(--stone)); }
+.kees-line-0 { stroke: color-mix(in oklab, var(--ink) 88%, var(--stone)); }
+.kees-line-1 { stroke: color-mix(in oklab, var(--ink) 74%, var(--stone)); }
+.chat-bar-btn[data-tone="guido"] .kees-line, .chat-bar-btn[data-tone="guido"] .kees-line-0, .chat-bar-btn[data-tone="guido"] .kees-line-1 { stroke: currentColor; }
+.search-pill .chat-bar-btn { width: 28px; height: 28px; flex: none; }
+.search-pill svg { flex: none; }
+/* the mouths cross-fade (CSP-safe: no inline style in the svg string) */
+.kees-smile, .kees-sad { transition: opacity 250ms; }
+/* Menu pop (the app's hold menu / search results): a card of rows under or beside what opened it. Position it with left/top in the page's glue. */
+.menu-pop { position: fixed; z-index: var(--z-popover, 60); box-sizing: border-box; min-width: 220px; max-width: 360px; max-height: 60vh; overflow: auto; padding: 6px; border-radius: var(--radius-panel, 14px); background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 12px 32px -8px rgb(0 0 0 / 0.25); }
+.menu-head { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.menu-row { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.menu-row:hover, .menu-row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.menu-row svg { width: 18px; height: 18px; flex: none; color: var(--stone); }
+.menu-row .menu-line { flex: 0 1 auto; max-width: 55%; min-width: 0; margin-left: auto; padding-left: 12px; overflow: hidden; text-align: right; text-overflow: ellipsis; font-size: 12px; color: var(--stone); white-space: nowrap; }
+.menu-row > span:not(.menu-line) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Small pieces (Brooks 2026-12-19 "wat mist er nog": the blocks the page lists that had no plain twin) ----
+   Sources: ui/empty-state.tsx, ui/count-stepper.tsx, ui/done-tick.tsx, ui/info-dot.tsx, ui/fold-row.tsx, ui/progress-view.tsx,
+   ui/selected.ts (CHIP), ui/copy-button.tsx (CopiedWord). Markup in comments; js helpers in plain/brooks-ui.js. */
+/* EmptyState: <div class="empty-state"><span class="empty-icon">svg</span><p class="empty-title">..</p><p class="empty-line">..</p><div class="empty-action">btn</div></div>; .is-compact in a list or card */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; text-align: center; }
+.empty-state.is-compact { gap: 6px; padding: 24px 16px; }
+.empty-icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 999px; background: var(--sunken); color: var(--stone); }
+.empty-icon svg { width: 32px; height: 32px; }
+.is-compact .empty-icon { width: 44px; height: 44px; margin-bottom: 4px; }
+.is-compact .empty-icon svg { width: 22px; height: 22px; }
+.empty-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+.empty-line { max-width: 340px; margin: 0; font-size: 15px; line-height: 1.35; color: var(--stone); }
+.empty-action { margin-top: 8px; }
+/* CountStepper: <span class="stepper" role="group"><button>minus</button><span class="stepper-value">4</span><button>plus</button></span> */
+.stepper { display: inline-flex; flex: none; align-items: center; height: 28px; border-radius: 999px; background: var(--sunken); }
+.stepper button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer; }
+.stepper button:disabled { opacity: 0.4; cursor: default; }
+.stepper svg { width: 14px; height: 14px; }
+.stepper-value { min-width: 16px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); }
+/* DoneTick: <button class="done-tick" role="checkbox" aria-checked="false"><span class="done-ring">check svg</span></button>; .is-add = the dashed ring of an add row */
+.done-tick { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.done-ring { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 999px; color: transparent; transition: background-color 150ms, border-color 150ms; }
+.done-ring svg { width: 14px; height: 14px; }
+.done-tick[aria-checked="true"] .done-ring { border-color: var(--success); background: var(--success); color: var(--paper); }
+.done-tick.is-add { cursor: default; }
+.done-tick.is-add .done-ring { border-style: dashed; }
+/* InfoDot: <button class="info-dot" aria-pressed="false">i</button> */
+.info-dot { display: inline-grid; place-items: center; box-sizing: border-box; width: 19px; height: 19px; margin-left: 6px; padding: 0; border: 1px solid var(--brick); border-radius: 999px; background: none; color: var(--brick); font: italic 700 12px/1 inherit; vertical-align: middle; cursor: pointer; }
+.info-dot[aria-pressed="true"] { background: var(--brick); color: var(--paper); }
+/* FoldRow: <details class="fold-row"><summary><span class="fold-label">..</span><span class="fold-value">..</span>chevron svg</summary><div class="fold-body">..</div></details> */
+.fold-row summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; list-style: none; font-size: 17px; color: var(--ink); cursor: pointer; }
+.fold-row summary::-webkit-details-marker { display: none; }
+.fold-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-value { flex: none; color: var(--stone); }
+.fold-row summary svg { flex: none; width: 16px; height: 16px; color: var(--stone); transition: transform 200ms; }
+.fold-row[open] summary svg { transform: rotate(90deg); }
+.fold-body { padding-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .fold-row summary svg, .done-ring { transition: none; } }
+/* Chip: one of a few filters in a row: <button class="chip" aria-pressed="true">; .chip-row wraps them */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+.chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; box-shadow: 0 0 0 0.5px var(--line); }
+.chip[aria-pressed="true"] { background: var(--picked); color: var(--picked-ink); font-weight: 600; box-shadow: none; }
+/* ProgressView: the one loader, eight spokes turning in eight steps: brooksProgress({ size: "small" | "large" }) in plain/brooks-ui.js */
+.progress-view { display: inline-block; flex: none; width: 16px; height: 16px; color: var(--stone); vertical-align: middle; animation: progress-view-turn 0.8s steps(8) infinite; }
+.progress-view-large { width: 32px; height: 32px; }
+:is(button, .btn) .progress-view { color: inherit; }
+@keyframes progress-view-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .progress-view { animation-duration: 2.4s; } }
+/* CopiedWord: the word turns "Copied ✓" in place for 1.5 s: brooksCopy(text, button) in plain/brooks-ui.js */
+.copy-ok { color: var(--success); }
+:is(.btn-primary, .btn-accent, .btn-danger) .copy-ok { color: inherit; }
+/* Alert (app (app)/confirm-dialog.tsx): a centred card on a shade; one or two buttons, the safe one first. brooksConfirm({ title, message, ok, cancel, danger }) in plain/brooks-ui.js
+   <div class="alert-shade"><div class="alert" role="alertdialog" aria-modal="true"><div class="alert-body"><div class="alert-title">..</div><div class="alert-message">..</div></div><div class="alert-actions"><button>..</button><button>..</button></div></div></div> */
+.alert-shade { position: fixed; inset: 0; z-index: var(--z-dialog, 80); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.4); }
+.alert { box-sizing: border-box; width: 100%; max-width: var(--container-popover, 340px); overflow: hidden; border-radius: var(--radius-tile, 22px); background: color-mix(in srgb, var(--card) 90%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); text-align: center; box-shadow: 0 20px 50px rgb(0 0 0 / 0.25); }
+.alert-body { padding: 20px 20px 16px; }
+.alert-title { font-size: 17px; font-weight: 600; color: var(--ink); }
+.alert-message { margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--stone); }
+.alert-title:only-child { font-weight: 600; }
+.alert-actions { display: flex; border-top: 0.5px solid var(--line); }
+.alert-actions button { flex: 1 1 0; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--brick); font: inherit; font-size: 17px; cursor: pointer; }
+.alert-actions button + button { border-left: 0.5px solid var(--line); font-weight: 600; }
+.alert-actions button.is-danger { color: var(--danger, #d92d20); }
+/* Sheet (app (app)/sheet-shell.tsx, the calm look): brooksSheet({ title, content, wide, onClose }) in plain/brooks-ui.js builds it, with the app's behaviour:
+   phone = bottom sheet with a grabber you pull down to close (past 80 px or a flick) or up to open it fully; Mac = centred panel (520, wide 1120) that fades and rises in;
+   Escape, a tap on the shade and the close word close it; Tab stays inside; focus returns to what opened it. Reduced motion: no slide.
+   <div class="sheet-shade"><div class="sheet" role="dialog" aria-modal="true" aria-label=".."><div class="sheet-head"><div class="sheet-grabber"></div><div class="sheet-title">..</div><button class="sheet-close">..</button></div><div class="sheet-body">..</div></div></div> */
+.sheet-shade { position: fixed; inset: 0; z-index: var(--z-sheet, 70); background: rgb(0 0 0 / 0.32); opacity: 0; transition: opacity 220ms; }
+.sheet-shade.is-in { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: auto; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - max(env(safe-area-inset-top), 12px)); min-height: min(520px, calc(100% - max(env(safe-area-inset-top), 12px))); overflow: hidden; border-radius: 24px 24px 0 0; background: var(--paper); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18); outline: 0; translate: 0 100%; transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms; }
+.sheet-shade.is-in .sheet { translate: 0 0; }
+.sheet.is-pulling { transition: none; }
+.sheet.is-full { top: max(env(safe-area-inset-top), 12px); min-height: 0; }
+.sheet-head { position: relative; flex: none; touch-action: none; padding: 0 20px; }
+.sheet-grabber { width: 36px; height: 5px; margin: 6px auto 0; border-radius: 999px; background: color-mix(in srgb, var(--stone) 40%, transparent); }
+.sheet-title { padding: 10px 44px 8px; font-size: 17px; font-weight: 600; text-align: center; color: var(--ink); }
+.sheet-close { position: absolute; top: 8px; right: 12px; min-width: 32px; height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--sunken); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.sheet-body { flex: 1 1 auto; min-height: 0; padding: 0 20px 20px; overflow: auto; overscroll-behavior: contain; }
+@media (width >= 48rem) and (height >= 500px) {
+  .sheet { top: 50%; bottom: auto; left: 50%; right: auto; width: 520px; min-height: 0; max-height: min(720px, calc(100% - 48px)); border-radius: 24px; translate: -50% -47%; opacity: 0; transition: translate 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms; }
+  .sheet.is-wide { width: 1120px; max-width: calc(100% - 48px); height: calc(100% * 0.88); }
+  .sheet-shade.is-in .sheet { translate: -50% -50%; opacity: 1; }
+  .sheet.is-full { top: 50%; }
+  .sheet-grabber { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-shade { transition: none; } }
+/* Form columns (ui/frame.ts): one 560 column in the middle (a form or short list); two columns on a Mac for a record page; paper beside its settings.
+   <div class="form-column">groups</div> / <div class="form-columns"><div>..</div><div>..</div></div> / <div class="paper-and-side"><div>paper</div><div class="side-column">..</div></div> */
+.form-column { box-sizing: border-box; width: 100%; max-width: var(--container-column, 560px); margin-inline: auto; }
+.form-columns { box-sizing: border-box; width: 100%; max-width: var(--container-columns, 1152px); margin-inline: auto; }
+.paper-and-side { box-sizing: border-box; width: 100%; max-width: var(--container-columns, 1152px); margin-inline: auto; }
+.side-column { display: flex; flex-direction: column; gap: 12px; }
+.paper-and-side > * + * { margin-top: 12px; }
+@media (width >= 48rem) and (height >= 500px) {
+  .form-columns { display: grid; grid-template-columns: 1fr 1fr; align-items: start; column-gap: 32px; }
+  .paper-and-side { display: grid; grid-template-columns: minmax(0, var(--container-paper, 640px)) minmax(18rem, 22rem); align-items: start; justify-content: center; column-gap: 32px; }
+  .paper-and-side > * + * { margin-top: 0; }
+  .side-column { position: sticky; top: 16px; }
+}
+/* Dashboard (today-sections.tsx CapsHead + CardRow): a small caps head with a count, rows with a dot, two lines and something on the right.
+   <div class="caps-head"><span class="caps-dot"></span><span class="caps-title">..</span><span class="caps-count">3</span></div>
+   <div class="card-row"><span class="card-dot"></span><span class="card-text"><span class="card-title">..</span><span class="card-detail">..</span></span><span class="card-right">..</span></div> */
+.caps-head { display: flex; align-items: center; gap: 8px; padding: 16px 4px 8px; }
+.caps-dot, .card-dot { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--brick); }
+.caps-title { flex: 1 1 auto; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.caps-count { flex: none; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--stone); }
+.card-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; }
+.card-row + .card-row { border-top: 0.5px solid var(--line); }
+.card-text { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; }
+.card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; color: var(--ink); }
+.card-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--stone); }
+.card-right { flex: none; font-size: 15px; color: var(--stone); }
+/* Detail row (a label and its value in a settings group) is .set-row.is-plain; a page header with a corner button is .app-toolbar + .glass-btn. */
+/* BusyLabel (ui/busy-label.tsx): the word steps aside for the loader, the button keeps its width; a drawn tick for 1.4 s when it went right.
+   <button class="btn"><span class="busy-label" data-state="idle|busy|done"><span class="busy-word">Bewaar</span><span class="busy-mark">svg</span></span></button>; brooksBusy(button, promise) in plain/brooks-ui.js */
+.busy-label { position: relative; display: inline-grid; place-items: center; }
+.busy-label > * { grid-area: 1 / 1; }
+.busy-label[data-state="busy"] .busy-word, .busy-label[data-state="done"] .busy-word { visibility: hidden; }
+.busy-mark { display: none; }
+.busy-label:not([data-state="idle"]) .busy-mark { display: inline-block; width: 16px; height: 16px; color: inherit; }
+.busy-tick path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: busy-draw 320ms ease-out forwards; }
+@keyframes busy-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .busy-tick path { animation: none; stroke-dashoffset: 0; } }
+/* FieldList (ui/field-list.tsx): the list that hangs under its field without moving the page: <div class="field-box"><input><div class="field-list" role="listbox"><button class="field-list-row" role="option">..</button></div></div>; brooksFieldList(input, list) in plain/brooks-ui.js keeps it on the field and handles the arrow keys */
+.field-box { position: relative; }
+.field-list { position: fixed; z-index: var(--z-popover, 60); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 4px; border-radius: var(--radius-panel, 14px); background: var(--card); box-shadow: 0 0 0 0.5px var(--line), 0 12px 32px rgb(0 0 0 / 0.16); transform-origin: top; animation: field-list-in 140ms ease-out; }
+.field-list[hidden] { display: none; }
+.field-list-row { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.field-list-row:hover, .field-list-row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.field-list-empty { padding: 10px; font-size: 15px; color: var(--stone); }
+@keyframes field-list-in { from { opacity: 0; transform: scaleY(0.96); } }
+@media (prefers-reduced-motion: reduce) { .field-list { animation: none; } }
+
+/* ---- ValueRow, TextRow (app (app)/form-rows.tsx) and the wide TextField/TextArea (ui/text-field.tsx) ----
+   <div class="group"><div class="value-row"><span>Label</span><span>value</span></div><label class="text-row"><span>Naam</span><input></label></div>
+   value-row: the label keeps its words, a long value is cut with an ellipsis (.is-wrap: wraps on the right instead).
+   text-row: the label, then what she types, right-aligned. .field.is-wide: a full-width field inside a card body. */
+.value-row, .text-row { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 44px; padding: 8px 12px; font-size: 1.0625rem; color: var(--ink); }
+.value-row + .value-row, .text-row + .text-row, .value-row + .text-row, .text-row + .value-row { border-top: 1px solid var(--sep); }
+.value-row > :first-child { flex: 1 0 auto; }
+.value-row > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--stone); }
+.value-row.is-wrap > :last-child { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.text-row > :first-child { flex: none; }
+.text-row > input { flex: 1 1 0; min-width: 0; align-self: stretch; border: 0; background: none; outline: 0; font: inherit; color: var(--ink); text-align: right; }
+.text-row > input::placeholder { color: var(--stone); opacity: 0.7; }
+.field.is-wide { box-sizing: border-box; width: 100%; margin-bottom: var(--spacing-row-gap, 8px); }
+/* ---- Chat twins (verbatim from the app's globals.css; do not edit, change the app) ---- */
+:root { --color-stone-brand: var(--stone); --brick-text: var(--brick); --panel-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09); }
+/* Chat bubble shape. .me sends brick and right, .them sits sunken and left. */
+.bubble {
+  max-width: 82%;
+  border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale));
+  padding: 8px 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+/* One bubble shape in every chat: the corner at the writer's side is tight (chat kit, 2026-11-25). */
+.bubble.me {
+  align-self: flex-end;
+  background: var(--brick);
+  color: #fff;
+  max-width: 75%;
+  border-bottom-right-radius: var(--radius-lg);
+}
+.bubble.them {
+  align-self: flex-start;
+  background: var(--sunken);
+  color: var(--ink);
+  max-width: 78%;
+  border-bottom-left-radius: var(--radius-lg);
+}
+/* Kees's and the Blueprint mail's bubble stay at the sketch's size: 17px, padding 13, 85% wide (ChatBubble large). */
+.bubble.bubble-lg { max-width: 85%; padding: 8px 13px; font-size: 17px; line-height: 1.32; }
+/* The tail (Brooks 2026-12-04: "een armpje, dat je ziet dat die van rechts komt of van links komt"), as in Messages:
+   on the last bubble of a run, at the writer's side, in the bubble's own colour (mask, so every colour and theme fits).
+   The tail stops at the bubble's edge and its 6px corner, so a see-through bubble colour never doubles. */
+.bubble.me:not(.more):not(.vm), .bubble.them:not(.more):not(.vm) { position: relative; }
+.bubble.me:not(.more):not(.vm)::after, .bubble.them:not(.more):not(.vm)::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 18px;
+  background: inherit;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M8 2C8 9 9.5 14 14 17.6C10.5 18.3 6 18.2 2 18A6 6 0 0 0 8 12Z'/%3E%3C/svg%3E") no-repeat 0 0 / 100% 100%;
+  pointer-events: none;
+}
+.bubble.me:not(.more):not(.vm)::after { right: -6px; }
+.bubble.them:not(.more):not(.vm)::after { left: -6px; transform: scaleX(-1); }
+/* The tail fills the corner it grows from: a rounded corner under it left a thin white sliver (Brooks 2026-12-18, "dat witte lijntje"). */
+.bubble.me:not(.more):not(.vm) { border-bottom-right-radius: 0; }
+.bubble.them:not(.more):not(.vm) { border-bottom-left-radius: 0; }
+
+/* A note on a paper or a sheet: the old bubble box (width, padding, size), never a message bubble. */
+.paper-note {
+  max-width: 82%;
+  border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale));
+  padding: 8px 14px;
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+/* Chat kit: the one typing bar. A pill 52 high; it grows upward, buttons stay at the foot. */
+.chat-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 52px;
+  padding: 7px;
+  border-radius: 26px;
+  background: var(--card);
+  box-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09);
+}
+/* One line of words is as high as the buttons, so both share the centre line. */
+.chat-bar .chat-bar-field, .chat-bar .chat-bar-field:focus {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  max-height: 170px;
+  margin: 0;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  resize: none;
+  font-size: 17px;
+  line-height: 22px;
+  color: var(--ink);
+}
+.chat-bar .chat-bar-field::placeholder { color: var(--color-stone-brand); }
+/* Kees listens: the words take the whole first row, the voice wave, Kees and Send the second (voice-wave.tsx). */
+.dictating-row { flex-wrap: wrap; row-gap: 2px; }
+.dictating-row > .dictating-field { flex: 1 0 100%; order: -1; }
+.voice-wave { display: block; height: 38px; color: var(--color-stone-brand); }
+/* Kees listens: the words still being heard show grey, drawn over the field (chat/ui/heard-words.tsx). */
+.chat-bar .chat-bar-field[data-heard] { color: transparent; caret-color: var(--ink); }
+.chat-bar .chat-heard { position: absolute; inset: 0; pointer-events: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; }
+/* A thing linked with @ in Kees's field: a pale blue token; the shadow pads it without moving a letter (link-picker.tsx). */
+.chat-bar .kees-token { color: var(--brick-text); background: color-mix(in srgb, var(--brick) 16%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brick) 16%, transparent); border-radius: 5px; }
+/* Kees listens or writes: the bar wears a soft green glow that breathes. */
+.chat-bar[data-guido] {
+  animation: guido-glow 1.8s ease-in-out infinite;
+}
+/* What the plus opens: a black list that rises out of the plus. Black in light and dark, so it stands out. */
+.plus-menu {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 5px;
+  border-radius: var(--radius-tile);
+  background: #1c1c1e;
+  color: #fff;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.28);
+  transform-origin: 22px 100%;
+  animation: plus-rise 260ms var(--ease-spring) both;
+}
+.plus-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 14px 0 12px;
+  border-radius: 15px;
+  font-size: 16px;
+  font-weight: 500;
+  text-align: left;
+  color: #fff;
+}
+.plus-menu-row:active:not(:disabled), .plus-menu-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
+.plus-menu-row:disabled { opacity: 0.4; }
+/* Chat kit: a round button in the bar. */
+.chat-bar-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--sunken);
+  color: var(--color-stone-brand);
+  transition: transform 100ms ease-out, background 150ms;
+}
+.chat-bar-btn:active:not(:disabled) { transform: scale(0.94); }
+.chat-bar-btn:disabled { opacity: 0.4; }
+.chat-bar-btn[data-tone="guido"] { background: var(--success-fill); color: #fff; }
+/* Kees listens: no button around him, Kees in ink at the end of the voice wave, which walks out of his lines
+   (Brooks 2026-12-04: "Het hoeft dan ook geen rond knopje meer te zijn"); the press area stays 38px. */
+.chat-bar-btn[data-listening] { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; filter: none; color: var(--ink); margin-left: -9px; }
+/* While he listens Kees's lines go softly from his lamp's ink into the voice wave's grey, line by line, so the
+   wave reads as coming out of him (Brooks 2026-12-04: "laat de zwarte kleur voorzichtig overgaan in dat grijzige"). */
+.kees-line { stroke: color-mix(in oklab, var(--ink) 60%, var(--color-stone-brand)); }
+.kees-line-0 { stroke: color-mix(in oklab, var(--ink) 88%, var(--color-stone-brand)); }
+.kees-line-1 { stroke: color-mix(in oklab, var(--ink) 74%, var(--color-stone-brand)); }
+/* Kees lies down a quarter turn as he listens; with reduced motion he is simply turned. */
+.kees-turn { transition: transform 520ms var(--ease-move); }
+@media (prefers-reduced-motion: reduce) { .kees-turn { transition: none; } }
+.chat-bar-btn[data-tone="lit"] { background: var(--brick); color: #fff; }
+.chat-bar-btn[data-tone="danger"] { background: var(--danger); color: #fff; }
+/* Chat kit: Send. A capsule naming the channel in its colour; round with only the arrow inside the app. */
+.send-capsule {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 12px 0 14px;
+  border-radius: var(--radius-tile);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--brick);
+  transition: transform 100ms ease-out, background 150ms;
+}
+.send-capsule[data-round] { width: 38px; padding: 0; }
+.send-capsule[data-tone="guido"] { background: var(--success-fill); }
+.send-capsule:active:not(:disabled) { transform: scale(0.95); }
+/* WhatsApp's own green, with dark words so they stay readable. */
+.send-capsule[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+/* Nothing to send: flat and quiet. */
+.send-capsule:disabled {
+  background: var(--sunken);
+  color: var(--color-stone-brand);
+}
+/* Chat kit: ONE bubble (.bubble me|them, ChatBubble in ui/chat-kit.tsx); ours takes the channel colour when it is told the way. */
+.bubble.me[data-way="whatsapp"] { background: #25d366; color: #06301a; }
+/* Ours by mail is not in her app: a soft tint, so it never looks like the app's own blue (Brooks 2026-12-10). */
+.bubble.me[data-way="mail"] { background: color-mix(in srgb, var(--brick) 16%, var(--card)); color: var(--ink); }
+/* Chat kit: Instagram and Facebook wear their own colours on Send and on our bubbles. */
+.send-capsule[data-way="instagram"]:not(:disabled),
+.bubble.me[data-way="instagram"] {
+  background: linear-gradient(135deg, #f58529, #dd2a7b 55%, #8134af);
+}
+/* The tail takes the gradient's last colour, where it meets the bubble. */
+.bubble.me[data-way="instagram"]::after { background: #8134af; }
+.send-capsule[data-way="facebook"]:not(:disabled),
+.bubble.me[data-way="facebook"] {
+  background: #1877f2;
+}
+/* Chat kit: a one-tap quick action above the field, a tinted capsule (grey for Done). */
+.chat-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--clay-soft);
+  color: var(--brick-text);
+  transition: transform 100ms ease-out;
+}
+.chat-chip[data-quiet] { background: var(--card); color: var(--ink); box-shadow: 0 0 0 0.5px var(--sep); }
+.chat-chip:active { transform: scale(0.97); }
+.chat-time { font-size: 11px; color: var(--stone); margin: -2px 6px 4px; }
+.chat-time.me { align-self: flex-end; }
+.chat-time.them { align-self: flex-start; }
 
 /* Chef-brug voor brooks-kit.css (die blijft onaangeroerd): de kit leest de eigen tokens (zelfde namen als de Brooks-palet:
    paper, card, sunken, ink, stone, line, sep, danger, success); alleen wat Chef anders noemt wordt hier gekoppeld.
@@ -451,7 +1228,7 @@ input[type="radio"] {
 :root{--brick:var(--accent);--clay-soft:var(--accent-soft);--danger-soft:color-mix(in srgb,var(--danger) 14%,transparent)}
 
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 537848e509b7527da587abcf916908117ce3c52d.
+   brooks-motors-app src/app/ui/tokens.css at app commit ffaa7c2ad0c9801a04787554653f07fe328aaa56.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -555,6 +1332,7 @@ input[type="radio"] {
      row) and printed paper (A4 794) stay their own. */
   --container-label: 16rem; /* 256, a label or short line */
   --container-tag: 6.5rem; /* 104, a small cap: a chip label, a corner text (Brooks ja 2026-12-18) */
+  --container-cell: 8.25rem; /* 132, the first column of a phone table (service guide) */
   --container-name: 11rem; /* 176, a name cap: a chip, a file name, a short row line (Brooks ja 2026-12-18) */
   --container-popover: 21.25rem; /* 340, a popover, a small card */
   --container-card: 26.25rem; /* 420, a card, a narrow panel */
@@ -584,6 +1362,16 @@ input[type="radio"] {
   --ease-fade: ease;
   /* spring: only the switch's knob, which springs a little past its place (button behaviour 5, Brooks ja 2026-12-16). */
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  /* exit: something leaves and does not come back (a sheet closing); standard: a loop that speeds up and slows down. */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Times, the one set (2026-12-19): tap = a press; fast = a fade or a small move; base = a card or a page move;
+     slow = a big surface. Under reduced motion they all become 1 ms (the :root block of ui/motion.css), so a
+     transition or an animation that uses them follows the setting without a rule of its own. */
+  --dur-tap: 120ms;
+  --dur-fast: 200ms;
+  --dur-base: 320ms;
+  --dur-slow: 440ms;
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -606,11 +1394,72 @@ input[type="radio"] {
   --z-popover: 115;
   --z-feedback-panel: 120;
   --z-busy: 200;
+  /* The rest of the layers pages used as bare numbers (2026-12-19), the same values so nothing moves: a fixed bar or a
+     dropdown over the page chrome, a sheet's own floating part, the photo and document viewers, the toasts, an upload
+     bar, and the map pages' own layers over Leaflet's panes (Leaflet itself goes up to 700). */
+  --z-over: 50;
+  --z-sheet-over: 55;
+  --z-quick-look-bar: 75;
+  --z-viewer: 80;
+  --z-toast: 90;
+  --z-upload: 95;
+  --z-map-label: 460;
+  --z-map-control: 500;
+  --z-map-pop: 550;
+  --z-map-sheet: 600;
 }
 
 /* Concentric corner (Apple, iOS 26): inner radius = outer radius minus the gap. Set --outer-radius and --inset. */
 .concentric {
   border-radius: max(0px, calc(var(--outer-radius) - var(--inset)));
+}
+
+/* Corners block (ui/corners.ts, Brooks 2026-12-18). Squircle beside every role radius, so a page writes nothing: any
+   rounded-* class gets it, except a circle or a pill (rounded-full) and a square. Only Chromium 139+ draws it. */
+@supports (corner-shape: squircle) {
+  [class*="rounded-"]:not([class*="rounded-full"]):not([class*="rounded-none"]):not(.no-squircle) {
+    corner-shape: squircle;
+  }
+}
+
+/* A round corner button on the corner arc's own centre: offset = container radius - button size / 2. Set the two
+   variables on the container (or the button); ui/corners.ts cornerOffset() is the same sum. */
+.corner-button {
+  position: absolute;
+  width: var(--corner-size);
+  height: var(--corner-size);
+  top: calc(var(--corner-radius) - var(--corner-size) / 2);
+  right: calc(var(--corner-radius) - var(--corner-size) / 2);
+}
+
+/* A fixed control along a phone's edge stands clear of the notch and the home bar (CI own-edge-safe). */
+.edge-top {
+  top: max(var(--edge-gap, 0px), env(safe-area-inset-top));
+}
+.edge-bottom {
+  bottom: max(var(--edge-gap, 0px), env(safe-area-inset-bottom));
+}
+
+/* Shadows by role (2026-12-19). A card or a panel, a hairline round something, a lift under a small control,
+   a popup floating over the page, the deep one on dark. A page writes shadow-panel, never shadow-[...] with a blur.
+   Rings (shadow-[0_0_0_Npx ...]) stay free; a drop shadow takes one of these. */
+:root {
+  --shadow-panel: var(--panel-shadow);
+  --shadow-edge: 0 0 0 0.5px var(--sep);
+  --shadow-edge-line: 0 0 0 0.5px var(--line);
+  --shadow-inset-line: inset 0 0 0 0.5px var(--line);
+  --shadow-inset-photo: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-whisper: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 8px rgba(0, 0, 0, 0.03);
+  --shadow-pop: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-panel-edge: var(--panel-shadow), inset 0 0 0 0.5px var(--line);
+  --shadow-raise: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-float-edge: 0 0 0 0.5px var(--sep), 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-pop-edge: 0 0 0 0.5px var(--sep), 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-up: 0 -6px 24px rgba(0, 0, 0, 0.2);
+  --shadow-gloss: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -6px 10px -4px rgba(0, 0, 0, 0.22);
+  --shadow-deep: 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* The corners, kept on :root even where no class uses one (static): plain
@@ -948,7 +1797,7 @@ button.chip[aria-pressed="true"] svg { color: inherit; }
 .section { margin-top: 30px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-height: 36px; }
 .section h2 { font-size: 22px; letter-spacing: -0.018em; }
-.group { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+.ing-group { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12px; min-height: var(--spacing-row, 52px); padding: 10px 16px; position: relative; width: 100%; border: 0; background: var(--card); text-align: left; }
 /* Rows as the Brooks app: 52 on the phone, 44 on the Mac (brooks-measures). */
 @media (min-width: 900px) and (min-height: 500px) { .row { min-height: var(--spacing-row-mac, 44px); } }
@@ -1020,7 +1869,7 @@ button.row:active { background: var(--fill); }
   box-shadow: var(--shadow-lg), inset 0 0.5px 0 var(--glass-edge); animation: rise 320ms var(--ease);
 }
 .cook-ings h3 { font-size: 17px; margin-bottom: 10px; }
-.cook-ings .group { box-shadow: none; background: none; }
+.cook-ings .ing-group { box-shadow: none; background: none; }
 .cook-ings .row { background: none; padding-left: 0; padding-right: 0; }
 .cook-ings .row + .row::before { left: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
@@ -1156,7 +2005,7 @@ button.check:active { transform: scale(0.85); }
 .sheet-head .link, .sheet-head .saved { min-width: 80px; }
 .sheet-head .link:first-child { text-align: left; }
 .sheet-body { overflow-y: auto; padding: 8px var(--gutter) 24px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.sheet-body .group { margin-bottom: 16px; }
+.sheet-body .ing-group { margin-bottom: 16px; }
 .sheet-text { margin: 4px 4px 16px; color: var(--stone); }
 @media (min-width: 900px) and (min-height: 500px) {
   .scrim { transition: opacity 240ms var(--ease); }
@@ -1235,7 +2084,7 @@ body.offline::before {
 }
 @media (prefers-contrast: more) {
   :root { --stone: #48484a; --line: rgba(0, 0, 0, 0.55); --sep: rgba(0, 0, 0, 0.35); --glass: var(--card); --glass-thick: var(--card); }
-  .tabbar, .menu, .group, .card .ph, .input-wrap { box-shadow: 0 0 0 1px var(--line); }
+  .tabbar, .menu, .ing-group, .card .ph, .input-wrap { box-shadow: 0 0 0 1px var(--line); }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root { --stone: #d1d1d6; --line: rgba(255, 255, 255, 0.6); --sep: rgba(255, 255, 255, 0.4); }
@@ -1368,7 +2217,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .servings-pick .stepper { height: 48px; }
 .servings-pick .stepper button { height: 48px; width: 56px; }
 .servings-pick .stepper span { min-width: 120px; font-size: 17px; }
-.servings-pick + .group { margin-bottom: 16px; }
+.servings-pick + .ing-group { margin-bottom: 16px; }
 .list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-fors { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }
@@ -2758,6 +3607,14 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       await onConfirm();
     };
   }
+  document.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.key !== "[") return;
+    const b = [...document.querySelectorAll("[data-back]")].find((x) => x.offsetParent !== null);
+    if (b) {
+      e.preventDefault();
+      b.click();
+    }
+  });
 
   // public/js/shell.js
   var TABS = [
@@ -3038,7 +3895,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       <section class="cook-step done" aria-label="Klaar"><div class="done-mark">${icon("check")}</div><p>Eet smakelijk</p><span class="sub">${esc(r.title)} is klaar.</span>
         <button class="btn btn-primary" data-log>${icon("star")}Zet in kooklog</button></section>
     </div></div>
-    <aside class="cook-ings" hidden><h3>Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
+    <aside class="cook-ings" hidden><h3>Ingredi\xEBnten</h3><div class="ing-group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
       <button class="btn btn-accent" data-prev>${icon("back")}Vorige</button>
       <button class="btn btn-primary" data-next>Volgende${icon("next")}</button>
@@ -3245,7 +4102,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       <section class="section sticky" aria-labelledby="h-ing">
         <div class="section-head"><h2 id="h-ing">Ingredi\xEBnten</h2>
           <div class="stepper"><button data-min aria-label="Minder">\u2212</button><span id="serv" aria-live="polite"></span><button data-plus aria-label="Meer">+</button></div></div>
-        <div class="group" id="ings"></div>
+        <div class="ing-group" id="ings"></div>
         <p class="hint">Tik aan wat je al in huis hebt.</p>
       </section>
       <div>
@@ -3285,7 +4142,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     };
     const drawLog = () => {
       const log = r.log || [];
-      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
+      $("#log").innerHTML = log.length ? `<div class="ing-group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
           <button class="round x" data-dellog="${l.id}" aria-label="Haal weg uit kooklog">${icon("x")}</button></div>`).join("")}</div>` : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
       $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
         if (url) {
@@ -3464,7 +4321,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const draw2 = () => {
       const n = r.ingredients.length - skip.size;
       body.innerHTML = `<p class="sheet-text">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
-      <div class="group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
+      <div class="ing-group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="check" aria-hidden="true">${icon("check")}</span><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
       $$(".pick", body).forEach((b) => b.onclick = () => {
@@ -3493,7 +4350,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const f = m.n / (r.servings || 1);
       body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${othersOnList(r) ? " Er staat al iets op je boodschappenlijst." : ""}</p>
       <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">\u2212</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
-      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <div class="ing-group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
       <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
       $("[data-smin]", body).onclick = () => {
         m.n = Math.max(1, m.n - 1);
@@ -4432,7 +5289,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         $("[data-lmin]", el).onclick = () => step(-1);
         $("[data-lplus]", el).onclick = () => step(1);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn btn-accent" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn btn-accent" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn btn-accent" data-chef>Naar de chef</button></div>` : "") + (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn btn-accent" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="ing-group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="ing-group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       $("[data-more]").hidden = !total;
       $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
@@ -4595,7 +5452,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).j
     const body = document.createElement("form");
     const many = item.items.length > 1;
     body.innerHTML = `<label class="fieldrow"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="row"><span class="n">${esc(s2.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="fieldrow"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
+    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="ing-group">${item.items.map((s2) => `<div class="row"><span class="n">${esc(s2.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="fieldrow"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="fieldrow"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
     body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block btn-danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
     const save2 = async (close) => {

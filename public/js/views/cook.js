@@ -27,7 +27,7 @@ export function openCook(r, servings, onFinished) {
       <section class="cook-step done" aria-label="Klaar"><div class="done-mark">${icon("check")}</div><p>Eet smakelijk</p><span class="sub">${esc(r.title)} is klaar.</span>
         <button class="btn btn-primary" data-log>${icon("star")}Zet in kooklog</button></section>
     </div></div>
-    <aside class="cook-ings" hidden><h3>Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
+    <aside class="cook-ings" hidden><h3>Ingrediënten</h3><div class="ing-group">${r.ingredients.map((i) => `<div class="row"><span class="q">${esc(qtyText(i, f))}</span><span class="n">${esc(i.name)}${i.note ? ` <span class="note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
       <button class="btn btn-accent" data-prev>${icon("back")}Vorige</button>
       <button class="btn btn-primary" data-next>Volgende${icon("next")}</button>

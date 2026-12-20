@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 93b224ef43fc033e0c47f24952123db9ecd007e2.
+   brooks-motors-app src/app/ui/tokens.css at app commit ffaa7c2ad0c9801a04787554653f07fe328aaa56.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -133,6 +133,16 @@
   --ease-fade: ease;
   /* spring: only the switch's knob, which springs a little past its place (button behaviour 5, Brooks ja 2026-12-16). */
   --ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  /* exit: something leaves and does not come back (a sheet closing); standard: a loop that speeds up and slows down. */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Times, the one set (2026-12-19): tap = a press; fast = a fade or a small move; base = a card or a page move;
+     slow = a big surface. Under reduced motion they all become 1 ms (the :root block of ui/motion.css), so a
+     transition or an animation that uses them follows the setting without a rule of its own. */
+  --dur-tap: 120ms;
+  --dur-fast: 200ms;
+  --dur-base: 320ms;
+  --dur-slow: 440ms;
   --default-transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 

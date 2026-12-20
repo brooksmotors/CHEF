@@ -52,7 +52,7 @@ export async function renderRecipe(id) {
       <section class="section sticky" aria-labelledby="h-ing">
         <div class="section-head"><h2 id="h-ing">Ingrediënten</h2>
           <div class="stepper"><button data-min aria-label="Minder">−</button><span id="serv" aria-live="polite"></span><button data-plus aria-label="Meer">+</button></div></div>
-        <div class="group" id="ings"></div>
+        <div class="ing-group" id="ings"></div>
         <p class="hint">Tik aan wat je al in huis hebt.</p>
       </section>
       <div>
@@ -90,7 +90,7 @@ export async function renderRecipe(id) {
   const drawLog = () => {
     const log = r.log || [];
     $("#log").innerHTML = log.length
-      ? `<div class="group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
+      ? `<div class="ing-group">${log.map((l) => `<div class="row log"><div class="n"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span>${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
           <button class="round x" data-dellog="${l.id}" aria-label="Haal weg uit kooklog">${icon("x")}</button></div>`).join("")}</div>`
       : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
     $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
@@ -196,7 +196,7 @@ function shopSheet(r, m) {
   const draw = () => {
     const n = r.ingredients.length - skip.size;
     body.innerHTML = `<p class="sheet-text">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
-      <div class="group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
+      <div class="ing-group">${r.ingredients.map((i, idx) => `<button class="row pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="check" aria-hidden="true">${icon("check")}</span><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
     $$(".pick", body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); skip.has(i) ? skip.delete(i) : skip.add(i); haptic(); const top = s.body.parentElement.scrollTop; draw(); s.body.parentElement.scrollTop = top; }));
@@ -218,7 +218,7 @@ export function servingsSheet(r) {
     const f = m.n / (r.servings || 1);
     body.innerHTML = `<p class="sheet-text">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${othersOnList(r) ? " Er staat al iets op je boodschappenlijst." : ""}</p>
       <div class="servings-pick"><div class="stepper"><button data-smin aria-label="Minder">−</button><span aria-live="polite">${m.n} ${servingsWord(r, m.n)}</span><button data-splus aria-label="Meer">+</button></div></div>
-      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
+      <div class="ing-group">${r.ingredients.slice(0, 5).map((i) => `<div class="row"><span class="n">${esc(i.name)}</span><span class="amt">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="row muted">en ${r.ingredients.length - 5} meer</div>` : ""}</div>
       <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
     $("[data-smin]", body).onclick = () => { m.n = Math.max(1, m.n - 1); haptic(); draw(); };
     $("[data-splus]", body).onclick = () => { m.n = Math.min(100, m.n + 1); haptic(); draw(); };

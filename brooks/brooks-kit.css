@@ -1,5 +1,5 @@
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 93b224ef43fc033e0c47f24952123db9ecd007e2.
+   packages/design-system/src (tokens.css + components.css) at app commit ffaa7c2ad0c9801a04787554653f07fe328aaa56.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
    .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
@@ -20,6 +20,9 @@
    and the build fails if they disagree. */
 
 :root {
+  /* Motion: same values as the app's ui/tokens.css. */
+  --ease-move: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-fast: 200ms;
   /* Measures from src/app/ui/tokens.css, for the standalone kit. */
   --spacing-btn-text: 2.25rem;
   --spacing-btn-text-small: 1.875rem;
@@ -134,7 +137,7 @@ textarea {
   line-height: 1.15;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s var(--ease-move);
   border: 1px solid transparent;
   /* ButtonLink renders `.btn` on an <a>, and anchors carry a UA-default
      underline. The real app never shows one because Tailwind's preflight
@@ -244,7 +247,7 @@ input[type="radio"] {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), 0 1px 1px rgba(0, 0, 0, 0.1);
-  transition: transform 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  transition: transform var(--dur-fast) var(--ease-move);
 }
 .switch-btn.is-on {
   background: var(--success);
@@ -404,7 +407,7 @@ input[type="radio"] {
   font-weight: 500;
   color: var(--ink);
   cursor: pointer;
-  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
   border: none;
   background: transparent;
 }
@@ -605,13 +608,13 @@ input[type="radio"] {
 .round-plain { width: 36px; height: 36px; background: var(--sunken); }
 .round-accent { width: 36px; height: 36px; background: var(--brick); color: #fff; }
 
-/* Phone: top bar (back, title, buttons) and the bottom HandBar. */
+/* Phone: top bar (back, title, buttons) and the bottom HandBar. Tabs switch views of one page: the app marks them replace (nav rule 7a), so in plain pages use location.replace, no CSS change. */
 .phone-top { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; gap: 8px; padding: var(--bar-top) 12px 8px; }
 .phone-top h1 { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.375rem; line-height: 2.75rem; font-weight: 700; letter-spacing: -0.01em; }
 .hand-bar { --hand-tab: var(--ink); --hand-ink: var(--bar-picked); --hand-ink-text: var(--brick); position: relative; display: flex; align-items: center; width: 100%; max-width: 420px; height: 62px; margin: 0 auto; padding: 0 4px; border-radius: 22px; background: var(--material-glass-bg); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); }
 .hand-tab { position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 54px; padding: 0 2px; border: 0; border-radius: 18px; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--hand-tab); font: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; transition: color 0.2s ease; }
 .hand-tab-on { background: var(--hand-ink); color: var(--hand-ink-text); }
-.hand-tab-sign { display: grid; place-items: center; transition: transform 0.12s cubic-bezier(0.32, 0.72, 0, 1); }
+.hand-tab-sign { display: grid; place-items: center; transition: transform 0.12s var(--ease-move, cubic-bezier(0.32, 0.72, 0, 1)); }
 .hand-tab:active .hand-tab-sign { transform: scale(0.88); }
 .hand-tab-sign svg { width: 25px; height: 25px; }
 .hand-tab-word { font-size: 9px; font-weight: 500; line-height: 1; }
@@ -623,7 +626,7 @@ input[type="radio"] {
   .app-shell { --sidebar-w: 184px; display: flex; gap: 8px; min-height: 100vh; padding: 8px; box-sizing: border-box; }
   .app-shell[data-rail="1"] { --sidebar-w: 60px; }
   .app-main { flex: 1 1 0; min-width: 0; }
-  .gside { display: block; flex: none; align-self: flex-start; position: sticky; top: 8px; box-sizing: border-box; width: var(--sidebar-w); padding: 8px; border-radius: var(--radius-tile, 18px); background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 20px -8px rgb(0 0 0 / 0.16); transition: width 0.38s cubic-bezier(0.32, 0.72, 0, 1); }
+  .gside { display: block; flex: none; align-self: flex-start; position: sticky; top: 8px; box-sizing: border-box; width: var(--sidebar-w); padding: 8px; border-radius: var(--radius-tile, 18px); background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(30px) saturate(170%); backdrop-filter: blur(30px) saturate(170%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), 0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), 0 6px 20px -8px rgb(0 0 0 / 0.16); transition: width 0.38s var(--ease-move, cubic-bezier(0.32, 0.72, 0, 1)); }
   .gside-row { position: relative; display: flex; align-items: center; gap: 7px; width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; border: 0; border-radius: var(--radius-lg, 8px); background: none; font: inherit; font-size: 13px; line-height: 1; color: var(--ink); white-space: nowrap; text-decoration: none; cursor: pointer; }
   .gside-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
   .gside-row[aria-current="page"] { background: color-mix(in srgb, var(--ink) 8%, transparent); font-weight: 500; }
@@ -699,6 +702,8 @@ input[type="radio"] {
 .list-row .row-time.is-late { font-weight: 600; color: var(--danger); }
 .list-row .row-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--brick); color: #fff; font-size: 0.8125rem; font-weight: 700; }
 .list-row .row-badge.is-late { background: var(--danger-fill, var(--danger)); }
+/* a list row that is a <button> looks the same on a phone as in the Mac list (the Mac list resets it too) */
+button.list-row { box-sizing: border-box; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 @media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 14px 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } .list-row + .list-row::before { left: 72px; } }
 
 /* ---- Role colours the package tokens do not carry (app globals.css: --system-*). Same hex as the app; dark twin in the media query. ---- */
@@ -716,6 +721,304 @@ input[type="radio"] {
 /* ---- FormError (app ui/form-error.tsx): what went wrong, once, under the thing that went wrong. Put role="alert" on it. .form-error-box = soft red card. ---- */
 .form-error { margin: 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--danger); }
 .form-error-box { padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); }
+
+/* ---- FilePick (app ui/file-pick.tsx): a file to pick as one dashed box, the file name after a pick. Markup:
+   <label class="file-pick"><svg class="file-pick-icon">..</svg><span>Choose a photo</span><input type="file"></label>
+   The real input stays inside (visually hidden). Put .is-picked on the label (or the span's text) once a file is chosen. ---- */
+.file-pick { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 12px 16px; border: 1.5px dashed var(--line); border-radius: var(--radius-card, 14px); background: var(--card); color: var(--brick); font-size: 0.9375rem; font-weight: 600; cursor: pointer; }
+.file-pick > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-pick.is-picked > span { color: var(--ink); }
+.file-pick-icon { width: 20px; height: 20px; flex: none; }
+.file-pick > input[type="file"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.file-pick:focus-within { outline: 2px solid color-mix(in srgb, var(--brick) 40%, transparent); outline-offset: 2px; }
+
+/* ---- Mac window frame (app (app)/place-strip.tsx + globals.css .app-shell[data-strip], .strip-*, .app-toolbar, .glass-btn) ----
+   What the live app renders on a Mac: a 64 wide STRIP of hand-drawn place signs on a grey FRAME, a 56 high top row (back,
+   forward, title, actions) and the page as a white CARD (18 corner) inset in the frame. Where you are = a soft blue disc
+   (--picked) with blue ink; deeper inside a place = grey disc (data-path). Resting in the strip widens it to 204 with names.
+   Markup: <div class="app-shell" data-strip>
+             <aside class="gside gside-strip"><div class="strip-col"><nav class="strip-places"><a class="strip-row" data-on><span class="strip-sign"><svg class="place-icon"/></span><span class="strip-label">Chat</span></a>..</nav><div class="strip-foot">..</div></div></aside>
+             <div class="app-toolbar"><button class="glass-btn">..</button><h1 class="toolbar-title">Chat</h1><div class="toolbar-end">..</div></div>
+             <main class="app-main"> .split / .split-list / .split-main / .split-side  or  .set-page </main></div>
+   Phone (below 48rem or 500 high) keeps .phone-top + .hand-bar; the frame, strip and toolbar only exist on a Mac. ---- */
+:root { --frame: #e8e8ea; --frame-row: 56px; --picked: #e8f0fe; --picked-ink: #005bb8; --path: #e0e0e2; }
+@media (prefers-color-scheme: dark) { :root:not(.force-light) { --frame: #1a1a1c; --picked: #10233d; --picked-ink: #409cff; --path: rgb(255 255 255 / 0.07); } }
+.app-toolbar, .strip-col, .gside-strip { display: none; }
+@media (width >= 48rem) and (height >= 500px) {
+  .app-shell[data-strip] { --sidebar-w: 70px; display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); grid-template-rows: var(--frame-row) minmax(0, 1fr); gap: 0; height: 100vh; min-height: 0; padding: 0 14px 14px 0; box-sizing: border-box; background: var(--frame); position: relative; overflow: hidden; }
+  .app-shell[data-strip] .mac-bar, .app-shell[data-strip] .phone-top { display: none; }
+  .app-shell[data-strip] .gside-strip { display: block; grid-column: 1; grid-row: 1 / span 2; position: relative; top: auto; width: var(--sidebar-w); height: 100%; padding: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; z-index: 20; align-self: stretch; }
+  .strip-col { position: absolute; top: var(--frame-row); bottom: 0; left: 14px; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box; width: 56px; padding: 10px 8px; border-radius: 0 var(--radius-tile, 18px) var(--radius-tile, 18px) 0; background: var(--frame); overflow: hidden; transition: width 0.25s var(--ease-move, ease), box-shadow 0.25s; }
+  .strip-col[data-peek] { width: 204px; box-shadow: var(--material-glass-shadow-small), 0 18px 40px -12px rgb(0 0 0 / 0.22); }
+  .strip-dock-toggle { position: absolute; z-index: 4; top: calc((var(--frame-row) - 30px) / 2); left: 26px; display: grid; place-items: center; width: 40px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-lg, 8px); background: none; color: var(--stone); cursor: pointer; }
+  .strip-dock-toggle:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+  .strip-places { display: flex; flex-direction: column; gap: 2px; min-height: 0; flex: 1; }
+  .strip-gap { flex: none; height: 14px; }
+  .strip-row { position: relative; display: flex; align-items: center; gap: 12px; flex: none; box-sizing: border-box; width: 100%; height: 44px; padding: 0 10px 0 0; border: 0; border-radius: var(--radius-panel, 14px); background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  .strip-sign { position: relative; display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 999px; transition: background-color 0.15s, transform 0.1s; }
+  .strip-sign svg { width: 22px; height: 22px; }
+  .strip-row:active .strip-sign { transform: scale(0.94); }
+  .strip-row[data-on] .strip-sign { background: var(--picked); color: var(--picked-ink); }
+  .strip-row[data-on][data-path] .strip-sign { background: var(--path); color: var(--ink); }
+  .strip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.18s; }
+  .strip-row[data-on] .strip-label { font-weight: 600; }
+  .strip-col[data-peek] .strip-label { opacity: 1; }
+  .strip-col[data-peek] .strip-row:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .strip-col:not([data-peek]) .strip-row:not([data-on]):hover .strip-sign { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+  .strip-badge { position: absolute; top: -2px; right: -6px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 9px; background: var(--danger); color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+  .strip-foot { display: flex; flex-direction: column; gap: 2px; flex: none; }
+
+  /* Top row on the frame: round glass buttons of 36, the title, the actions at the right end. */
+  .app-toolbar { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 0 0 0; }
+  .toolbar-title { flex: 0 1 auto; min-width: 0; margin: 0 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+  .toolbar-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .glass-btn { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: var(--bar-btn, rgb(255 255 255 / 0.44)); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .glass-btn.is-text { width: auto; padding: 0 14px; }
+  .glass-btn svg { width: 18px; height: 18px; }
+  .glass-btn:disabled { opacity: 0.4; cursor: default; }
+  .glass-btn:active:not(:disabled) { transform: scale(0.96); }
+  .toolbar-nav { color: color-mix(in srgb, var(--ink) 55%, transparent); background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .search-pill { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: 280px; height: 36px; padding: 0 8px 0 12px; border-radius: 999px; background: var(--bar-btn, rgb(255 255 255 / 0.44)); -webkit-backdrop-filter: var(--material-glass-blur); backdrop-filter: var(--material-glass-blur); box-shadow: var(--material-glass-shadow-small); color: var(--stone); font-size: 13px; }
+  .search-pill input { flex: 1 1 0; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--ink); font: inherit; }
+
+  /* The page: a card with an 18 corner, inset in the frame. */
+  .app-shell[data-strip] .app-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; min-height: 0; margin: 6px 0 0 0; padding: 0; overflow: hidden; border-radius: var(--radius-tile, 18px); background: var(--paper); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.07), 0 1px 3px rgb(0 0 0 / 0.04); }
+
+  /* Panes in the card: list (388, settings 236) | main | side (298). Each scrolls on its own; hairline between. */
+  .split { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .split-list { flex: none; box-sizing: border-box; width: var(--list-w, 388px); overflow: auto; padding: 8px 12px; border-right: 1px solid var(--sep); scrollbar-width: thin; }
+  .split-list.is-narrow { --list-w: 236px; padding: 8px; }
+  .split-main { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; }
+  .split-side { flex: none; box-sizing: border-box; width: 298px; overflow: auto; padding: 16px; border-left: 1px solid var(--sep); }
+  .split-list .list-row { border-radius: var(--radius-card, 14px); text-align: left; width: 100%; box-sizing: border-box; border: 0; background: none; font: inherit; cursor: pointer; }
+  .split-list .list-row:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .split-list .list-row.is-open { background: var(--picked); }
+  .split-list .list-row.is-open + .list-row::before, .split-list .list-row + .list-row.is-open::before { display: none; }
+}
+
+/* Conversation head: picture of 36, name + line, text actions in blue at the right. */
+.thread-head { display: flex; align-items: center; gap: 10px; flex: none; min-height: 56px; box-sizing: border-box; padding: 0 16px; border-bottom: 1px solid var(--sep); background: color-mix(in srgb, var(--picked) 55%, var(--paper)); }
+.thread-head .row-avatar { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 999px; background: var(--sunken); font-size: 0.9375rem; font-weight: 600; }
+.thread-head .head-text { min-width: 0; flex: 1 1 0; line-height: 1.25; }
+.thread-head .head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.thread-head .head-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--stone); }
+.thread-head .head-act { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 4px 6px; color: var(--brick); font: inherit; font-size: 13px; cursor: pointer; }
+.thread-head .head-act:hover { text-decoration: underline; }
+
+/* Settings page (app settings/*): pane list of places with coloured tiles, then white groups of rows on a grey ground.
+   <div class="split-list is-narrow"><button class="nav-item" aria-current="page"><span class="nav-tile">..</span><span>Printer</span></button>..</div>
+   <div class="split-main set-ground"><div class="set-page"><h2 class="group-label">Printer</h2><div class="group"><div class="set-row"><span class="set-tile" style="--tile: var(--brick)">..</span><div class="set-text"><div class="set-title">..</div><div class="set-sub">..</div></div><span class="set-value">..</span></div>..</div></div></div> */
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; height: 34px; margin: 0; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; white-space: nowrap; }
+.nav-item:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.nav-item[aria-current="page"] { background: var(--picked); color: var(--picked-ink); font-weight: 600; }
+.nav-item .nav-count { margin-left: auto; font-size: 12px; font-weight: 400; color: var(--stone); }
+.nav-tile, .set-tile { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--tile, var(--system-gray)); color: #fff; }
+.nav-tile svg { width: 14px; height: 14px; }
+.nav-sep { height: 1px; margin: 8px; background: var(--sep); }
+.nav-head { margin: 10px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.set-ground { overflow: auto; background: var(--sunken-ground, color-mix(in srgb, var(--ink) 3%, var(--paper))); }
+.set-page { box-sizing: border-box; width: 100%; max-width: 768px; margin: 0 auto; padding: 20px 28px 32px; }
+.group-label { margin: 20px 12px 6px; font-size: 12px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.group-label:first-child { margin-top: 0; }
+.group { overflow: hidden; border-radius: 18px; background: var(--card); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.04); }
+.set-row { position: relative; display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 52px; padding: 8px 12px; }
+.set-row + .set-row::before { content: ""; position: absolute; top: 0; right: 0; left: 56px; border-top: 1px solid var(--sep); }
+.set-row.is-plain + .set-row::before, .set-row.is-plain::before { left: 12px; }
+.set-tile { width: 32px; height: 32px; border-radius: 8px; }
+.set-tile svg { width: 18px; height: 18px; }
+.set-text { flex: 1 1 0; min-width: 0; }
+.set-title { font-size: 15px; line-height: 1.3; }
+.set-sub { font-size: 13px; line-height: 1.3; color: var(--stone); }
+.set-value { flex: none; font-size: 14px; color: var(--stone); }
+.set-body { padding: 4px 12px 12px; }
+.set-row > .btn, .set-row > select, .set-row > .field { flex: none; }
+
+/* Mac panes: names and lines at 15 (the app's list), the head's two lines stack. */
+@media (width >= 48rem) and (height >= 500px) {
+  .split-list .list-row .row-title, .split-list .list-row .row-line { font-size: 15px; }
+  .split-list .list-row .row-avatar svg { width: 22px; height: 22px; }
+}
+.thread-head .head-text > * { display: block; }
+/* Dark: the frame stays black, the page card is a step lighter so it reads as a card. */
+@media (prefers-color-scheme: dark) and (width >= 48rem) and (height >= 500px) {
+  :root:not(.force-light) { --frame: #1a1a1c; }
+  :root:not(.force-light) .app-shell[data-strip] .app-main { background: var(--paper); box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.08); }
+}
+
+/* Select as a field: no OS arrow, our chevron. */
+select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none' stroke='%238e8e93' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+
+/* ---- Skeleton (app ui/skeleton.tsx Bone): grey blocks where the content will be, never text, never a spinner. Size with width/height in the page's glue. ---- */
+.bone { display: block; border-radius: var(--radius-lg, 8px); background: var(--sunken); }
+.bone-line { height: 14px; width: 40%; }
+.bone-tile { width: 32px; height: 32px; flex: none; border-radius: 8px; }
+
+/* ---- Kees's lamp (app (app)/icons.tsx DrawnKees + chat/ui/listening-kees.tsx; JS twin plain/brooks-kees.js) ----
+   Line colours as the app: the three lines under the lamp are a touch lighter than the glass. In a top-row search pill the lamp
+   is the green round button (28): <label class="search-pill"><svg search/><input><button class="chat-bar-btn" data-tone="guido">lamp</button></label> */
+.kees-line { stroke: color-mix(in oklab, var(--ink) 60%, var(--stone)); }
+.kees-line-0 { stroke: color-mix(in oklab, var(--ink) 88%, var(--stone)); }
+.kees-line-1 { stroke: color-mix(in oklab, var(--ink) 74%, var(--stone)); }
+.chat-bar-btn[data-tone="guido"] .kees-line, .chat-bar-btn[data-tone="guido"] .kees-line-0, .chat-bar-btn[data-tone="guido"] .kees-line-1 { stroke: currentColor; }
+.search-pill .chat-bar-btn { width: 28px; height: 28px; flex: none; }
+.search-pill svg { flex: none; }
+/* the mouths cross-fade (CSP-safe: no inline style in the svg string) */
+.kees-smile, .kees-sad { transition: opacity 250ms; }
+/* Menu pop (the app's hold menu / search results): a card of rows under or beside what opened it. Position it with left/top in the page's glue. */
+.menu-pop { position: fixed; z-index: var(--z-popover, 60); box-sizing: border-box; min-width: 220px; max-width: 360px; max-height: 60vh; overflow: auto; padding: 6px; border-radius: var(--radius-panel, 14px); background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 12px 32px -8px rgb(0 0 0 / 0.25); }
+.menu-head { padding: 6px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.menu-row { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.menu-row:hover, .menu-row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.menu-row svg { width: 18px; height: 18px; flex: none; color: var(--stone); }
+.menu-row .menu-line { flex: 0 1 auto; max-width: 55%; min-width: 0; margin-left: auto; padding-left: 12px; overflow: hidden; text-align: right; text-overflow: ellipsis; font-size: 12px; color: var(--stone); white-space: nowrap; }
+.menu-row > span:not(.menu-line) { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- Small pieces (Brooks 2026-12-19 "wat mist er nog": the blocks the page lists that had no plain twin) ----
+   Sources: ui/empty-state.tsx, ui/count-stepper.tsx, ui/done-tick.tsx, ui/info-dot.tsx, ui/fold-row.tsx, ui/progress-view.tsx,
+   ui/selected.ts (CHIP), ui/copy-button.tsx (CopiedWord). Markup in comments; js helpers in plain/brooks-ui.js. */
+/* EmptyState: <div class="empty-state"><span class="empty-icon">svg</span><p class="empty-title">..</p><p class="empty-line">..</p><div class="empty-action">btn</div></div>; .is-compact in a list or card */
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 24px; text-align: center; }
+.empty-state.is-compact { gap: 6px; padding: 24px 16px; }
+.empty-icon { display: grid; place-items: center; width: 64px; height: 64px; margin-bottom: 8px; border-radius: 999px; background: var(--sunken); color: var(--stone); }
+.empty-icon svg { width: 32px; height: 32px; }
+.is-compact .empty-icon { width: 44px; height: 44px; margin-bottom: 4px; }
+.is-compact .empty-icon svg { width: 22px; height: 22px; }
+.empty-title { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink); }
+.empty-line { max-width: 340px; margin: 0; font-size: 15px; line-height: 1.35; color: var(--stone); }
+.empty-action { margin-top: 8px; }
+/* CountStepper: <span class="stepper" role="group"><button>minus</button><span class="stepper-value">4</span><button>plus</button></span> */
+.stepper { display: inline-flex; flex: none; align-items: center; height: 28px; border-radius: 999px; background: var(--sunken); }
+.stepper button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--ink); cursor: pointer; }
+.stepper button:disabled { opacity: 0.4; cursor: default; }
+.stepper svg { width: 14px; height: 14px; }
+.stepper-value { min-width: 16px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; color: var(--ink); }
+/* DoneTick: <button class="done-tick" role="checkbox" aria-checked="false"><span class="done-ring">check svg</span></button>; .is-add = the dashed ring of an add row */
+.done-tick { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.done-ring { display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border: 2px solid var(--line); border-radius: 999px; color: transparent; transition: background-color 150ms, border-color 150ms; }
+.done-ring svg { width: 14px; height: 14px; }
+.done-tick[aria-checked="true"] .done-ring { border-color: var(--success); background: var(--success); color: var(--paper); }
+.done-tick.is-add { cursor: default; }
+.done-tick.is-add .done-ring { border-style: dashed; }
+/* InfoDot: <button class="info-dot" aria-pressed="false">i</button> */
+.info-dot { display: inline-grid; place-items: center; box-sizing: border-box; width: 19px; height: 19px; margin-left: 6px; padding: 0; border: 1px solid var(--brick); border-radius: 999px; background: none; color: var(--brick); font: italic 700 12px/1 inherit; vertical-align: middle; cursor: pointer; }
+.info-dot[aria-pressed="true"] { background: var(--brick); color: var(--paper); }
+/* FoldRow: <details class="fold-row"><summary><span class="fold-label">..</span><span class="fold-value">..</span>chevron svg</summary><div class="fold-body">..</div></details> */
+.fold-row summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; list-style: none; font-size: 17px; color: var(--ink); cursor: pointer; }
+.fold-row summary::-webkit-details-marker { display: none; }
+.fold-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-value { flex: none; color: var(--stone); }
+.fold-row summary svg { flex: none; width: 16px; height: 16px; color: var(--stone); transition: transform 200ms; }
+.fold-row[open] summary svg { transform: rotate(90deg); }
+.fold-body { padding-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .fold-row summary svg, .done-ring { transition: none; } }
+/* Chip: one of a few filters in a row: <button class="chip" aria-pressed="true">; .chip-row wraps them */
+.chip-row { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0; }
+.chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; box-shadow: 0 0 0 0.5px var(--line); }
+.chip[aria-pressed="true"] { background: var(--picked); color: var(--picked-ink); font-weight: 600; box-shadow: none; }
+/* ProgressView: the one loader, eight spokes turning in eight steps: brooksProgress({ size: "small" | "large" }) in plain/brooks-ui.js */
+.progress-view { display: inline-block; flex: none; width: 16px; height: 16px; color: var(--stone); vertical-align: middle; animation: progress-view-turn 0.8s steps(8) infinite; }
+.progress-view-large { width: 32px; height: 32px; }
+:is(button, .btn) .progress-view { color: inherit; }
+@keyframes progress-view-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .progress-view { animation-duration: 2.4s; } }
+/* CopiedWord: the word turns "Copied ✓" in place for 1.5 s: brooksCopy(text, button) in plain/brooks-ui.js */
+.copy-ok { color: var(--success); }
+:is(.btn-primary, .btn-accent, .btn-danger) .copy-ok { color: inherit; }
+/* Alert (app (app)/confirm-dialog.tsx): a centred card on a shade; one or two buttons, the safe one first. brooksConfirm({ title, message, ok, cancel, danger }) in plain/brooks-ui.js
+   <div class="alert-shade"><div class="alert" role="alertdialog" aria-modal="true"><div class="alert-body"><div class="alert-title">..</div><div class="alert-message">..</div></div><div class="alert-actions"><button>..</button><button>..</button></div></div></div> */
+.alert-shade { position: fixed; inset: 0; z-index: var(--z-dialog, 80); display: flex; align-items: center; justify-content: center; padding: 16px; background: rgb(0 0 0 / 0.4); }
+.alert { box-sizing: border-box; width: 100%; max-width: var(--container-popover, 340px); overflow: hidden; border-radius: var(--radius-tile, 22px); background: color-mix(in srgb, var(--card) 90%, transparent); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); text-align: center; box-shadow: 0 20px 50px rgb(0 0 0 / 0.25); }
+.alert-body { padding: 20px 20px 16px; }
+.alert-title { font-size: 17px; font-weight: 600; color: var(--ink); }
+.alert-message { margin-top: 4px; font-size: 15px; line-height: 1.35; color: var(--stone); }
+.alert-title:only-child { font-weight: 600; }
+.alert-actions { display: flex; border-top: 0.5px solid var(--line); }
+.alert-actions button { flex: 1 1 0; min-height: 44px; padding: 0 12px; border: 0; background: none; color: var(--brick); font: inherit; font-size: 17px; cursor: pointer; }
+.alert-actions button + button { border-left: 0.5px solid var(--line); font-weight: 600; }
+.alert-actions button.is-danger { color: var(--danger, #d92d20); }
+/* Sheet (app (app)/sheet-shell.tsx, the calm look): brooksSheet({ title, content, wide, onClose }) in plain/brooks-ui.js builds it, with the app's behaviour:
+   phone = bottom sheet with a grabber you pull down to close (past 80 px or a flick) or up to open it fully; Mac = centred panel (520, wide 1120) that fades and rises in;
+   Escape, a tap on the shade and the close word close it; Tab stays inside; focus returns to what opened it. Reduced motion: no slide.
+   <div class="sheet-shade"><div class="sheet" role="dialog" aria-modal="true" aria-label=".."><div class="sheet-head"><div class="sheet-grabber"></div><div class="sheet-title">..</div><button class="sheet-close">..</button></div><div class="sheet-body">..</div></div></div> */
+.sheet-shade { position: fixed; inset: 0; z-index: var(--z-sheet, 70); background: rgb(0 0 0 / 0.32); opacity: 0; transition: opacity 220ms; }
+.sheet-shade.is-in { opacity: 1; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: auto; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - max(env(safe-area-inset-top), 12px)); min-height: min(520px, calc(100% - max(env(safe-area-inset-top), 12px))); overflow: hidden; border-radius: 24px 24px 0 0; background: var(--paper); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18); outline: 0; translate: 0 100%; transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms; }
+.sheet-shade.is-in .sheet { translate: 0 0; }
+.sheet.is-pulling { transition: none; }
+.sheet.is-full { top: max(env(safe-area-inset-top), 12px); min-height: 0; }
+.sheet-head { position: relative; flex: none; touch-action: none; padding: 0 20px; }
+.sheet-grabber { width: 36px; height: 5px; margin: 6px auto 0; border-radius: 999px; background: color-mix(in srgb, var(--stone) 40%, transparent); }
+.sheet-title { padding: 10px 44px 8px; font-size: 17px; font-weight: 600; text-align: center; color: var(--ink); }
+.sheet-close { position: absolute; top: 8px; right: 12px; min-width: 32px; height: 32px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--sunken); color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.sheet-body { flex: 1 1 auto; min-height: 0; padding: 0 20px 20px; overflow: auto; overscroll-behavior: contain; }
+@media (width >= 48rem) and (height >= 500px) {
+  .sheet { top: 50%; bottom: auto; left: 50%; right: auto; width: 520px; min-height: 0; max-height: min(720px, calc(100% - 48px)); border-radius: 24px; translate: -50% -47%; opacity: 0; transition: translate 280ms cubic-bezier(0.32, 0.72, 0, 1), opacity 200ms; }
+  .sheet.is-wide { width: 1120px; max-width: calc(100% - 48px); height: calc(100% * 0.88); }
+  .sheet-shade.is-in .sheet { translate: -50% -50%; opacity: 1; }
+  .sheet.is-full { top: 50%; }
+  .sheet-grabber { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .sheet, .sheet-shade { transition: none; } }
+/* Form columns (ui/frame.ts): one 560 column in the middle (a form or short list); two columns on a Mac for a record page; paper beside its settings.
+   <div class="form-column">groups</div> / <div class="form-columns"><div>..</div><div>..</div></div> / <div class="paper-and-side"><div>paper</div><div class="side-column">..</div></div> */
+.form-column { box-sizing: border-box; width: 100%; max-width: var(--container-column, 560px); margin-inline: auto; }
+.form-columns { box-sizing: border-box; width: 100%; max-width: var(--container-columns, 1152px); margin-inline: auto; }
+.paper-and-side { box-sizing: border-box; width: 100%; max-width: var(--container-columns, 1152px); margin-inline: auto; }
+.side-column { display: flex; flex-direction: column; gap: 12px; }
+.paper-and-side > * + * { margin-top: 12px; }
+@media (width >= 48rem) and (height >= 500px) {
+  .form-columns { display: grid; grid-template-columns: 1fr 1fr; align-items: start; column-gap: 32px; }
+  .paper-and-side { display: grid; grid-template-columns: minmax(0, var(--container-paper, 640px)) minmax(18rem, 22rem); align-items: start; justify-content: center; column-gap: 32px; }
+  .paper-and-side > * + * { margin-top: 0; }
+  .side-column { position: sticky; top: 16px; }
+}
+/* Dashboard (today-sections.tsx CapsHead + CardRow): a small caps head with a count, rows with a dot, two lines and something on the right.
+   <div class="caps-head"><span class="caps-dot"></span><span class="caps-title">..</span><span class="caps-count">3</span></div>
+   <div class="card-row"><span class="card-dot"></span><span class="card-text"><span class="card-title">..</span><span class="card-detail">..</span></span><span class="card-right">..</span></div> */
+.caps-head { display: flex; align-items: center; gap: 8px; padding: 16px 4px 8px; }
+.caps-dot, .card-dot { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--brick); }
+.caps-title { flex: 1 1 auto; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--stone); }
+.caps-count { flex: none; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--stone); }
+.card-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; }
+.card-row + .card-row { border-top: 0.5px solid var(--line); }
+.card-text { display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; }
+.card-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; color: var(--ink); }
+.card-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--stone); }
+.card-right { flex: none; font-size: 15px; color: var(--stone); }
+/* Detail row (a label and its value in a settings group) is .set-row.is-plain; a page header with a corner button is .app-toolbar + .glass-btn. */
+/* BusyLabel (ui/busy-label.tsx): the word steps aside for the loader, the button keeps its width; a drawn tick for 1.4 s when it went right.
+   <button class="btn"><span class="busy-label" data-state="idle|busy|done"><span class="busy-word">Bewaar</span><span class="busy-mark">svg</span></span></button>; brooksBusy(button, promise) in plain/brooks-ui.js */
+.busy-label { position: relative; display: inline-grid; place-items: center; }
+.busy-label > * { grid-area: 1 / 1; }
+.busy-label[data-state="busy"] .busy-word, .busy-label[data-state="done"] .busy-word { visibility: hidden; }
+.busy-mark { display: none; }
+.busy-label:not([data-state="idle"]) .busy-mark { display: inline-block; width: 16px; height: 16px; color: inherit; }
+.busy-tick path { stroke-dasharray: 22; stroke-dashoffset: 22; animation: busy-draw 320ms ease-out forwards; }
+@keyframes busy-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .busy-tick path { animation: none; stroke-dashoffset: 0; } }
+/* FieldList (ui/field-list.tsx): the list that hangs under its field without moving the page: <div class="field-box"><input><div class="field-list" role="listbox"><button class="field-list-row" role="option">..</button></div></div>; brooksFieldList(input, list) in plain/brooks-ui.js keeps it on the field and handles the arrow keys */
+.field-box { position: relative; }
+.field-list { position: fixed; z-index: var(--z-popover, 60); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; padding: 4px; border-radius: var(--radius-panel, 14px); background: var(--card); box-shadow: 0 0 0 0.5px var(--line), 0 12px 32px rgb(0 0 0 / 0.16); transform-origin: top; animation: field-list-in 140ms ease-out; }
+.field-list[hidden] { display: none; }
+.field-list-row { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.field-list-row:hover, .field-list-row[aria-selected="true"] { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.field-list-empty { padding: 10px; font-size: 15px; color: var(--stone); }
+@keyframes field-list-in { from { opacity: 0; transform: scaleY(0.96); } }
+@media (prefers-reduced-motion: reduce) { .field-list { animation: none; } }
+
+/* ---- ValueRow, TextRow (app (app)/form-rows.tsx) and the wide TextField/TextArea (ui/text-field.tsx) ----
+   <div class="group"><div class="value-row"><span>Label</span><span>value</span></div><label class="text-row"><span>Naam</span><input></label></div>
+   value-row: the label keeps its words, a long value is cut with an ellipsis (.is-wrap: wraps on the right instead).
+   text-row: the label, then what she types, right-aligned. .field.is-wide: a full-width field inside a card body. */
+.value-row, .text-row { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 44px; padding: 8px 12px; font-size: 1.0625rem; color: var(--ink); }
+.value-row + .value-row, .text-row + .text-row, .value-row + .text-row, .text-row + .value-row { border-top: 1px solid var(--sep); }
+.value-row > :first-child { flex: 1 0 auto; }
+.value-row > :last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--stone); }
+.value-row.is-wrap > :last-child { white-space: normal; text-align: right; overflow-wrap: anywhere; }
+.text-row > :first-child { flex: none; }
+.text-row > input { flex: 1 1 0; min-width: 0; align-self: stretch; border: 0; background: none; outline: 0; font: inherit; color: var(--ink); text-align: right; }
+.text-row > input::placeholder { color: var(--stone); opacity: 0.7; }
+.field.is-wide { box-sizing: border-box; width: 100%; margin-bottom: var(--spacing-row-gap, 8px); }
 /* ---- Chat twins (verbatim from the app's globals.css; do not edit, change the app) ---- */
 :root { --color-stone-brand: var(--stone); --brick-text: var(--brick); --panel-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09); }
 /* Chat bubble shape. .me sends brick and right, .them sits sunken and left. */
@@ -819,10 +1122,6 @@ input[type="radio"] {
 .chat-bar[data-guido] {
   animation: guido-glow 1.8s ease-in-out infinite;
 }
-@keyframes guido-glow {
-  0%, 100% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--success-fill) 70%, transparent), 0 0 0 0 color-mix(in srgb, var(--success-fill) 30%, transparent), 0 6px 22px rgba(0, 0, 0, 0.09); }
-  50% { box-shadow: 0 0 0 1.5px var(--success-fill), 0 0 0 7px color-mix(in srgb, var(--success-fill) 14%, transparent), 0 6px 22px rgba(0, 0, 0, 0.09); }
-}
 /* What the plus opens: a black list that rises out of the plus. Black in light and dark, so it stands out. */
 .plus-menu {
   display: flex;
@@ -834,7 +1133,7 @@ input[type="radio"] {
   color: #fff;
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 10px 30px rgba(0, 0, 0, 0.28);
   transform-origin: 22px 100%;
-  animation: plus-rise 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+  animation: plus-rise 260ms var(--ease-spring) both;
 }
 .plus-menu-row {
   display: flex;
@@ -850,7 +1149,6 @@ input[type="radio"] {
 }
 .plus-menu-row:active:not(:disabled), .plus-menu-row:hover:not(:disabled) { background: rgba(255, 255, 255, 0.14); }
 .plus-menu-row:disabled { opacity: 0.4; }
-@keyframes plus-rise { from { opacity: 0; transform: translateY(10px) scale(0.6); } to { opacity: 1; transform: none; } }
 /* Chat kit: a round button in the bar. */
 .chat-bar-btn {
   display: grid;
@@ -875,7 +1173,7 @@ input[type="radio"] {
 .kees-line-0 { stroke: color-mix(in oklab, var(--ink) 88%, var(--color-stone-brand)); }
 .kees-line-1 { stroke: color-mix(in oklab, var(--ink) 74%, var(--color-stone-brand)); }
 /* Kees lies down a quarter turn as he listens; with reduced motion he is simply turned. */
-.kees-turn { transition: transform 520ms cubic-bezier(0.32, 0.72, 0, 1); }
+.kees-turn { transition: transform 520ms var(--ease-move); }
 @media (prefers-reduced-motion: reduce) { .kees-turn { transition: none; } }
 .chat-bar-btn[data-tone="lit"] { background: var(--brick); color: #fff; }
 .chat-bar-btn[data-tone="danger"] { background: var(--danger); color: #fff; }
