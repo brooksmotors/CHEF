@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit d3e52f07b4b8c242e5398c992ee5f3f5771a1ed4.
+   brooks-motors-app src/app/ui/tokens.css at app commit 93b224ef43fc033e0c47f24952123db9ecd007e2.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -155,6 +155,19 @@
   --z-popover: 115;
   --z-feedback-panel: 120;
   --z-busy: 200;
+  /* The rest of the layers pages used as bare numbers (2026-12-19), the same values so nothing moves: a fixed bar or a
+     dropdown over the page chrome, a sheet's own floating part, the photo and document viewers, the toasts, an upload
+     bar, and the map pages' own layers over Leaflet's panes (Leaflet itself goes up to 700). */
+  --z-over: 50;
+  --z-sheet-over: 55;
+  --z-quick-look-bar: 75;
+  --z-viewer: 80;
+  --z-toast: 90;
+  --z-upload: 95;
+  --z-map-label: 460;
+  --z-map-control: 500;
+  --z-map-pop: 550;
+  --z-map-sheet: 600;
 }
 
 /* Concentric corner (Apple, iOS 26): inner radius = outer radius minus the gap. Set --outer-radius and --inset. */
@@ -186,6 +199,28 @@
 }
 .edge-bottom {
   bottom: max(var(--edge-gap, 0px), env(safe-area-inset-bottom));
+}
+
+/* Shadows by role (2026-12-19). A card or a panel, a hairline round something, a lift under a small control,
+   a popup floating over the page, the deep one on dark. A page writes shadow-panel, never shadow-[...] with a blur.
+   Rings (shadow-[0_0_0_Npx ...]) stay free; a drop shadow takes one of these. */
+:root {
+  --shadow-panel: var(--panel-shadow);
+  --shadow-edge: 0 0 0 0.5px var(--sep);
+  --shadow-edge-line: 0 0 0 0.5px var(--line);
+  --shadow-inset-line: inset 0 0 0 0.5px var(--line);
+  --shadow-inset-photo: inset 0 0 0 0.5px rgba(0, 0, 0, 0.25);
+  --shadow-lift: 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-whisper: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 8px rgba(0, 0, 0, 0.03);
+  --shadow-pop: 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-panel-edge: var(--panel-shadow), inset 0 0 0 0.5px var(--line);
+  --shadow-raise: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-float-edge: 0 0 0 0.5px var(--sep), 0 6px 20px rgba(0, 0, 0, 0.2);
+  --shadow-pop-edge: 0 0 0 0.5px var(--sep), 0 1px 3px rgba(0, 0, 0, 0.06), 0 8px 30px rgba(0, 0, 0, 0.12);
+  --shadow-up: 0 -6px 24px rgba(0, 0, 0, 0.2);
+  --shadow-gloss: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -6px 10px -4px rgba(0, 0, 0, 0.22);
+  --shadow-deep: 0 2px 6px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 /* The corners, kept on :root even where no class uses one (static): plain

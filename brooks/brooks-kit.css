@@ -1,9 +1,9 @@
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit d3e52f07b4b8c242e5398c992ee5f3f5771a1ed4.
+   packages/design-system/src (tokens.css + components.css) at app commit 93b224ef43fc033e0c47f24952123db9ecd007e2.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
    .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
-   .steps-segments|line|list  .metro  [data-tap]  .choice-box  .bubble.me|them  .chat-bar  .send-capsule  .chat-chip  (plain twins, scripts/plain-extras.css; examples: plain/brooks-kit-examples.html) */
+   .steps-segments|line|list  .metro  [data-tap]  .choice-box  .bubble.me|them  .chat-bar  .send-capsule  .chat-chip .form-error[-box] --sp-N --system-*  (plain twins, scripts/plain-extras.css; examples: plain/brooks-kit-examples.html) */
 
 /* Brooks Motors design tokens — the palette, the radius scale and the two font
    stacks, split out of styles.css on 2026-08-21.
@@ -485,7 +485,7 @@ input[type="radio"] {
 
 /* Steps: --step-now is blue while we are busy, orange when it is her turn (.turn-hers). */
 .steps-segments, .steps-list { list-style: none; margin: 0; padding: 0; }
-.steps-segments { display: flex; gap: 3px; --step-now: var(--brick); }
+.steps-segments { display: flex; gap: 4px; --step-now: var(--brick); }
 .steps-list, .steps-line { --step-now: var(--brick); }
 .turn-hers { --step-now: var(--warning); }
 .steps-segments > li { flex: 1 1 0; min-width: 0; }
@@ -498,7 +498,7 @@ input[type="radio"] {
 .steps-segments button { display: block; width: 100%; padding: 8px 0; margin: -8px 0; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
 
 /* Line: one white capsule, the bar, "2 of 5", ONE button at the end. --steps = number of steps, --along = 0..1 filled. */
-.steps-line { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 9999px; background: var(--card); box-shadow: 0 0 0 0.5px var(--sep), 0 1px 3px rgb(0 0 0 / 0.06); }
+.steps-line { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 9999px; background: var(--card); box-shadow: var(--shadow-raise, 0 2px 8px rgba(0, 0, 0, 0.25)); }
 .steps-line .step-track { position: relative; flex: 1 1 0; min-width: 0; height: 4px; border-radius: 9999px; --seg: calc(100% / var(--steps, 5)); background: repeating-linear-gradient(90deg, var(--line) 0 calc(var(--seg) - 3px), transparent calc(var(--seg) - 3px) var(--seg)); }
 .steps-line .step-track::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--along, 0) * 100%); border-radius: 9999px; background: var(--step-now); }
 .steps-line .step-count { flex: none; font-size: 0.8125rem; color: var(--stone); }
@@ -512,7 +512,7 @@ input[type="radio"] {
 .steps-list .step-dot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; background: var(--card); box-shadow: inset 0 0 0 2px var(--line); font-size: 0.9375rem; font-weight: 600; color: var(--stone); }
 .steps-list .is-done .step-dot { background: var(--success); box-shadow: none; color: #fff; }
 .steps-list .is-now .step-dot { background: var(--step-now); box-shadow: none; color: #fff; }
-.steps-list .step-body { flex: 1 1 0; min-width: 0; padding-top: 3px; font-size: 1.0625rem; line-height: 1.25; color: var(--stone); }
+.steps-list .step-body { flex: 1 1 0; min-width: 0; padding-top: 4px; font-size: 1.0625rem; line-height: 1.25; color: var(--stone); }
 .steps-list .is-done .step-body { color: var(--ink); }
 .steps-list .is-now .step-body { font-weight: 600; color: var(--ink); }
 .steps-list .step-says { margin: 2px 0 0; font-weight: 400; color: var(--stone); }
@@ -526,7 +526,7 @@ input[type="radio"] {
 .metro-row.is-first .metro-bar::before { top: 11px; border-radius: 9px 9px 0 0; }
 .metro-row.is-last .metro-bar::before { bottom: auto; height: 32px; border-radius: 0 0 9px 9px; }
 .metro-row.is-first.is-last .metro-bar::before { border-radius: 9px; }
-.metro-row .metro-bar::after { content: ""; position: absolute; left: 7.5px; top: 18px; width: 7px; height: 7px; border-radius: 9999px; background: #fff; box-shadow: 0 0 2px rgb(0 0 0 / 0.35); }
+.metro-row .metro-bar::after { content: ""; position: absolute; left: 7.5px; top: 18px; width: 7px; height: 7px; border-radius: 9999px; background: #fff; box-shadow: var(--shadow-lift, 0 1px 3px rgba(0, 0, 0, 0.2)); }
 .metro-row .metro-stop { min-width: 0; padding: 10px 0 10px 10px; font-size: 0.9375rem; line-height: 1.3; color: var(--ink); }
 .metro-row .metro-stop small { display: block; font-size: 0.8125rem; color: var(--stone); }
 .metro-row.is-past .metro-bar::before { filter: brightness(0.55); }
@@ -700,6 +700,22 @@ input[type="radio"] {
 .list-row .row-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--brick); color: #fff; font-size: 0.8125rem; font-weight: 700; }
 .list-row .row-badge.is-late { background: var(--danger-fill, var(--danger)); }
 @media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 14px 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } .list-row + .list-row::before { left: 72px; } }
+
+/* ---- Role colours the package tokens do not carry (app globals.css: --system-*). Same hex as the app; dark twin in the media query. ---- */
+:root { --system-gray: #8e8e93; --system-gray-2: #aeaeb2; --system-purple: #af52de; --system-yellow: #ffcc00; --system-teal: #30b0c7; }
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) { --system-gray-2: #636366; --system-purple: #bf5af2; --system-yellow: #ffd60a; --system-teal: #40c8e0; }
+}
+
+/* ---- Spacing step scale (app: Tailwind 4 px grid + 2/6/10/14, rule own-spacing). Named by pixels: padding: var(--sp-8) var(--sp-16). Offsets above 96 px stay free. ---- */
+:root {
+  --sp-2: 2px; --sp-4: 4px; --sp-6: 6px; --sp-8: 8px; --sp-10: 10px; --sp-12: 12px; --sp-14: 14px; --sp-16: 16px; --sp-20: 20px; --sp-24: 24px;
+  --sp-28: 28px; --sp-32: 32px; --sp-36: 36px; --sp-40: 40px; --sp-44: 44px; --sp-48: 48px; --sp-56: 56px; --sp-64: 64px; --sp-72: 72px; --sp-80: 80px; --sp-96: 96px;
+}
+
+/* ---- FormError (app ui/form-error.tsx): what went wrong, once, under the thing that went wrong. Put role="alert" on it. .form-error-box = soft red card. ---- */
+.form-error { margin: 0; font-size: 0.9375rem; line-height: 1.25rem; color: var(--danger); }
+.form-error-box { padding: 8px 12px; border-radius: 12px; background: var(--danger-soft); }
 /* ---- Chat twins (verbatim from the app's globals.css; do not edit, change the app) ---- */
 :root { --color-stone-brand: var(--stone); --brick-text: var(--brick); --panel-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09); }
 /* Chat bubble shape. .me sends brick and right, .them sits sunken and left. */
