@@ -262,7 +262,7 @@ button.chip[aria-pressed="true"] svg { color: inherit; }
 .section { margin-top: 30px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; min-height: 36px; }
 .section h2 { font-size: 22px; letter-spacing: -0.018em; }
-.group { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+.ing-group { background: var(--card); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .row { display: flex; align-items: center; gap: 12px; min-height: var(--spacing-row, 52px); padding: 10px 16px; position: relative; width: 100%; border: 0; background: var(--card); text-align: left; }
 /* Rows as the Brooks app: 52 on the phone, 44 on the Mac (brooks-measures). */
 @media (min-width: 900px) and (min-height: 500px) { .row { min-height: var(--spacing-row-mac, 44px); } }
@@ -334,7 +334,7 @@ button.row:active { background: var(--fill); }
   box-shadow: var(--shadow-lg), inset 0 0.5px 0 var(--glass-edge); animation: rise 320ms var(--ease);
 }
 .cook-ings h3 { font-size: 17px; margin-bottom: 10px; }
-.cook-ings .group { box-shadow: none; background: none; }
+.cook-ings .ing-group { box-shadow: none; background: none; }
 .cook-ings .row { background: none; padding-left: 0; padding-right: 0; }
 .cook-ings .row + .row::before { left: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } }
@@ -470,7 +470,7 @@ button.check:active { transform: scale(0.85); }
 .sheet-head .link, .sheet-head .saved { min-width: 80px; }
 .sheet-head .link:first-child { text-align: left; }
 .sheet-body { overflow-y: auto; padding: 8px var(--gutter) 24px; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.sheet-body .group { margin-bottom: 16px; }
+.sheet-body .ing-group { margin-bottom: 16px; }
 .sheet-text { margin: 4px 4px 16px; color: var(--stone); }
 @media (min-width: 900px) and (min-height: 500px) {
   .scrim { transition: opacity 240ms var(--ease); }
@@ -546,7 +546,7 @@ body.offline::before {
 }
 @media (prefers-contrast: more) {
   :root { --stone: #48484a; --line: rgba(0, 0, 0, 0.55); --sep: rgba(0, 0, 0, 0.35); --glass: var(--card); --glass-thick: var(--card); }
-  .tabbar, .menu, .group, .card .ph, .input-wrap { box-shadow: 0 0 0 1px var(--line); }
+  .tabbar, .menu, .ing-group, .card .ph, .input-wrap { box-shadow: 0 0 0 1px var(--line); }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
   :root { --stone: #d1d1d6; --line: rgba(255, 255, 255, 0.6); --sep: rgba(255, 255, 255, 0.4); }
@@ -675,7 +675,7 @@ body:has(.chef-fab) #toast { bottom: calc(var(--dock) + 78px); }
 .servings-pick .stepper { height: 48px; }
 .servings-pick .stepper button { height: 48px; width: 56px; }
 .servings-pick .stepper span { min-width: 120px; font-size: 17px; }
-.servings-pick + .group { margin-bottom: 16px; }
+.servings-pick + .ing-group { margin-bottom: 16px; }
 .list-for { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
 .list-for .n { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-fors { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; }

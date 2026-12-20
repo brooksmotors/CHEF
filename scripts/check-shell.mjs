@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // @ts-nocheck
 // Shell ratchet (Brooks 2026-12-18): an app's own nav / sidebar / tab bar may only go DOWN. A new screen uses the kit page shell
-// (.app-shell > .gside, .phone-top, .mac-bar, .hand-bar > .hand-tab; plain/brooks-kit-shell-example.html), never its own.
+// (.app-shell > .gside, .gside-strip > .strip-col > nav.strip-places, .phone-top, .mac-bar, .hand-bar > .hand-tab; plain/brooks-kit-shell-example.html), never its own.
 // Copied into every app by consumer/apply.mjs and run by scripts/check-blocks.mjs (already in each app's CI), so nothing to switch on.
 // Counted per file (html css js mjs jsx ts tsx; not node_modules, brooks/, scripts/, docs, dist/build): a class or selector named
 // sidebar, navbar, tabbar, bottom-nav, topbar, drawer, hamburger ..., and a <nav> that is not a kit .gside / .hand-bar.
@@ -24,7 +24,7 @@ const lockFile = path.join(ROOT, (existsSync(cfgFile) && JSON.parse(readFileSync
 const SHARED = new Set(existsSync(lockFile) ? Object.keys(JSON.parse(readFileSync(lockFile, "utf8")).files ?? {}) : []);
 const EXT = /\.(html|css|js|mjs|jsx|ts|tsx)$/;
 const OWN = /(?<![\w-])(?:side-?bar|side-?nav|nav-?bar|tab-?bar|bottom-?nav|bottom-?bar|top-?bar|hamburger|off-?canvas|drawer)(?![\w-])/gi;
-const NAV = /<nav\b(?![^>]*(?:gside|hand-bar|hand-tab|mac-bar))/gi;
+const NAV = /<nav\b(?![^>]*(?:gside|hand-bar|hand-tab|mac-bar|strip-places))/gi;
 
 const walk = (dir, out = []) => {
   for (const e of readdirSync(dir, { withFileTypes: true })) {

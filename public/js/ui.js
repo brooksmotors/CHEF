@@ -137,3 +137,10 @@ export function confirmSheet({ title, text, action, onConfirm }) {
   const s = openSheet({ title, body });
   $("button", body).onclick = async () => { s.close(); await onConfirm(); };
 }
+
+// Cmd+[ / Ctrl+[ presses the visible Back button (Apple HIG, Brooks navigation rules)
+document.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey) || e.key !== "[") return;
+  const b = [...document.querySelectorAll("[data-back]")].find((x) => x.offsetParent !== null);
+  if (b) { e.preventDefault(); b.click(); }
+});

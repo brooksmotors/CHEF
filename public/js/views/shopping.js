@@ -75,8 +75,8 @@ export function renderShopping() {
     $("#items").innerHTML =
       (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn btn-accent" data-chef>Naar de chef</button></div>` : "") +
       (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn btn-accent" data-finish>Boodschappen gedaan</button></div>` : "") +
-      order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
-      (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="ing-group">${byAisle[a].map(row).join("")}</div>`).join("") +
+      (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="ing-group">${done.map(row).join("")}</div>` : "");
     refreshBadge();
     $("[data-more]").hidden = !total;
     $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
@@ -172,7 +172,7 @@ function editItem(item, redraw, onRemove) {
   const many = item.items.length > 1;
   // Added up from several dishes: the amount follows the dishes, so it is shown, not typed.
   body.innerHTML = `<label class="fieldrow"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="row"><span class="n">${esc(s.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s.amount)}</span></div>`).join("")}</div></div>`
+    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="ing-group">${item.items.map((s) => `<div class="row"><span class="n">${esc(s.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s.amount)}</span></div>`).join("")}</div></div>`
       : `<label class="fieldrow"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="fieldrow"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
   body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block btn-danger" data-remove>${icon("trash")}Haal van de lijst</button>`);

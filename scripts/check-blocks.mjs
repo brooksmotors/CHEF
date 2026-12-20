@@ -40,7 +40,7 @@ else {
   } catch (e) { console.warn(`check-blocks: could not read ai-rules (${e instanceof Error ? e.message : String(e)}), skipped the 'up to date' check`); }
 }
 // Shell ratchet (own nav/sidebar/tab bar only go down), run here so every app's CI already covers it.
-for (const c of ["check-shell", "check-tokens", "check-kit-use", "check-format"]) {
+for (const c of ["check-shell", "check-tokens", "check-kit-use", "check-format", "check-icons", "check-handover", "check-nav"]) {
   if (!existsSync(path.join(ROOT, `scripts/${c}.mjs`))) continue;
   const r = spawnSync(process.execPath, [path.join(ROOT, `scripts/${c}.mjs`)], { cwd: ROOT, stdio: "inherit" });
   if (r.status) bad++;

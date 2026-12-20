@@ -88,5 +88,10 @@
   ],
   "baseline": "brooks/format-baseline.json"
  },
- "handover": true
+ "handover": true,
+ "tokens": {
+  "skip": [
+   "web"
+  ]
+ }
 }

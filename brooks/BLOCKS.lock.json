@@ -1,9 +1,9 @@
 {
-  "appCommit": "93b224ef43fc033e0c47f24952123db9ecd007e2",
-  "generatedAt": "2026-12-19T13:59:51Z",
+  "appCommit": "ffaa7c2ad0c9801a04787554653f07fe328aaa56",
+  "generatedAt": "2026-12-19T23:35:25Z",
   "files": {
-    "brooks/brooks-measures.css": "437f5fc439277c54855163aaf29908b1e201a9c2f7a8e8aad86873f7d9a1794d",
-    "brooks/brooks-kit.css": "f24a7eee5e6a3c621871fa345e0bb92f1d494e5de96b83f0b84c24d6541a4fa5",
+    "brooks/brooks-measures.css": "eaea2da128f1db18c5e322cdbf65e915b1c2fcea4b09b22685691ce45917df54",
+    "brooks/brooks-kit.css": "728ead7bc42412f4ca158554701a581fc05bbacc5a6bff4b20df0b8f6ac8d9ce",
     ".claude/skills/brooks-apple/SKILL.md": "6cc00d94b03d0be0c9ab3bb1b5684fc596471613ce92cacc3887f1683ed42846",
     ".claude/skills/emil-animate/SKILL.md": "88c46ba45e6cdca328ea2b9f0a0c5ecba2bffb3e3b52ce63e30d23cfb3def1cc",
     ".claude/skills/emil-animation-performance/SKILL.md": "c2e868346bd1b216d23cc6228f844aebb9b61c10877cabbdeb2dd41c620b8bc6",
@@ -11,13 +11,16 @@
     ".claude/skills/emil-choreograph/SKILL.md": "698e1b976d487cef2a67429e947d875be62e0679033da63b7a0d6f6e99dccc1e",
     ".claude/skills/emil-pick-ui-library/SKILL.md": "0ff22f4434c983f1d127f4ea3b0a4e8813463a7b4b78d1d91d3cb58a8e9ed44a",
     ".claude/skills/emil-review-animations/SKILL.md": "dd400f9ce00a6dfd94dd43d2fa2a3bc38605c80af6911a266495df89b17ac954",
-    "scripts/check-blocks.mjs": "8539d012b64703d1c8c9e1cf652629e643e79da091c0c61fa2754077148e5810",
+    "scripts/check-blocks.mjs": "5c0a25897527329c316d0e171814dd946e4cbb1611026e2c4f9af0c137abcba3",
     "brooks/brooks-icons.js": "019721ffc0629c902f99fbbd7ce7b9e0627ee43a6a7ac87a8ae257240cf1f729",
     "scripts/check-colours.mjs": "e450ab04deee02e3ecfbd94b193d41d5a333e958cefbe9700761e8ce0dbffb99",
     "brooks/brooks-format.js": "8ac38ac06e55babed448b988d8f0d8d35c08d925fd4c10735e54ef15a1b7c1cd",
     "scripts/check-format.mjs": "255a861da9e64408b6006a89f32121ea086c3cf05c07d6aaeb1faee34763ba95",
-    "scripts/check-shell.mjs": "fba6432d6ae7f1a113432568152bee0f38adb01197bd24932856ba12d12b5cc0",
-    "scripts/check-kit-use.mjs": "d5c433f16292021386bcc56276704230408a278065a40009ecbf1d021eb6200c",
+    "scripts/check-shell.mjs": "2e229014fae3fca5c14c62bba5af4a408b2165ba47a78e04948f576b681ad882",
+    "scripts/check-nav.mjs": "d06c90f505a38d9cd1db426fe7d10d58d1179238be042f58e8556eb599fa1f07",
+    "scripts/check-kit-use.mjs": "60f21f7e1dc8f031d6e364bc5e8f89cdf9512bce4411ee44d5d1bf548572c845",
+    "scripts/check-handover.mjs": "58545cbcefbd8035577d6532fdbb7043dc35cba12f1e070086068c6ba06bc1ff",
+    "scripts/poka-yoke-walk.mjs": "e72444acee9d72d3becd55ba600f8976170ba20d2832c338de15b66328beb4f4",
     "scripts/check-tokens.mjs": "83533d835c0dbe767f747e0c31244e96beb8c8ef1831c5d8b7ede5ddac05db98"
   }
 }
