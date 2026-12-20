@@ -1,6 +1,6 @@
 # AGENTS.md: Chef
 
-**Ingang voor elke AI-tool** (Claude Code, OpenCode, Antigravity/Gemini, Codex): dit bestand is de enige bron van regels; CLAUDE.md en GEMINI.md wijzen hierheen. Elk nieuw scherm begint als kopie van `brooks/brooks-kit-starter.html` (het uiterlijk van de webapp, eerst openen op 1280x800 en 390x844). `npm run check` / CI is de echte bewaker in elke tool.
+**Ingang voor elke AI-tool** (Claude Code, OpenCode, Antigravity/Gemini, Codex): dit bestand is de enige bron van regels; CLAUDE.md en GEMINI.md wijzen hierheen. Elk nieuw scherm begint als kopie van `brooks/brooks-kit-starter.html` (het uiterlijk van de webapp, eerst openen op 1280x800 en 390x844). `npm run check` / CI is de echte bewaker in elke tool. Klik elke knop en tegel van een nieuw scherm één keer aan in de echte app vóór "klaar" (groene CI vangt een dode knop niet); laad vóór UI-werk `brooks-apple` + `emil-apple-design`.
 
 Chef is ons receptenboek met een AI-chef. Draait als Claude-artifact of op een eigen server (Railway). Meer in `README.md`.
 
