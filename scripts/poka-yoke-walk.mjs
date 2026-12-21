@@ -5,6 +5,7 @@
 // (every non-GET request is aborted) and counts findings per page + kind. Baseline only goes DOWN (a ratchet).
 // Kinds: too-many (more than `max` controls in main), many-primary (more than one primary), no-action (nothing to tap),
 //   duplicate (two controls, one destination, outside nav), dead-tap (a button whose tap changes nothing),
+//   fill-only (a button whose tap only fills a text field: a promise with no result, Brooks 20 Dec),
 //   tile-no-picture (a tile with only an icon/text), tile-mismatch (tile words absent from the page it opens).
 // Own exception on purpose: put data-poka="ok: <reason>" on the element.
 // `list`: paths of lists/catalogues (settings, shop, library) may hold many rows and tiles (Brooks 20 Dec): only loose action buttons are capped.
@@ -89,14 +90,17 @@ export async function walkPage(page, url, path_, o = {}) {
     if (b.submit || !b.label || o.destructive.test(b.label)) continue;
     tried++;
     const loc = page.locator(`[data-poka-i="${b.i}"]`).first();
-    const before = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY }));
+    const before = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
     let wrote = false; const onReq = (r) => { if (!["GET", "HEAD", "OPTIONS"].includes(r.method())) wrote = true; };
     page.on("request", onReq); page.on("requestfailed", onReq);
     try { await loc.click({ timeout: 4000, trial: false }); } catch { page.off("request", onReq); page.off("requestfailed", onReq); continue; }
     await page.waitForTimeout(o.tapWait ?? 700);
     page.off("request", onReq); page.off("requestfailed", onReq);
-    const after = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY }));
-    if (!wrote && JSON.stringify(before) === JSON.stringify(after)) add("dead-tap", `"${b.label}" does nothing`);
+    const after = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
+    const { f: f0, ...rest0 } = before, { f: f1, ...rest1 } = after;
+    if (!wrote && JSON.stringify(rest0) === JSON.stringify(rest1)) {
+      add(f0 === f1 ? "dead-tap" : "fill-only", f0 === f1 ? `"${b.label}" does nothing` : `"${b.label}" only fills a text field, nothing is made or sent`);
+    }
     if (after.u !== before.u) { await page.goto(url, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {}); await page.waitForTimeout(800); await page.evaluate(readPage, { ...o, ctrl: CTRL }); }
     else if (after.dl > before.dl) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
   }
@@ -122,7 +126,8 @@ export function compare(now, base) {
 const SELF = {
   bad: `<main><a href="/a">All papers</a><a href="/a">Scan</a><button>Open</button><button>Open</button>
     <button class="btn-primary">One</button><button class="btn-primary">Two</button>
-    <div class="tile"><svg width=20 height=20></svg><a href="/x">Papers</a></div></main>`,
+    <div class="tile"><svg width=20 height=20></svg><a href="/x">Papers</a></div>
+    <textarea id=q></textarea><button onclick="q.value='Maak een maattekening'">Maattekening</button></main>`,
   good: `<main><button class="btn-primary" onclick="document.body.dataset.x=1;this.setAttribute('aria-pressed','true')">Go</button>
     <div class="tile" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"><a href="/x">Papers</a></div></main>`,
 };
@@ -131,7 +136,7 @@ async function selfTest() {
   const p = await b.newPage(); let fail = 0;
   const run = async (html) => { await p.route("**/*", (r) => r.request().url().startsWith("http://t.test/x") ? r.fulfill({ contentType: "text/html", body: "<h1>Papers</h1>" }) : r.fulfill({ contentType: "text/html", body: html })); const f = await walkPage(p, "http://t.test/", "/", { max: 3, settle: 50, tapWait: 100 }); await p.unroute("**/*"); return f; };
   const bad = (await run(SELF.bad)).map((f) => f.kind), good = await run(SELF.good);
-  for (const k of ["too-many", "many-primary", "duplicate", "dead-tap", "tile-no-picture"]) if (!bad.includes(k)) { console.error(`self-test: bad page missed ${k}`); fail++; }
+  for (const k of ["too-many", "many-primary", "duplicate", "dead-tap", "fill-only", "tile-no-picture"]) if (!bad.includes(k)) { console.error(`self-test: bad page missed ${k}`); fail++; }
   if (good.length) { console.error("self-test: good page flagged", good); fail++; }
   await b.close(); if (fail) process.exit(1); console.log("poka-yoke-walk self-test: ok");
 }
@@ -153,7 +158,7 @@ async function main() {
   if (process.argv.includes("--write") || !existsSync(baseFile)) { mkdirSync(path.dirname(baseFile), { recursive: true }); writeFileSync(baseFile, JSON.stringify(now, null, 2) + "\n"); console.log(`poka-yoke-walk: baseline written (${found.length} findings)`); return; }
   const { bad, better } = compare(now, JSON.parse(readFileSync(baseFile, "utf8")));
   for (const b of better) console.log(`poka-yoke-walk: ${b}. Lower the baseline: --write`);
-  if (bad.length) { for (const b of bad) console.error(`poka-yoke-walk: ${b}`); console.error("Fewer controls, one primary, no second way to the same place, every tap answers, every tile a picture. Exception: data-poka=\"ok: <reason>\"."); process.exit(1); }
+  if (bad.length) { for (const b of bad) console.error(`poka-yoke-walk: ${b}`); console.error("Fewer controls, one primary, no second way to the same place, every tap answers with a real result, every tile a picture. Exception: data-poka=\"ok: <reason>\"."); process.exit(1); }
   console.log(`poka-yoke-walk: ok (${found.length} known findings, none new)`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) main().catch((e) => { console.error(e); process.exit(1); });
