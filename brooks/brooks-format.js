@@ -27,6 +27,12 @@
     const min = o.min == null ? 0 : o.min;
     return "€ " + num(value, o.locale || DEFAULT_LOCALE, min, o.max == null ? min : o.max);
   }
+  /** A price line as text, euro sign BEFORE the figure: "37.950 €" -> "€ 37.950"; "€ 37.950" and "Sold to Germany" stay. Display only. */
+  function priceTagText(tag) {
+    const t = tag == null ? "" : String(tag).trim();
+    if (!t) return null;
+    return t.replace(/(\d[\d.,]*)\s?€/g, (_m, n) => "€ " + n);
+  }
   const asDate = (d) => (d instanceof Date ? d : new Date(d));
   /** The one place a date or time becomes text; same arguments as Intl. */
   const localeDate = (d, locale, opts) => asDate(d).toLocaleDateString(locale, opts);
@@ -47,5 +53,5 @@
     const raw = String(vin || "").replace(/\s+/g, "").toUpperCase();
     return raw.length === 17 ? raw.slice(0, 3) + " " + raw.slice(3, 9) + " " + raw.slice(9) : raw;
   }
-  return { money, euroAmount, localeDate, localeTime, plateText, vinText };
+  return { money, euroAmount, priceTagText, localeDate, localeTime, plateText, vinText };
 });
