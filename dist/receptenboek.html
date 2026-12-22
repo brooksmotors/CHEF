@@ -1974,7 +1974,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 /* Offline the page moves down a line, so the note never covers what is under it. */
 .offline .page { padding-top: var(--sp-44); }
 .offline.cooking::before { display: none; }
-.offline::before { content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
+.offline::before { content: "Geen verbinding. Wat je doet gaat straks mee."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
 .own-amount { width: var(--sp-80); text-align: right; }
@@ -3316,6 +3316,11 @@ ${fullRecipe(r)}`,
       if (!r.prev) throw fail("Er is geen vorige versie.", 404);
       return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
     }
+    if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
+      const was = [...shopping.values()].filter((s) => s.recipe === x[1]);
+      for (const s of was) await dropItem(s.id);
+      return { was, list: shoppingList() };
+    }
     if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
       const r = needRecipe(x[1]);
       const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
@@ -3328,7 +3333,12 @@ ${fullRecipe(r)}`,
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
       }
       if (body.add) {
-        for (const s of [...shopping.values()]) if (s.recipe === u.id) await dropItem(s.id);
+        for (const s of [...shopping.values()]) if (s.recipe === u.id && s.gone) await dropItem(s.id);
+        const rows = () => shoppingList().filter((s) => s.recipe === u.id);
+        if (rows().length) {
+          await syncList(u);
+          return { ok: true, count: rows().length, list: shoppingList(), recipe: u };
+        }
       }
       const count = await addShopping(listItems(u, servings, skipNames), u.title, !body.add, u.id);
       return { ok: true, count, list: shoppingList(), recipe: u };
@@ -5101,7 +5111,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     all.forEach((b) => b.disabled = true);
     const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
-      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" } });
+      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();
@@ -6383,7 +6393,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
       const nOf = (rec) => rec.list?.servings || rec.servings;
       const word = (rec, n) => rec.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
-      $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}</div>`).join("")}</div>` : "") + (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}<button class="round-btn round-plain item-edit hit" data-off aria-label="Haal ${esc(rec.title)} van de lijst" title="Haal van de lijst">${icon("x")}</button></div>`).join("")}</div>` : "") + (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
       for (const rec of recs) {
         const el = $(`[data-rec="${CSS.escape(rec.id)}"]`);
@@ -6411,23 +6421,14 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           }, 400);
         };
         bindStepper(el, step);
+        $("[data-off]", el).onclick = () => offList(rec, () => clearTimeout(syncT[rec.id]));
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
       $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
       $("[data-finish]")?.addEventListener("click", finish);
-      $("[data-clear]")?.addEventListener("click", async () => {
-        const gone = state.shopping.filter((s) => s.checked);
-        try {
-          state.shopping = await api("/api/shopping", { method: "DELETE" });
-          draw2();
-        } catch (ex) {
-          return toast(ex.message);
-        }
-        toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
-      });
       $$(".swipe").forEach(wire);
     };
     const putBack = async (items) => {
@@ -6439,17 +6440,30 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         toast(ex.message);
       }
     };
+    const offList = async (rec, stop) => {
+      stop();
+      try {
+        const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" });
+        state.shopping = res.list;
+        draw2();
+        toast(`${rec.title} is eraf`, { action: "Zet terug", run: () => putBack(res.was) });
+      } catch (ex) {
+        toast(ex.message);
+        await loadShopping();
+        draw2();
+      }
+    };
     const finish = async () => {
       const was = [...state.shopping];
       keepLast(was);
       try {
-        state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
+        state.shopping = await api(`/api/shopping${was.some((s) => s.checked) ? "" : "?all=1"}`, { method: "DELETE" });
         draw2();
       } catch (ex) {
         return toast(ex.message);
       }
-      const left = groupItems(was).filter((s) => !s.checked).length;
-      toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: () => putBack(was) });
+      const left = groupItems(state.shopping).length;
+      toast(left ? `Klaar \u2713 Nog ${left} te halen` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: () => putBack(was) });
     };
     const remove = async (g) => {
       const ids = new Set(g.items.map((s) => s.id));
@@ -6555,9 +6569,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (!v) return;
       const { name, amount } = splitItem(v);
       input.value = "";
+      keepAdd("");
       try {
         state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } });
-        keepAdd(input.value);
         draw2();
       } catch (ex) {
         toast(ex.message);

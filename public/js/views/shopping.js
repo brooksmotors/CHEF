@@ -69,7 +69,7 @@ export function renderShopping() {
       .sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1)); // a fixed order: the row you are tapping never jumps
     const nOf = (rec) => rec.list?.servings || rec.servings;
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
-    $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}</div>`).join("")}</div>` : "") +
+    $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}<button class="round-btn round-plain item-edit hit" data-off aria-label="Haal ${esc(rec.title)} van de lijst" title="Haal van de lijst">${icon("x")}</button></div>`).join("")}</div>` : "") +
       (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
     for (const rec of recs) {
@@ -88,33 +88,35 @@ export function renderShopping() {
         }, 400);
       };
       bindStepper(el, step);
+      $("[data-off]", el).onclick = () => offList(rec, () => clearTimeout(syncT[rec.id]));
     }
     $("#items").innerHTML =
       (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") +
       (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") +
-      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
     refreshBadge();
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
     $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
     $("[data-finish]")?.addEventListener("click", finish);
-    $("[data-clear]")?.addEventListener("click", async () => {
-      const gone = state.shopping.filter((s) => s.checked);
-      try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
-      toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
-    });
     $$(".swipe").forEach(wire);
   };
 
   const putBack = async (items) => { try { state.shopping = await api("/api/shopping", { json: { restore: items } }); keepLast(null); draw(); } catch (ex) { toast(ex.message); } };
 
-  // Shopping done: the list is finished and empty for next time.
+  const offList = async (rec, stop) => {
+    stop();
+    try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" }); state.shopping = res.list; draw(); toast(`${rec.title} is eraf`, { action: "Zet terug", run: () => putBack(res.was) }); }
+    catch (ex) { toast(ex.message); await loadShopping(); draw(); }
+  };
+
+  // Shopping done: what is in the basket goes, what you did not get stays for next time. Nothing ticked: you never tick, so all of it goes.
   const finish = async () => {
     const was = [...state.shopping]; keepLast(was);
-    try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
-    const left = groupItems(was).filter((s) => !s.checked).length;
-    toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan ✓", { action: "Zet terug", run: () => putBack(was) });
+    try { state.shopping = await api(`/api/shopping${was.some((s) => s.checked) ? "" : "?all=1"}`, { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
+    const left = groupItems(state.shopping).length;
+    toast(left ? `Klaar ✓ Nog ${left} te halen` : "Boodschappen gedaan ✓", { action: "Zet terug", run: () => putBack(was) });
   };
 
   const remove = async (g) => {
@@ -174,8 +176,8 @@ export function renderShopping() {
   f.onsubmit = async (e) => {
     e.preventDefault(); const v = input.value.trim(); if (!v) return;
     const { name, amount } = splitItem(v);
-    input.value = "";
-    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); keepAdd(input.value); draw(); }
+    input.value = ""; keepAdd("");
+    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); }
     catch (ex) { // it goes on the list by itself once the line is back, unless you changed it
       toast(ex.message); input.value = v; keepAdd(v);
       addEventListener("online", () => { if (input.isConnected && input.value.trim() === v) f.requestSubmit(); }, { once: true });

@@ -181,7 +181,7 @@ async function toList(r, json, btn) {
   all.forEach((b) => (b.disabled = true));
   const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
   try {
-    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" } });
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
     return { ...res, was };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }

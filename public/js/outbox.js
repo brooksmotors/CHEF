@@ -1,0 +1,98 @@
+// What you change waits on this device until the server has it: with no signal in the shop, with a line that hangs,
+// or with the app closed right after a tap. Nothing is typed twice, nothing is sent twice.
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
+/** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
+export function mergeLate(base, mine, now) {
+  const out = { ...now };
+  for (const k of Object.keys(mine)) {
+    const b = base?.[k], m = mine[k], n = now[k];
+    if (same(m, b)) continue;
+    if (rows(n) && Array.isArray(m)) {
+      const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
+      out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => (my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x))];
+    } else out[k] = m;
+  }
+  return out;
+}
+
+const COLLS = ["shopping", "recipes"];
+/** `call(body, ms)` talks to the server; `store` is localStorage; `refused(coll)` when the server says no to something that was already on screen. */
+export function outbox({ call, store, key, online = () => navigator.onLine, refused = () => {} }) {
+  let memory = {}, stuck = false, busy = null, count = 0, seq = 0;
+  const seen = {}; // what this device shows, per collection
+  const load = () => { try { return JSON.parse(store.getItem(key) || "null") || memory; } catch { return memory; } };
+  const save = (q) => { memory = q; try { if (Object.keys(q).length) store.setItem(key, JSON.stringify(q)); else store.removeItem(key); return true; } catch { return false; } };
+  const edit = (fn) => { const q = load(); fn(q); return save(q); };
+  const away = (e) => e?.code === "offline" || e?.status === 401 || e?.status === 429;
+
+  async function send(at) {
+    const op = load()[at]; if (!op) return;
+    const { coll, id } = op, ms = coll === "shopping" ? 8000 : 20_000;
+    if (op.op === "del") await call({ op: "del", coll, id }, ms);
+    else {
+      let data = op.data;
+      if (op.late) {
+        const now = (await call({ op: "get", coll, id }, ms)).data;
+        if (now) data = mergeLate(op.base, op.data, now); else if (op.base) data = null; // taken away meanwhile: it stays away
+      }
+      if (data) await call({ op: "set", coll, id, data }, ms);
+    }
+    seq++;
+    await onSent?.(coll);
+    edit((q) => { if (q[at]?.n === op.n) delete q[at]; else if (q[at]) q[at].base = op.data ?? null; }); // changed again meanwhile: that one still has to go
+  }
+  let onSent = null;
+  if (Object.keys(load()).length) edit((q) => { for (const op of Object.values(q)) op.late = true; }); // from last time
+
+  /** Send everything that waits, one by one. A row the server keeps refusing never holds up the rest. */
+  function flush() {
+    return (busy ||= (async () => {
+      const tried = new Set();
+      for (;;) {
+        const at = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0]; if (!at) { stuck = false; return; }
+        tried.add(at[0] + at[1].n);
+        try { await send(at[0]); }
+        catch (e) {
+          edit((q) => { for (const op of Object.values(q)) op.late = true; });
+          if (away(e)) { stuck = true; return; }
+          if (e?.status < 500) { edit((q) => { if (q[at[0]]?.n === at[1].n) delete q[at[0]]; }); seq++; refused(at[1].coll); }
+        }
+      }
+    })().finally(() => { busy = null; }));
+  }
+
+  async function write(op, coll, id, data) {
+    const at = `${coll}/${id}`, n = `${Date.now()}`.padStart(15, "0") + String(count = (count + 1) % 1e6).padStart(6, "0");
+    const base = seen[coll]?.get(id) ?? null, off = stuck || !online();
+    const kept = edit((q) => { const had = q[at]; q[at] = { op, coll, id, data, n, base: had ? had.base : base, late: off || !!had?.late }; });
+    if (data) (seen[coll] ||= new Map()).set(id, data); else seen[coll]?.delete(id);
+    if (off) { if (!kept) throw Object.assign(new Error("Geen verbinding."), { code: "offline" }); if (online()) flush(); return; }
+    if (coll === "shopping" && kept) { flush(); return; } // the list never waits for the line
+    try { await send(at); }
+    catch (e) {
+      if (away(e) && kept) { stuck = true; edit((q) => { if (q[at]) q[at].late = true; }); return; }
+      edit((q) => { if (q[at]?.n === n) delete q[at]; });
+      if (base) seen[coll].set(id, base); else seen[coll]?.delete(id);
+      throw e;
+    }
+  }
+
+  return {
+    handles: (coll) => COLLS.includes(coll),
+    set: (coll, id, data) => write("set", coll, id, data),
+    del: (coll, id) => write("del", coll, id, null),
+    /** The server's rows with what still waits here on top. */
+    over(coll, docs) {
+      const m = new Map(docs.map((d) => [d.id, d.data]));
+      for (const op of Object.values(load())) if (op.coll === coll) { if (op.op === "del") m.delete(op.id); else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id))); else if (!op.base || !op.late) m.set(op.id, op.data); }
+      seen[coll] = m;
+      return [...m].map(([id, data]) => ({ id, data }));
+    },
+    shown: (coll) => [...(seen[coll] || [])].map(([id, data]) => ({ id, data })),
+    waiting: () => Object.keys(load()).length,
+    get seq() { return seq; },
+    set onSent(fn) { onSent = fn; },
+    flush, forget: () => save({}),
+  };
+}

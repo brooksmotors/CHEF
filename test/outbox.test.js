@@ -1,0 +1,57 @@
+// Without a line everything still works: it waits here, goes out once, and never undoes what the other person did meanwhile.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { outbox, mergeLate } from "../public/js/outbox.js";
+
+function world() {
+  const db = { shopping: {}, recipes: {} }, disk = new Map(), w = { db, up: true, loseAnswer: false, calls: 0 };
+  const store = { getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v), removeItem: (k) => disk.delete(k) };
+  const call = async (b) => {
+    if (!w.up) throw Object.assign(new Error("x"), { code: "offline" });
+    w.calls++;
+    if (b.op === "get") return { data: db[b.coll][b.id] ?? null };
+    if (b.op === "set") { if (b.data.bad) throw Object.assign(new Error("no"), { status: 400 }); db[b.coll][b.id] = structuredClone(b.data); }
+    if (b.op === "del") delete db[b.coll][b.id];
+    if (w.loseAnswer) throw Object.assign(new Error("x"), { code: "offline" });
+    return { ok: true };
+  };
+  w.open = () => { const o = outbox({ call, store, key: "k", online: () => true, refused: (c) => { w.refused = c; } }); o.over("shopping", Object.entries(db.shopping).map(([id, data]) => ({ id, data }))); o.over("recipes", Object.entries(db.recipes).map(([id, data]) => ({ id, data }))); return o; };
+  w.list = () => Object.entries(db.shopping).map(([id, data]) => ({ id, data }));
+  return w;
+}
+
+test("typed without a line, app closed: there on reopening, and sent exactly once", async () => {
+  const w = world(); let o = w.open(); w.up = false;
+  await o.set("shopping", "a", { name: "kiwi", amount: "4" }); await o.flush();
+  await o.set("shopping", "a", { name: "kiwi", amount: "4", checked: true });
+  o = w.open();
+  assert.deepEqual(o.over("shopping", []), [{ id: "a", data: { name: "kiwi", amount: "4", checked: true } }]);
+  w.up = true; await o.flush(); await o.flush();
+  assert.deepEqual(w.db.shopping, { a: { name: "kiwi", amount: "4", checked: true } }); assert.equal(o.waiting(), 0);
+});
+test("the answer got lost: sent again changes nothing", async () => {
+  const w = world(), o = w.open(); w.loseAnswer = true;
+  await o.set("shopping", "a", { name: "ui", amount: "2" }); await o.flush(); assert.equal(o.waiting(), 1);
+  w.loseAnswer = false; await o.flush();
+  assert.deepEqual(w.db.shopping, { a: { name: "ui", amount: "2" } }); assert.equal(o.waiting(), 0);
+});
+test("the other person changed or removed it meanwhile: both changes stand, and gone stays gone", async () => {
+  const w = world(); w.db.shopping = { a: { name: "ui", amount: "2", checked: false }, b: { name: "prei", checked: false } };
+  const o = w.open(); w.up = false;
+  await o.set("shopping", "a", { name: "ui", amount: "2", checked: true }); await o.set("shopping", "b", { name: "prei", checked: true }); await o.flush();
+  w.db.shopping.a.amount = "3"; delete w.db.shopping.b; w.up = true; await o.flush();
+  assert.deepEqual(w.db.shopping, { a: { name: "ui", amount: "3", checked: true } });
+});
+test("a recipe: two people each add to the log and change something else", () => {
+  const base = { title: "Soep", servings: 2, log: [{ id: 1 }] };
+  assert.deepEqual(mergeLate(base, { title: "Soep", servings: 4, log: [{ id: 2 }, { id: 1 }] }, { title: "Tomatensoep", servings: 2, log: [{ id: 3 }, { id: 1 }] }),
+    { title: "Tomatensoep", servings: 4, log: [{ id: 2 }, { id: 3 }, { id: 1 }] });
+});
+test("removed without a line is removed, and a refused row never holds up the rest", async () => {
+  const w = world(); w.db.shopping = { a: { name: "ui" } }; const o = w.open(); w.up = false;
+  await o.del("shopping", "a"); assert.deepEqual(o.over("shopping", w.list()), []);
+  await o.set("shopping", "x", { bad: true }); await o.set("shopping", "c", { name: "melk" }); await o.flush();
+  w.up = true; await o.flush();
+  assert.deepEqual(w.db.shopping, { c: { name: "melk" } }); assert.equal(w.refused, "shopping"); assert.equal(o.waiting(), 0);
+  await assert.rejects(() => o.set("recipes", "r", { bad: true })); assert.equal(o.waiting(), 0);
+});

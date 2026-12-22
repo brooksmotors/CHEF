@@ -560,6 +560,11 @@ export async function api(path, opts = {}) {
     const r = needRecipe(x[1]); if (!r.prev) throw fail("Er is geen vorige versie.", 404);
     return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
   }
+  if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) { // the whole dish off the list
+    const was = [...shopping.values()].filter((s) => s.recipe === x[1]);
+    for (const s of was) await dropItem(s.id);
+    return { was, list: shoppingList() };
+  }
   if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
     const r = needRecipe(x[1]);
     const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
@@ -570,7 +575,12 @@ export async function api(path, opts = {}) {
     const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
     if (body.sync) { if (onList) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
     // "add": next to the other dishes (this dish's old rows go); otherwise this dish replaces the list.
-    if (body.add) for (const s of [...shopping.values()]) if (s.recipe === u.id) await dropItem(s.id);
+    // Already on it: what lies in the basket stays there. What was tidied away was another time, so that is asked again.
+    if (body.add) {
+      for (const s of [...shopping.values()]) if (s.recipe === u.id && s.gone) await dropItem(s.id);
+      const rows = () => shoppingList().filter((s) => s.recipe === u.id);
+      if (rows().length) { await syncList(u); return { ok: true, count: rows().length, list: shoppingList(), recipe: u }; }
+    }
     const count = await addShopping(listItems(u, servings, skipNames), u.title, !body.add, u.id);
     return { ok: true, count, list: shoppingList(), recipe: u };
   }
