@@ -1996,7 +1996,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 /* Offline the page moves down a line, so the note never covers what is under it. */
 .offline .page { padding-top: var(--sp-44); }
 .offline:is(.cooking, :has(.sheet-shade))::before { display: none; } /* never over a button you need */
-.offline::before { content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
+.offline::before { content: "Geen verbinding. Wat je doet gaat straks mee."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
 .own-amount { width: var(--sp-80); text-align: right; }
@@ -2050,8 +2050,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 :root[data-theme="dark"] .item .done-tick { --line: var(--stone); } /* own-variant: the open circle was almost invisible in the dark */
 .item .done-tick { margin-left: calc(-1 * var(--sp-10)); margin-right: calc(-1 * var(--sp-12)); }
 .item-from { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item-x, .item-edit { background: none; color: var(--stone); }
-@media (pointer: coarse) { .item-x { display: none; } } /* on a phone you swipe, and the edit sheet has the button */
+.item-edit { background: none; color: var(--stone); }
 
 /* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ----------
    As narrow as the page margin, so it never lies on a button; the same thing is in the menu. */
@@ -2739,7 +2738,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       updated_at: d.updated_at || "",
       prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
-      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
+      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off, since: String(d.list.since || "") } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
@@ -2797,16 +2796,25 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return have ? `${have} + ${add}` : add;
   }
   var shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone"];
-  var shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
+  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at"];
+  var onList = () => [...shopping.values()].filter((s) => !s.off);
+  var takeOff = async (s) => {
+    if (!s.off) await putItem({ ...s, off: true, gone: true });
+  };
+  var shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "" });
   var shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
-  async function putItem(item) {
+  async function putItem(row) {
+    const item = { ...row, at: Date.now() };
     await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
+    for (const id of new Set(items.map((s) => s?.recipe).filter(Boolean))) {
+      const r = recipes.get(id);
+      if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } });
+    }
     for (const s of items) if (s?.id && s.name) {
       await skipOnList(s, false);
-      await putItem({ ...s });
+      await putItem({ ...s, off: false });
     }
   }
   async function skipOnList(s, off) {
@@ -2859,31 +2867,42 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   }
   async function forgetGone() {
-    if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id);
+    const empty = !shoppingList().length;
+    for (const s of [...shopping.values()]) if (s.off ? Date.now() - s.at > 864e5 : empty) await dropItem(s.id);
   }
   async function dropItem(id) {
     await change(shopping, id, null, resignShop, () => store.del("shopping", id));
   }
+  function rowId(recipe, name) {
+    if (!recipe) return store.newId("shopping");
+    let h = 5381;
+    for (const c of name.toLowerCase()) h = (h * 33 + c.codePointAt(0)) % 4294967296;
+    for (let n = 0; ; n++) {
+      const id = `${String(recipe).slice(0, 50)}.${h.toString(36)}.${n}`;
+      if (!shopping.has(id)) return id;
+    }
+  }
   var lost = null;
   async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
-    if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
+    if (replace) for (const s of onList()) await takeOff(s);
     for (const it of items) {
       const name = String(it?.name || "").trim().slice(0, 200);
       if (!name) continue;
       count++;
       const amount = String(it.amount || "").trim().slice(0, 60);
       const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
-      const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase());
+      const have = onList().find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase());
       if (!recipe && !replace) {
         const text = `${name}|${amount}`;
-        if (lost?.text !== text) lost = { text, row: have ? { ...have, amount: mergeAmounts(have.amount, amount) } : { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
+        if (have && !amount) continue;
+        if (lost?.text !== text) lost = { text, row: { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
         await putItem(lost.row);
         lost = null;
         continue;
       }
       if (!have) {
-        await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
+        await putItem({ id: rowId(recipe, name), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
         continue;
       }
       const src = [...new Set([...have.source.split(" \xB7 "), source].filter(Boolean))].join(" \xB7 ");
@@ -2910,6 +2929,26 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       });
     }
   });
+  addEventListener("chef-crossed", async (e) => {
+    for (const { id, amount } of e.detail || []) {
+      const s = shopping.get(id), rest = s?.checked && !s.off ? stillToGet(amount, s.amount) : "";
+      if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, gone: false }).catch(() => {
+      });
+    }
+    for (const id of new Set(onList().map((s) => s.recipe))) {
+      const r = recipes.get(id);
+      if (r?.list) {
+        await stillIn(r);
+        await syncList(r).catch(() => {
+        });
+      }
+    }
+    emit("shopping");
+  });
+  async function stillIn(r) {
+    if (r.list.off || !r.list.since) return;
+    for (const s of [...shopping.values()]) if (s.off && s.checked && s.recipe === r.id && s.created_at >= r.list.since && !r.list.skip.includes(s.own || s.name)) await putItem({ ...s, off: false, gone: false });
+  }
   async function syncList(r) {
     try {
       await followRecipe(r);
@@ -2919,8 +2958,12 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   }
   async function followRecipe(r) {
-    const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
+    const mine = onList().filter((s) => s.recipe === r.id);
     if (!mine.length) return;
+    if (r.list.off) {
+      for (const s of mine) await takeOff(s);
+      return void emit("shopping");
+    }
     const got = /* @__PURE__ */ new Map();
     for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
     const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
@@ -2944,8 +2987,9 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const key = s.name.toLowerCase(), i = wanted.get(key);
       wanted.delete(key);
       if (!shopping.has(s.id)) continue;
-      if (i) await putItem({ ...shopping.get(s.id), amount: i.amount });
-      else await dropItem(s.id);
+      if (i) {
+        if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount });
+      } else await dropItem(s.id);
     }
     await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     emit("shopping");
@@ -3352,19 +3396,30 @@ ${fullRecipe(r)}`,
       if (!r.prev) throw fail("Er is geen vorige versie.", 404);
       return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
     }
+    if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
+      const was = onList().filter((s) => s.recipe === x[1]), r = recipes.get(x[1]);
+      if (r?.list) await saveRecipe(r.id, { ...docOf(r), list: { ...r.list, off: true, at: Date.now() } });
+      for (const s of was) await takeOff(s);
+      return { was, list: shoppingList() };
+    }
     if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
       const r = needRecipe(x[1]);
       const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
-      const onList = [...shopping.values()].some((s) => s.recipe === r.id);
-      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
+      const there = onList().some((s) => s.recipe === r.id);
+      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || body.add && shoppingList().some((s) => s.recipe === r.id)) && r.list?.since ? r.list.since : sqlNow() } });
       if (body.sync) {
-        if (onList) await syncList(u);
+        if (there) await syncList(u);
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
       }
       if (body.add) {
-        for (const s of [...shopping.values()]) if (s.recipe === u.id) await dropItem(s.id);
+        for (const s of onList()) if (s.recipe === u.id && s.gone) await dropItem(s.id);
+        const rows = () => shoppingList().filter((s) => s.recipe === u.id);
+        if (rows().length) {
+          await syncList(u);
+          return { ok: true, count: rows().length, list: shoppingList(), recipe: u };
+        }
       }
       const count = await addShopping(listItems(u, servings, skipNames), u.title, !body.add, u.id);
       return { ok: true, count, list: shoppingList(), recipe: u };
@@ -3379,8 +3434,8 @@ ${fullRecipe(r)}`,
       return shoppingList();
     }
     if (p === "/api/shopping" && method === "DELETE") {
-      for (const s of [...shopping.values()]) {
-        if (query === "all=1" || s.checked && !s.recipe) await dropItem(s.id);
+      for (const s of onList()) {
+        if (query === "all=1" || s.checked && !s.recipe) await takeOff(s);
         else if (s.checked && !s.gone) await putItem({ ...s, gone: true });
       }
       await forgetGone();
@@ -3391,7 +3446,7 @@ ${fullRecipe(r)}`,
       if (method === "DELETE") {
         if (s) {
           await skipOnList(s, true);
-          await dropItem(s.id);
+          await takeOff(s);
         }
         await forgetGone();
         return { ok: true };
@@ -3475,7 +3530,7 @@ ${fullRecipe(r)}`,
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "" });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -6444,9 +6499,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
       <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
-      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
-      <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
-    const syncT = {};
+      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button></div></div>`;
+    const syncT = {}, want = {};
     let late = false;
     const letGo = (el) => {
       el.classList.remove("swiping");
@@ -6461,16 +6515,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       several = new Set(all.map((s) => s.source).filter(Boolean)).size > 1;
       const byAisle = {};
       for (const s of open2) (byAisle[s.aisle] ||= []).push(s);
-      const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
-      const nOf = (rec) => rec.list?.servings || rec.servings;
+      const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
+      const nOf = (rec) => want[rec.id] ?? (rec.list?.servings || rec.servings);
       const word = (rec, n) => rec.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
-      $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}</div>`).join("")}</div>` : "") + (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+      $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}<button class="round-btn round-plain item-edit hit" data-off aria-label="Haal ${esc(rec.title)} van de lijst" title="Haal van de lijst">${icon("x")}</button></div>`).join("")}</div>` : "") + (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
       for (const rec of recs) {
         const el = $(`[data-rec="${CSS.escape(rec.id)}"]`);
         const step = (d) => {
           const n = nOf(rec), v = Math.max(1, Math.min(100, n + d));
           if (v === n) return;
+          want[rec.id] = v;
           haptic();
           replaceRecipe({ ...rec, list: { ...rec.list || { skip: [] }, servings: v } });
           draw2();
@@ -6479,8 +6534,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
             try {
               settle(rec.id);
               await saveServings(rec.id, v);
+              if (want[rec.id] === v) delete want[rec.id];
               draw2();
             } catch (ex) {
+              delete want[rec.id];
               toast(ex.message);
               await loadShopping();
               try {
@@ -6492,23 +6549,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           }, 400);
         };
         bindStepper(el, step);
+        $("[data-off]", el).onclick = () => offList(rec, () => {
+          clearTimeout(syncT[rec.id]);
+          delete want[rec.id];
+        });
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
       $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
       $("[data-finish]")?.addEventListener("click", finish);
-      $("[data-clear]")?.addEventListener("click", async () => {
-        const gone = state.shopping.filter((s) => s.checked);
-        try {
-          state.shopping = await api("/api/shopping", { method: "DELETE" });
-          draw2();
-        } catch (ex) {
-          return toast(ex.message);
-        }
-        toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
-      });
       $$(".swipe").forEach(wire);
     };
     const putBack = async (items) => {
@@ -6520,17 +6571,30 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         toast(ex.message);
       }
     };
+    const offList = async (rec, stop) => {
+      stop();
+      try {
+        const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" });
+        state.shopping = res.list;
+        draw2();
+        toast(`${rec.title} is eraf`, { action: "Zet terug", run: () => putBack(res.was) });
+      } catch (ex) {
+        toast(ex.message);
+        await loadShopping();
+        draw2();
+      }
+    };
     const finish = async () => {
       const was = [...state.shopping];
       keepLast(was);
       try {
-        state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
+        state.shopping = await api(`/api/shopping${was.some((s) => s.checked) ? "" : "?all=1"}`, { method: "DELETE" });
         draw2();
       } catch (ex) {
         return toast(ex.message);
       }
-      const left = groupItems(was).filter((s) => !s.checked).length;
-      toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: () => putBack(was) });
+      const left = groupItems(state.shopping).length;
+      toast(left ? `Klaar \u2713 Nog ${left} te halen` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: () => putBack(was) });
     };
     const remove = async (g) => {
       const ids = new Set(g.items.map((s) => s.id));
@@ -6571,9 +6635,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         }
         setTimeout(draw2, 320);
       };
-      $("[data-del]", el).onclick = () => remove(item);
       face.onclick = (e) => {
-        if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click();
+        if (!moved && !e.target.closest(".done-tick, [data-edit]")) check.click();
       };
       $("[data-edit]", el).onclick = () => {
         if (!moved) editItem(item, draw2, remove);
@@ -6637,10 +6700,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (!v) return;
       const { name, amount } = splitItem(v);
       input.value = "";
+      keepAdd("");
+      const row2 = () => [...groups.values()].find((g) => !g.checked && itemKey(g.name) === itemKey(name)), was = row2()?.amount;
       try {
         state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } });
-        keepAdd(input.value);
         draw2();
+        if (was !== void 0 && row2()?.amount === was) toast(`${name} staat er al op`);
       } catch (ex) {
         toast(ex.message);
         input.value = v;
@@ -6685,19 +6750,26 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   }
   function editItem(item, redraw, onRemove) {
     const body = document.createElement("form");
-    const many = item.items.length > 1;
+    const yours = item.items.filter((s2) => !s2.source), many = item.items.length > 1 && yours.length < item.items.length;
+    const own = yours[0] || !many && item.items[0], total = yours.length ? yours.map((s2) => s2.amount).reduce(mergeAmounts) : own?.amount;
     body.innerHTML = `<label class="labelled"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s2.source || "Zelf toegevoegd")}</span><span class="set-value">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
+    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.filter((s2) => s2.source || s2 === own).map((s2) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s2.source || "Zelf toegevoegd")}</span>${s2 === own ? `<input class="field own-amount" name="amount" value="${esc(total)}" aria-label="Hoeveel, zelf toegevoegd" autocomplete="off">` : `<span class="set-value">${esc(s2.amount)}</span>`}</div>`).join("")}</div></div>` : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="labelled"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
     body.insertAdjacentHTML("beforeend", `<button class="btn btn-primary wide">Bewaar</button><button type="button" class="btn btn-danger wide" data-remove>${icon("trash")}Haal van de lijst</button>`);
     const save2 = async (close) => {
       const name = body.name.value.trim();
       if (!name) return;
       try {
-        const patch = many ? { ...name !== item.name && { name }, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+        const patch = { ...name !== item.name && { name }, aisle: body.aisle.value }, amount = body.amount?.value.trim(), changed = own && amount !== total;
         for (const s2 of item.items) {
-          await api(`/api/shopping/${s2.id}`, { method: "PATCH", json: patch });
-          Object.assign(s2, patch);
+          if (changed && s2 !== own && !s2.source) {
+            await api(`/api/shopping/${s2.id}`, { method: "DELETE" });
+            state.shopping = state.shopping.filter((x) => x.id !== s2.id);
+            continue;
+          }
+          const mine = changed && s2 === own ? { ...patch, amount } : patch;
+          await api(`/api/shopping/${s2.id}`, { method: "PATCH", json: mine });
+          Object.assign(s2, mine);
         }
         close();
         redraw();

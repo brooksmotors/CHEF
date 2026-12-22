@@ -51,10 +51,9 @@ export function renderShopping() {
   const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
       <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
-      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
-      <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
+      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button></div></div>`;
 
-  const syncT = {};
+  const syncT = {}, want = {}; // the number you are tapping to: what arrives meanwhile never changes it under your finger
   let late = false; // something changed while a row was under your finger: redraw once you let go
   const letGo = (el) => { el.classList.remove("swiping"); if (late) draw(); };
   const draw = () => {
@@ -66,22 +65,22 @@ export function renderShopping() {
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
-    const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
+    const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
       .sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1)); // a fixed order: the row you are tapping never jumps
-    const nOf = (rec) => rec.list?.servings || rec.servings;
+    const nOf = (rec) => want[rec.id] ?? (rec.list?.servings || rec.servings);
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
-    $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}</div>`).join("")}</div>` : "") +
+    $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}<button class="round-btn round-plain item-edit hit" data-off aria-label="Haal ${esc(rec.title)} van de lijst" title="Haal van de lijst">${icon("x")}</button></div>`).join("")}</div>` : "") +
       (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
     for (const rec of recs) {
       const el = $(`[data-rec="${CSS.escape(rec.id)}"]`);
       const step = (d) => {
         const n = nOf(rec), v = Math.max(1, Math.min(100, n + d)); if (v === n) return;
-        haptic(); replaceRecipe({ ...rec, list: { ...(rec.list || { skip: [] }), servings: v } }); draw(); // a copy: when saving fails the real one is still right
+        want[rec.id] = v; haptic(); replaceRecipe({ ...rec, list: { ...(rec.list || { skip: [] }), servings: v } }); draw(); // a copy: when saving fails the real one is still right
         clearTimeout(syncT[rec.id]);
         syncT[rec.id] = setTimeout(async () => {
-          try { settle(rec.id); await saveServings(rec.id, v); draw(); }
-          catch (ex) { // back to the number the amounts below really belong to
+          try { settle(rec.id); await saveServings(rec.id, v); if (want[rec.id] === v) delete want[rec.id]; draw(); }
+          catch (ex) { delete want[rec.id]; // back to the number the amounts below really belong to
             toast(ex.message); await loadShopping();
             try { replaceRecipe(await api(`/api/recipes/${rec.id}`)); } catch { /* gone meanwhile */ }
             draw();
@@ -89,33 +88,35 @@ export function renderShopping() {
         }, 400);
       };
       bindStepper(el, step);
+      $("[data-off]", el).onclick = () => offList(rec, () => { clearTimeout(syncT[rec.id]); delete want[rec.id]; });
     }
     $("#items").innerHTML =
       (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") +
       (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") +
-      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
     refreshBadge();
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
     $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
     $("[data-finish]")?.addEventListener("click", finish);
-    $("[data-clear]")?.addEventListener("click", async () => {
-      const gone = state.shopping.filter((s) => s.checked);
-      try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
-      toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
-    });
     $$(".swipe").forEach(wire);
   };
 
   const putBack = async (items) => { try { state.shopping = await api("/api/shopping", { json: { restore: items } }); keepLast(null); draw(); } catch (ex) { toast(ex.message); } };
 
-  // Shopping done: the list is finished and empty for next time.
+  const offList = async (rec, stop) => {
+    stop();
+    try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" }); state.shopping = res.list; draw(); toast(`${rec.title} is eraf`, { action: "Zet terug", run: () => putBack(res.was) }); }
+    catch (ex) { toast(ex.message); await loadShopping(); draw(); }
+  };
+
+  // Shopping done: what is in the basket goes, what you did not get stays for next time. Nothing ticked: you never tick, so all of it goes.
   const finish = async () => {
     const was = [...state.shopping]; keepLast(was);
-    try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
-    const left = groupItems(was).filter((s) => !s.checked).length;
-    toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan ✓", { action: "Zet terug", run: () => putBack(was) });
+    try { state.shopping = await api(`/api/shopping${was.some((s) => s.checked) ? "" : "?all=1"}`, { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
+    const left = groupItems(state.shopping).length;
+    toast(left ? `Klaar ✓ Nog ${left} te halen` : "Boodschappen gedaan ✓", { action: "Zet terug", run: () => putBack(was) });
   };
 
   const remove = async (g) => {
@@ -137,8 +138,7 @@ export function renderShopping() {
       catch (ex) { toast(ex.message); await loadShopping(); }
       setTimeout(draw, 320); // let the tick land before the row moves
     };
-    $("[data-del]", el).onclick = () => remove(item);
-    face.onclick = (e) => { if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click(); }; // the whole row ticks: that is what you do in the shop
+    face.onclick = (e) => { if (!moved && !e.target.closest(".done-tick, [data-edit]")) check.click(); }; // the whole row ticks: that is what you do in the shop
     $("[data-edit]", el).onclick = () => { if (!moved) editItem(item, draw, remove); };
 
     // Swipe left to remove: follows the finger, a flick or a long pull commits.
@@ -176,8 +176,9 @@ export function renderShopping() {
   f.onsubmit = async (e) => {
     e.preventDefault(); const v = input.value.trim(); if (!v) return;
     const { name, amount } = splitItem(v);
-    input.value = "";
-    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); keepAdd(input.value); draw(); }
+    input.value = ""; keepAdd("");
+    const row = () => [...groups.values()].find((g) => !g.checked && itemKey(g.name) === itemKey(name)), was = row()?.amount;
+    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); if (was !== undefined && row()?.amount === was) toast(`${name} staat er al op`); }
     catch (ex) { // it goes on the list by itself once the line is back, unless you changed it
       toast(ex.message); input.value = v; keepAdd(v);
       addEventListener("online", () => { if (input.isConnected && input.value.trim() === v) f.requestSubmit(); }, { once: true });
@@ -205,18 +206,22 @@ export function renderShopping() {
 
 function editItem(item, redraw, onRemove) {
   const body = document.createElement("form");
-  const many = item.items.length > 1;
+  const yours = item.items.filter((s) => !s.source), many = item.items.length > 1 && yours.length < item.items.length; // what you typed yourself can always be changed, as one amount
+  const own = yours[0] || (!many && item.items[0]), total = yours.length ? yours.map((s) => s.amount).reduce(mergeAmounts) : own?.amount;
   // Added up from several dishes: the amount follows the dishes, so it is shown, not typed.
   body.innerHTML = `<label class="labelled"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s.source || "Zelf toegevoegd")}</span><span class="set-value">${esc(s.amount)}</span></div>`).join("")}</div></div>`
+    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.filter((s) => s.source || s === own).map((s) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s.source || "Zelf toegevoegd")}</span>${s === own ? `<input class="field own-amount" name="amount" value="${esc(total)}" aria-label="Hoeveel, zelf toegevoegd" autocomplete="off">` : `<span class="set-value">${esc(s.amount)}</span>`}</div>`).join("")}</div></div>`
       : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="labelled"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
   body.insertAdjacentHTML("beforeend", `<button class="btn btn-primary wide">Bewaar</button><button type="button" class="btn btn-danger wide" data-remove>${icon("trash")}Haal van de lijst</button>`);
   const save = async (close) => {
     const name = body.name.value.trim(); if (!name) return;
     try {
-      const patch = many ? { ...(name !== item.name && { name }), aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
-      for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: patch }); Object.assign(s, patch); }
+      const patch = { ...(name !== item.name && { name }), aisle: body.aisle.value }, amount = body.amount?.value.trim(), changed = own && amount !== total;
+      for (const s of item.items) {
+        if (changed && s !== own && !s.source) { await api(`/api/shopping/${s.id}`, { method: "DELETE" }); state.shopping = state.shopping.filter((x) => x.id !== s.id); continue; } // now one amount, so one row
+        const mine = changed && s === own ? { ...patch, amount } : patch; await api(`/api/shopping/${s.id}`, { method: "PATCH", json: mine }); Object.assign(s, mine);
+      }
       close(); redraw();
     } catch (ex) { toast(ex.message); }
   };

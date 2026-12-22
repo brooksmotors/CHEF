@@ -3,6 +3,7 @@
 // and the person's name), but backed by our own server and the browser.
 // backend.js does not know the difference.
 import { LOGO_URL } from "./logo.js";
+import { outbox } from "./outbox.js";
 
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const json = { "content-type": "application/json" };
@@ -13,9 +14,11 @@ async function fail(res, path = "") {
   if (res.status === 401 && !/^\/(auth\/google|api\/login)/.test(path)) { location.reload(); }
   return Object.assign(new Error(b.error || "Er ging iets mis."), { status: res.status, code: b.code });
 }
-async function post(path, body) {
+/** A line that hangs counts as no line. */
+const limit = (ms) => (ms && AbortSignal.timeout ? { signal: AbortSignal.timeout(ms) } : {});
+async function post(path, body, ms) {
   let res;
-  try { res = await fetch(path, { method: "POST", headers: json, credentials: "same-origin", body: JSON.stringify(body) }); }
+  try { res = await fetch(path, { method: "POST", headers: json, credentials: "same-origin", body: JSON.stringify(body), ...limit(ms) }); }
   catch { throw Object.assign(new Error("Geen verbinding."), { code: "offline" }); }
   if (!res.ok) throw await fail(res, path);
   return res.json();
@@ -30,34 +33,49 @@ const kept = async (name) => { try { return (await (await (await caches.open(DAT
 const forget = async () => { try { await caches.delete(DATA); } catch { /* nothing kept */ } };
 
 // ---------- the shared database ----------
-function database() {
-  const call = (b) => post("/api/db", b);
+function database(who) {
+  const call = (b, ms) => post("/api/db", b, ms);
+  const again = {}; // per collection: look at the server right now
+  // You both changed the list at the same time: look at it as it is now, then let the amounts follow the number of people.
+  const crossed = async (wanted) => { await Promise.all(["recipes", "shopping"].map((c) => again[c]?.())); dispatchEvent(new CustomEvent("chef-crossed", { detail: wanted })); };
+  const out = outbox({ call, store: localStorage, key: `chef-outbox:${who}`, refused: (coll) => { globalThis.chToast?.("Dat kon niet bewaard worden."); again[coll]?.(); }, crossed });
+  out.onSent = (coll) => keep(coll, out.shown(coll));
+  addEventListener("online", () => out.flush()); out.flush();
   const snap = (docs, fromCache) => ({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })), metadata: { fromCache } });
   return {
+    out,
     collection: (coll) => ({
       doc(id) {
         const did = id || rid();
         return {
           id: did,
           get: async () => { const { data } = await call({ op: "get", coll, id: did }); return { exists: data != null, data: () => data }; },
-          set: (data) => call({ op: "set", coll, id: did, data }),
-          delete: () => call({ op: "del", coll, id: did }),
+          set: (data) => (out.handles(coll) ? out.set(coll, did, data) : call({ op: "set", coll, id: did, data })),
+          delete: () => (out.handles(coll) ? out.del(coll, did) : call({ op: "del", coll, id: did })),
         };
       },
       onSnapshot(cb, onError) {
-        let rev = -1, stopped = false, timer, first = true;
+        let rev = -1, stopped = false, timer, first = true, shown = false;
+        const own = (docs) => (out.handles(coll) ? out.over(coll, docs) : docs);
+        // No answer yet: what this device still knows, with your own changes on top.
+        const fromHere = async () => { if (shown) return true; const docs = await kept(coll); if (!docs || shown) return shown; shown = true; cb(snap(own(docs), true)); return true; };
         const tick = async () => {
+          const slow = shown ? 0 : setTimeout(fromHere, 2500);
           try {
-            const { rev: now } = await call({ op: "rev", coll });
+            if (out.waiting()) out.flush();
+            const { rev: now } = await call({ op: "rev", coll }, 8000);
             if (now !== rev || first) {
-              const l = await call({ op: "list", coll }); rev = l.rev; first = false;
-              cb(snap(l.docs, false)); keep(coll, l.docs);
+              const at = out.seq, l = await call({ op: "list", coll }, 20_000);
+              if (at !== out.seq) { if (!stopped) timer = setTimeout(tick, 50); return; } // something of yours arrived in between: this answer is already old
+              rev = l.rev; first = false; shown = true;
+              const docs = own(l.docs); cb(snap(docs, false)); keep(coll, docs);
             }
           } catch (e) {
-            if (first) { first = false; const docs = e.code === "offline" ? await kept(coll) : null; if (docs) cb(snap(docs, true)); else onError?.(e); }
-          }
+            if (first && !(e.code === "offline" && (await fromHere()))) { onError?.(e); }
+          } finally { clearTimeout(slow); }
           if (!stopped) timer = setTimeout(tick, document.hidden ? 20_000 : 4_000);
         };
+        again[coll] = () => { rev = -1; clearTimeout(timer); return tick(); };
         tick();
         return () => { stopped = true; clearTimeout(timer); };
       },
@@ -191,7 +209,7 @@ function loginScreen(auth) {
 export async function installClaude() {
   let me;
   for (;;) { // no connection: say so and try again instead of showing a blank page
-    try { me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); break; }
+    try { me = await (await fetch("/api/me", { credentials: "same-origin", ...limit(8000) })).json(); break; }
     catch {
       me = await kept("me"); if (me) break; // opened here before: show what there was
       document.getElementById("app").innerHTML = `<div class="gate"><div class="empty-state"><img class="gate-logo" alt="" src="${LOGO_URL}"><h1 class="empty-title">Geen verbinding</h1><p class="empty-line">Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary empty-action" id="retry">Probeer opnieuw</button></div></div>`;
@@ -200,7 +218,7 @@ export async function installClaude() {
   }
   if (!me.user) { await forget(); await loginScreen(me.auth); me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); }
   keep("me", me);
-  const dict = dictation(), db = database(), sample = chef();
+  const dict = dictation(), db = database(me.user.id), sample = chef();
   const spaces = {
     db: () => db,
     user: () => ({ me: async () => ({ id: me.user.id, name: me.user.name }), can: async () => true }),
@@ -215,7 +233,7 @@ export async function installClaude() {
     /** Opens a link on the server and returns { url, title, text }; the chef turns it into a recipe. */
     readUrl: (u) => post("/api/page", { url: u }),
     get installPrompt() { return deferredInstall ? async () => { const d = deferredInstall; deferredInstall = null; await d.prompt(); } : null; },
-    logout: async () => { await post("/api/logout", {}); await forget(); location.reload(); },
-    remove: async () => { await post("/api/account/delete", {}); await forget(); location.reload(); },
+    logout: async () => { await db.out.flush(); await post("/api/logout", {}); db.out.forget(); await forget(); location.reload(); },
+    remove: async () => { await post("/api/account/delete", {}); db.out.forget(); await forget(); location.reload(); },
   };
 }
