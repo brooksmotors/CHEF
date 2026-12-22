@@ -1897,9 +1897,17 @@ h1, h2, h3, p { margin: 0; }
 /* ---------- Timers, messages and the offline note float above everything ---------- */
 #timer-root { position: fixed; z-index: var(--z-sheet-over, 55); left: var(--side); right: 0; bottom: calc(var(--dock-clear) + var(--sp-10)); display: flex; flex-direction: column; align-items: center; gap: var(--sp-6); pointer-events: none; }
 .cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + var(--sp-80)); }
+.cooking:has(.timer-pill) .cook-view { margin-top: var(--sp-56); }
+@media (height < 500px) {
+  .cook-say { font-size: var(--text-large-title); }
+  .cook-step { padding-block: var(--sp-8); gap: var(--sp-10); }
+  .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: center; padding-inline: var(--sp-72); }
+  .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
+  .cooking:has(.timer-pill) .cook-title { visibility: hidden; }
+}
 .timer-pill { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-8); height: var(--sp-44); max-width: calc(100% - var(--sp-32)); padding: 0 var(--sp-6) 0 var(--sp-14); border-radius: var(--radius-panel, 22px); background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: fade-in var(--dur-base) var(--ease-move); }
 .timer-pill svg { flex: none; width: var(--sp-20); height: var(--sp-20); }
-.timer-pill .clock { min-width: var(--sp-44); font-variant-numeric: tabular-nums; }
+.timer-pill .clock { flex: none; white-space: nowrap; min-width: var(--sp-44); font-variant-numeric: tabular-nums; }
 .timer-pill .what { font-weight: 400; font-size: var(--text-subheadline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timer-pill.done { background: var(--success-fill, var(--success)); color: var(--on-fill); }
 .timer-stop { position: relative; z-index: 1; /* above the press area of the button it sits in */ display: grid; place-items: center; flex: none; width: var(--sp-32); height: var(--sp-32); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
@@ -3696,10 +3704,10 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/shell.js
-  function setCookStep(step, done = false) {
-    keepPlace(current2, done ? 0 : step, done);
-    if (cookStep() == null) put("pushState", { chef: current2, depth: ++depth, cook: step });
-    else put("replaceState", { ...here(), cook: step });
+  function setCookStep(step, done = false, look = false) {
+    if (!look) keepPlace(current2, done ? 0 : step, done);
+    if (cookStep() == null) put("pushState", { chef: current2, depth: ++depth, cook: step, look });
+    else put("replaceState", { ...here(), cook: step, look });
   }
   function refreshBadge() {
     $$(".place-count").forEach((b) => b.remove());
@@ -3734,7 +3742,7 @@ Verhaal: ${r.story}` : "");
       window.onscroll = on;
     }
   }
-  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookingNow, cookPlace, offTheStove, onTheStove, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
+  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookingNow, cookPlace, offTheStove, onTheStove, cookStep, onlyLooking, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
   var init_shell = __esm({
     "public/js/shell.js"() {
       init_core();
@@ -3768,10 +3776,10 @@ Verhaal: ${r.story}` : "");
       if (!here()) put("replaceState", { chef: current2, depth });
       paint = () => dispatchEvent(new Event("rb-route"));
       currentHash = () => current2;
-      go = (hash, cook = null) => {
+      go = (hash, cook = null, look = false) => {
         if (hash !== current2) put("pushState", { chef: hash, depth: ++depth });
         current2 = hash;
-        if (cook != null) setCookStep(cook);
+        if (cook != null) setCookStep(cook, false, look);
         paint();
       };
       back = () => {
@@ -3802,6 +3810,7 @@ Verhaal: ${r.story}` : "");
       };
       onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }))[0] || null;
       cookStep = () => here()?.cook ?? null;
+      onlyLooking = () => !!here()?.look;
       leaveCook = () => {
         if (cookStep() != null) history.back();
       };
@@ -4002,6 +4011,10 @@ Verhaal: ${r.story}` : "");
       haptic([200, 100, 200]);
     }
     for (const t of timers) {
+      if (!t.rang && now - t.end > RING_MS) {
+        t.rang = true;
+        save();
+      }
       if (!t.rang && t.end <= now) {
         t.rang = true;
         t.last = now;
@@ -4009,7 +4022,6 @@ Verhaal: ${r.story}` : "");
         chime();
         haptic([200, 100, 200, 100, 400]);
         notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
-        toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Ok\xE9", run: () => stopTimer(t.key) });
       }
     }
     draw();
@@ -4029,7 +4041,7 @@ Verhaal: ${r.story}` : "");
     if (sig === drawn) {
       root.querySelectorAll(".clock").forEach((el, i) => {
         const left = (pills[i].end - now) / 1e3;
-        el.textContent = left <= 0 ? "Klaar" : fmtClock(left);
+        el.textContent = left <= 0 ? doneText(pills[i], now) : fmtClock(left);
       });
       return;
     }
@@ -4037,19 +4049,18 @@ Verhaal: ${r.story}` : "");
     root.innerHTML = pills.map((t) => {
       const left = (t.end - now) / 1e3, done = left <= 0;
       return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      ${icon("timer")}<span class="clock">${done ? doneText(t, now) : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
     }).join("");
     root.querySelectorAll(".timer-stop").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
     root.querySelectorAll(".timer-pill").forEach((p) => p.onclick = (e) => {
       const hash = `#/recept/${p.dataset.of}`;
       if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
-      if (cookStep() != null && currentHash() === hash) go(hash, Number(p.dataset.step));
-      else if (cookingNow(hash)) go(hash, cookPlace(hash));
+      if (cookingNow(hash)) go(hash, Number(p.dataset.step), cookStep() == null);
       else if (currentHash() !== hash) go(hash);
     });
   }
-  var KEY, RING_EVERY, RING_MS, timers, listeners2, save, onTimers, open, lookingAt, timerFor, audio, session, quietAgain, drawn;
+  var KEY, RING_EVERY, RING_MS, KEEP, timers, listeners2, save, onTimers, doneText, open, lookingAt, timerFor, audio, session, quietAgain, drawn;
   var init_timers = __esm({
     "public/js/timers.js"() {
       init_core();
@@ -4059,9 +4070,10 @@ Verhaal: ${r.story}` : "");
       KEY = "rb_timers";
       RING_EVERY = 3e3;
       RING_MS = 6e4;
+      KEEP = 6 * 36e5;
       timers = [];
       try {
-        timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 6e4);
+        timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - KEEP);
       } catch {
         timers = [];
       }
@@ -4075,6 +4087,10 @@ Verhaal: ${r.story}` : "");
       onTimers = (fn) => {
         listeners2.add(fn);
         return () => listeners2.delete(fn);
+      };
+      doneText = (t, now) => {
+        const m = Math.floor((now - t.end) / 6e4);
+        return m < 1 ? "Klaar" : m < 60 ? `${m} min klaar` : `${Math.floor(m / 60)} uur klaar`;
       };
       open = "";
       lookingAt = (step) => {
@@ -4223,10 +4239,11 @@ Verhaal: ${r.story}` : "");
     </footer>`;
     document.body.append(root);
     document.body.classList.add("cooking");
+    app.inert = true;
     const view = $(".cook-view", root), track = $(".cook-track", root);
     const last = steps.length;
     let index = Math.max(0, Math.min(last, Number(cookStep() ?? cookPlace()) || 0));
-    setCookStep(index, index === last);
+    setCookStep(index, index === last, onlyLooking());
     const width = () => view.clientWidth;
     const pos = spring((x) => {
       track.style.transform = `translate3d(${x}px,0,0)`;
@@ -4352,6 +4369,8 @@ Verhaal: ${r.story}` : "");
       document.removeEventListener("keydown", onKey);
       removeEventListener("resize", onResize);
       document.body.classList.remove("cooking");
+      app.inert = false;
+      if (instant !== true) $("[data-cook]", app)?.focus({ preventScroll: true });
       if (instant === true) root.remove();
       else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
     }

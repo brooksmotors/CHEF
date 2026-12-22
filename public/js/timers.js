@@ -2,12 +2,12 @@
 // a reload), and show as a small pill above the tab bar.
 import { $, state, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock, findTimers } from "./ingredients.js";
-import { go, currentHash, cookStep, cookPlace, cookingNow } from "./shell.js";
+import { go, currentHash, cookStep, cookingNow } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
-const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000;
+const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000, KEEP = 6 * 3600_000;
 let timers = [];
-try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 60_000); } catch { timers = []; }
+try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - KEEP); } catch { timers = []; }
 const listeners = new Set();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(timers)); } catch { /* private mode */ } };
 
@@ -31,6 +31,8 @@ export function stepTimers(box, r, i, { look, on, off }) {
   }
   box.querySelectorAll(".clock").forEach((el, k) => { el.textContent = clock(all.filter((t) => t.run)[k]); });
 }
+// Ran out while the app was closed or you were elsewhere: it stays, and says since when, until you take it away.
+const doneText = (t, now) => { const m = Math.floor((now - t.end) / 60_000); return m < 1 ? "Klaar" : m < 60 ? `${m} min klaar` : `${Math.floor(m / 60)} uur klaar`; };
 // Cook mode shows the timers of the open step large on the page itself; the pill then only shows the others.
 let open = "";
 export const lookingAt = (step) => { open = step; draw(); };
@@ -75,10 +77,10 @@ function tick() {
     timers.forEach((t) => { if (t.rang) t.last = now; }); chime(); haptic([200, 100, 200]);
   }
   for (const t of timers) {
+    if (!t.rang && now - t.end > RING_MS) { t.rang = true; save(); }
     if (!t.rang && t.end <= now) {
       t.rang = true; t.last = now; save(); chime(); haptic([200, 100, 200, 100, 400]);
       notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
-      toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Oké", run: () => stopTimer(t.key) });
     }
   }
   draw();
@@ -95,22 +97,22 @@ function draw() {
   // Same timers as last time: only update the clocks, so buttons stay tappable.
   const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
   if (sig === drawn) {
-    root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? "Klaar" : fmtClock(left); });
+    root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? doneText(pills[i], now) : fmtClock(left); });
     return;
   }
   drawn = sig;
   root.innerHTML = pills.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
     return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      ${icon("timer")}<span class="clock">${done ? doneText(t, now) : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
   root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
-  // The pill brings you back to the step you were at; while cooking, to the step of that timer. Not cooking: the recipe.
+  // The pill opens the step it names. Only a look: the step you were at is kept. Not cooking: the recipe.
   root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {
     const hash = `#/recept/${p.dataset.of}`;
     if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
-    if (cookStep() != null && currentHash() === hash) go(hash, Number(p.dataset.step)); else if (cookingNow(hash)) go(hash, cookPlace(hash)); else if (currentHash() !== hash) go(hash);
+    if (cookingNow(hash)) go(hash, Number(p.dataset.step), cookStep() == null); else if (currentHash() !== hash) go(hash);
   }));
 }
 

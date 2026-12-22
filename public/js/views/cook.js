@@ -1,10 +1,10 @@
 // Cook mode: one step at a time, large enough to read from across the kitchen.
 // Swipe or tap to move, the screen stays on, timers are one tap away.
-import { $, $$, esc, icon, haptic } from "../core.js";
+import { $, $$, app, esc, icon, haptic } from "../core.js";
 import { ingredientsIn } from "../ingredients.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
 import { stepTimers, onTimers, lookingAt } from "../timers.js";
-import { cookStep, cookPlace, setCookStep, leaveCook } from "../shell.js";
+import { cookStep, cookPlace, setCookStep, onlyLooking, leaveCook } from "../shell.js";
 import { qtyText } from "./recipe.js";
 
 let active = null;
@@ -37,12 +37,12 @@ export function openCook(r, servings, onFinished, onClosed) {
       <button class="btn btn-primary cook-go cook-next" data-next>Volgende${icon("next")}</button>
     </footer>`;
   document.body.append(root);
-  document.body.classList.add("cooking");
+  document.body.classList.add("cooking"); app.inert = true; // the keyboard stays in here too
 
   const view = $(".cook-view", root), track = $(".cook-track", root);
   const last = steps.length; // index of the "done" page
   let index = Math.max(0, Math.min(last, Number(cookStep() ?? cookPlace()) || 0)); // the step you were on, also after a reload
-  setCookStep(index, index === last);
+  setCookStep(index, index === last, onlyLooking());
   const width = () => view.clientWidth;
   const pos = spring((x) => { track.style.transform = `translate3d(${x}px,0,0)`; }, { damping: 1, response: 0.4 });
 
@@ -123,7 +123,7 @@ export function openCook(r, servings, onFinished, onClosed) {
     if (closed) return; closed = true; active = null;
     unwatch(); lookingAt(""); onClosed?.(); lock?.release?.().catch(() => {});
     document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize);
-    document.body.classList.remove("cooking");
+    document.body.classList.remove("cooking"); app.inert = false; if (instant !== true) $("[data-cook]", app)?.focus({ preventScroll: true });
     if (instant === true) root.remove(); else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
   }
 

@@ -18,11 +18,11 @@ try { history.scrollRestoration = "manual"; } catch { /* the page keeps its own 
 if (!here()) put("replaceState", { chef: current, depth });
 const paint = () => dispatchEvent(new Event("rb-route"));
 export const currentHash = () => current;
-/** `cook`: open cook mode on that recipe right away, at that step. */
-export const go = (hash, cook = null) => {
+/** `cook`: open cook mode on that recipe right away, at that step. `look`: without losing the step you were at. */
+export const go = (hash, cook = null, look = false) => {
   if (hash !== current) put("pushState", { chef: hash, depth: ++depth });
   current = hash;
-  if (cook != null) setCookStep(cook);
+  if (cook != null) setCookStep(cook, false, look);
   paint();
 };
 export const back = () => { if (depth > 0 && here()) return history.back(); current = HOME; depth = 0; put("replaceState", { chef: HOME, depth }); paint(); };
@@ -44,10 +44,11 @@ export { cookingNow };
 
 /** Cook mode lies on top of a recipe: Back closes it, and a reload opens it again at the same step. */
 export const cookStep = () => here()?.cook ?? null;
-export function setCookStep(step, done = false) {
-  keepPlace(current, done ? 0 : step, done);
-  if (cookStep() == null) put("pushState", { chef: current, depth: ++depth, cook: step });
-  else put("replaceState", { ...here(), cook: step });
+export const onlyLooking = () => !!here()?.look;
+export function setCookStep(step, done = false, look = false) {
+  if (!look) keepPlace(current, done ? 0 : step, done);
+  if (cookStep() == null) put("pushState", { chef: current, depth: ++depth, cook: step, look });
+  else put("replaceState", { ...here(), cook: step, look });
 }
 export const leaveCook = () => { if (cookStep() != null) history.back(); };
 addEventListener("popstate", (e) => {
