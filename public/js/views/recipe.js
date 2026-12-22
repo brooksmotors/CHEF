@@ -8,6 +8,7 @@ import { placeholder } from "./list.js";
 import { flag } from "../flags.js";
 import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
+import { mergeLines } from "../outbox.js";
 import { owe, owedServings, saveServings } from "../owed.js";
 
 export const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
@@ -376,6 +377,7 @@ export function editSheet(r, { fresh = false } = {}) {
     steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
     tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean),
   });
+  let from = { ingredients: r.ingredients, steps: r.steps }; // the lines this form last sent or started with
   let first = !fresh; // the recipe as it was before this edit stays behind "Zet vorige versie terug"
   // One save at a time: "Klaar" also waits for one that is still under way, so the page never shows the old recipe.
   let busy = Promise.resolve();
@@ -385,7 +387,9 @@ export function editSheet(r, { fresh = false } = {}) {
     const sent = mine(), all = collect(), json = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
     // You both wrote the same part while this form was open: theirs stays behind "Zet vorige versie terug".
     const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
-    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
+    const mineNow = { ingredients: all.ingredients, steps: all.steps };
+    for (const k of ["ingredients", "steps"]) if (json[k] && live) json[k] = mergeLines(from[k], all[k], live[k]); // the lines the other wrote meanwhile stay
+    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } }); first = false; from = mineNow; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
     catch (ex) { keepUnsaved(r.id, mine()); s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
   // A new recipe that was closed without anything filled in does not belong in the book.

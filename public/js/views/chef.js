@@ -14,7 +14,7 @@ function suggestions() {
   const pick = own.length ? own[Math.floor(Math.random() * own.length)] : null;
   return [
     "Ik wil vanavond pasta maken voor 2",
-    pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
+    pick ? `${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
     "Wat kan ik maken met wat ik in huis heb?",
     "Iets Thais dat binnen 30 minuten klaar is",
   ];

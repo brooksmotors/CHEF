@@ -90,3 +90,10 @@ test("a small word is not an ingredient: a lid that goes on is no pears on juice
   assert.deepEqual(ingredientsIn("Kook 300 g rijst met water, deksel erop, op laag vuur.", ing).map((i) => i.name), ["rijst"]);
   assert.deepEqual(ingredientsIn("Leg de peren in de schaal.", ing).map((i) => i.name), ["peren op sap"]);
 });
+test("a line you did not touch stays what it was, and the unit stays the unit", async () => {
+  const { lineToIng, ingToLine } = await import("../public/js/ingredients.js");
+  const old = [{ qty: 2, unit: "stengels", name: "citroengras", note: "", aisle: "Groente & fruit" }, { qty: 3, unit: "rolletjes", name: "drop", note: "", aisle: "Overig" }];
+  assert.equal(lineToIng("2 stengels citroengras", old), old[0]);
+  assert.deepEqual([lineToIng("3 stengels citroengras").unit, lineToIng("5 rolletjes drop", old).unit, lineToIng("4 bollen").name, lineToIng("4 bollen").qty, lineToIng("1 krop sla").unit], ["stengels", "rolletjes", "bollen", 4, "krop"]);
+  assert.equal(ingToLine(lineToIng("200 g bloem, gezeefd")), "200 g bloem, gezeefd");
+});

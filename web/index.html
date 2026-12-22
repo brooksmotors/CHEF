@@ -2121,6 +2121,251 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   });
 
+  // public/js/outbox.js
+  function mergeFor(base, mine, now) {
+    const skip = (l) => l?.skip || [], newest = Number(now.at || 0) > Number(mine.at || 0) ? now : mine;
+    if (same(mine, base)) return now;
+    return { ...newest, skip: [.../* @__PURE__ */ new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
+  }
+  function kept(a, b) {
+    const n = a.length, m = b.length, t = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = same(a[i], b[j]) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const out = /* @__PURE__ */ new Map();
+    for (let i = 0, j = 0; i < n && j < m; ) {
+      if (same(a[i], b[j])) out.set(i++, j++);
+      else if (t[i + 1][j] >= t[i][j + 1]) i++;
+      else j++;
+    }
+    return out;
+  }
+  function mergeLines(base, mine, theirs) {
+    if (same(mine, base) || same(mine, theirs)) return theirs;
+    if (same(theirs, base)) return mine;
+    const inMine = kept(base, mine), inTheirs = kept(base, theirs), out = [], has = (l, x) => l.some((y) => same(x, y));
+    let b = 0, m = 0, t = 0;
+    for (let i = 0; i <= base.length; i++) {
+      if (i < base.length && !(inMine.has(i) && inTheirs.has(i))) continue;
+      const mi = i < base.length ? inMine.get(i) : mine.length, ti = i < base.length ? inTheirs.get(i) : theirs.length;
+      const B = base.slice(b, i), M = mine.slice(m, mi), T = theirs.slice(t, ti);
+      if (B.length === M.length && B.length === T.length) out.push(...B.map((x, k) => same(M[k], x) ? T[k] : M[k]));
+      else if (same(M, B)) out.push(...T);
+      else if (same(T, B)) out.push(...M);
+      else out.push(...T.filter((x) => has(M, x) || !has(B, x)), ...M.filter((x) => !has(B, x) && !has(T, x)));
+      if (i < base.length) out.push(base[i]);
+      b = i + 1;
+      m = mi + 1;
+      t = ti + 1;
+    }
+    return out;
+  }
+  function mergeLate(base, mine, now, touched = []) {
+    const later2 = Number(now.at) > Number(mine.at);
+    const tick2 = lastTick(mine, now), basket = tick2 ? { checked: !!tick2.checked, tick: tick2.tick } : {};
+    if (!base && later2) return { ...now, ...basket };
+    const out = { ...now };
+    for (const k of Object.keys(mine)) {
+      const b = base?.[k], m = mine[k], n = now[k];
+      if ((k === "ingredients" || k === "steps") && [b, m, n].every(Array.isArray)) {
+        out[k] = later2 ? mergeLines(b, n, m) : mergeLines(b, m, n);
+        continue;
+      }
+      if (k === "list" && m && n) {
+        out.list = mergeFor(b, m, n);
+        continue;
+      }
+      if (same(m, b) && !touched.includes(k) || later2 && !same(n, b)) continue;
+      if (rows(n) && Array.isArray(m)) {
+        const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
+        out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
+      } else out[k] = m;
+    }
+    if (mine.off || now.off) {
+      const last = later2 ? now : mine;
+      out.off = !!last.off;
+      out.gone = !!last.gone;
+    }
+    Object.assign(out, basket);
+    if (!("steps" in now) && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
+    if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
+    return out;
+  }
+  function outbox({ call, store: store2, key, online = () => navigator.onLine, refused = () => {
+  }, crossed = () => {
+  } }) {
+    let memory2 = {}, stuck = false, both = false, wanted = [], busy = null, count = 0, seq = 0;
+    const seen = {};
+    const load = () => {
+      try {
+        return JSON.parse(store2.getItem(key) || "null") || memory2;
+      } catch {
+        return memory2;
+      }
+    };
+    const save2 = (q) => {
+      memory2 = q;
+      try {
+        if (Object.keys(q).length) store2.setItem(key, JSON.stringify(q));
+        else store2.removeItem(key);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const edit = (fn) => {
+      const q = load();
+      fn(q);
+      return save2(q);
+    };
+    const away = (e) => e?.code === "offline" || e?.status === 401 || e?.status === 429;
+    async function send(at2) {
+      const op = load()[at2];
+      if (!op) return;
+      const { coll, id } = op, ms = coll === "shopping" ? 8e3 : 2e4;
+      if (op.op === "del") await call({ op: "del", coll, id }, ms);
+      else {
+        let data = op.data;
+        if (op.late || op.base || coll === "shopping") {
+          const now = (await call({ op: "get", coll, id }, ms)).data;
+          if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
+          const more = coll === "shopping" && now ? alsoWanted(op.base, op.data, now) : "";
+          if (more) wanted.push({ id, amount: more });
+          if (now) data = mergeLate(op.base, op.data, now, op.touched);
+          else if (op.base) data = null;
+        }
+        if (data) await call({ op: "set", coll, id, data }, ms);
+      }
+      seq++;
+      await onSent?.(coll);
+      edit((q) => {
+        if (q[at2]?.n === op.n) delete q[at2];
+        else if (q[at2]) q[at2].base = op.data ?? null;
+      });
+    }
+    let onSent = null;
+    if (Object.keys(load()).length) edit((q) => {
+      for (const op of Object.values(q)) op.late = true;
+    });
+    function flush() {
+      return busy ||= (async () => {
+        const tried = /* @__PURE__ */ new Set();
+        for (; ; ) {
+          const at2 = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0];
+          if (!at2) {
+            stuck = false;
+            if (both) {
+              const w = wanted;
+              both = false;
+              wanted = [];
+              crossed(w);
+            }
+            return;
+          }
+          tried.add(at2[0] + at2[1].n);
+          try {
+            await send(at2[0]);
+          } catch (e) {
+            edit((q) => {
+              for (const op of Object.values(q)) op.late = true;
+            });
+            if (away(e)) {
+              stuck = true;
+              return;
+            }
+            if (e?.status < 500) {
+              edit((q) => {
+                if (q[at2[0]]?.n === at2[1].n) delete q[at2[0]];
+              });
+              seq++;
+              refused(at2[1].coll);
+            }
+          }
+        }
+      })().finally(() => {
+        busy = null;
+      });
+    }
+    async function write2(op, coll, id, data) {
+      const at2 = `${coll}/${id}`, n = `${Date.now()}`.padStart(15, "0") + String(count = (count + 1) % 1e6).padStart(6, "0");
+      const base = seen[coll]?.get(id) ?? null, off = stuck || !online();
+      const touched = base && data ? Object.keys(data).filter((k) => !same(data[k], base[k])) : [];
+      const kept3 = edit((q) => {
+        const had = q[at2];
+        q[at2] = { op, coll, id, data, n, touched: [.../* @__PURE__ */ new Set([...had?.touched || [], ...touched])], base: had ? had.base : base, late: off || !!had?.late };
+      });
+      if (data) (seen[coll] ||= /* @__PURE__ */ new Map()).set(id, data);
+      else seen[coll]?.delete(id);
+      if (off) {
+        if (!kept3) throw Object.assign(new Error("Geen verbinding."), { code: "offline" });
+        if (online()) flush();
+        return;
+      }
+      if (coll === "shopping" && kept3) {
+        flush();
+        return;
+      }
+      try {
+        await send(at2);
+        if (both) flush();
+      } catch (e) {
+        if (away(e) && kept3) {
+          stuck = true;
+          edit((q) => {
+            if (q[at2]) q[at2].late = true;
+          });
+          return;
+        }
+        edit((q) => {
+          if (q[at2]?.n === n) delete q[at2];
+        });
+        if (base) seen[coll].set(id, base);
+        else seen[coll]?.delete(id);
+        throw e;
+      }
+    }
+    return {
+      handles: (coll) => COLLS.includes(coll),
+      set: (coll, id, data) => write2("set", coll, id, data),
+      del: (coll, id) => write2("del", coll, id, null),
+      /** The server's rows with what still waits here on top. */
+      over(coll, docs) {
+        const m = new Map(docs.map((d) => [d.id, d.data]));
+        for (const op of Object.values(load())) if (op.coll === coll) {
+          if (op.op === "del") m.delete(op.id);
+          else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id), op.touched));
+          else if (!op.base || !op.late) m.set(op.id, op.data);
+        }
+        seen[coll] = m;
+        return [...m].map(([id, data]) => ({ id, data }));
+      },
+      shown: (coll) => [...seen[coll] || []].map(([id, data]) => ({ id, data })),
+      waiting: () => Object.keys(load()).length,
+      get seq() {
+        return seq;
+      },
+      set onSent(fn) {
+        onSent = fn;
+      },
+      flush,
+      forget: () => save2({})
+    };
+  }
+  var same, rows, CONTENT, lastTick, alsoWanted, COLLS;
+  var init_outbox = __esm({
+    "public/js/outbox.js"() {
+      same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
+      CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+      lastTick = (mine, now) => Number(mine.tick || 0) === Number(now.tick || 0) ? null : Number(mine.tick || 0) > Number(now.tick || 0) ? mine : now;
+      alsoWanted = (base, mine, now) => {
+        if (!base || base.checked || !mine.checked === !now.checked || now.recipe && !now.own && !mine.own) return "";
+        if (lastTick(mine, now)?.checked === false) return "";
+        const other = mine.checked ? now : mine;
+        return !other.off && other.amount !== base.amount ? other.amount : "";
+      };
+      COLLS = ["shopping", "recipes"];
+    }
+  });
+
   // brooks/brooks-icons.js
   var init_brooks_icons = __esm({
     "brooks/brooks-icons.js"() {
@@ -2465,7 +2710,20 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   function lineToIng(line2, old = []) {
     const clean = String(line2 || "").replace(/^[-•*]\s*/, "").trim();
     if (!clean) return null;
+    const same3 = old.find((o) => ingToLine(o) === clean);
+    if (same3) return same3;
     const m = clean.match(lineRe);
+    if (m?.[1] && m[2] && !m[3].trim()) {
+      m[3] = m[2];
+      m[2] = "";
+    }
+    if (m && !m[2]) {
+      const o = old.find((x) => x.unit && m[3].toLowerCase().startsWith(`${x.unit.toLowerCase()} `));
+      if (o) {
+        m[2] = o.unit;
+        m[3] = m[3].slice(o.unit.length + 1);
+      }
+    }
     if (!m || !m[3].trim()) return { qty: null, unit: "", name: clean, note: "", aisle: guessAisle(clean) };
     const [, qty, unit, rest] = m;
     const [name, ...note] = rest.split(",");
@@ -2541,7 +2799,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         return Math.max(0.25, Math.floor(n) + near);
       };
       toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
-      UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
+      UNITS = `${Object.entries(PAIRS).flat().join("|")}|g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz`;
       lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
       fracVal = (s) => {
         if (!s) return null;
@@ -5641,6 +5899,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
       tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean)
     });
+    let from = { ingredients: r.ingredients, steps: r.steps };
     let first = !fresh;
     let busy = Promise.resolve();
     const save2 = () => busy = busy.then(saveNow);
@@ -5649,9 +5908,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       s.saved.textContent = "Bewaren\u2026";
       const sent = mine(), all = collect(), json2 = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
       const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json2 && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
+      const mineNow = { ingredients: all.ingredients, steps: all.steps };
+      for (const k of ["ingredients", "steps"]) if (json2[k] && live) json2[k] = mergeLines(from[k], all[k], live[k]);
       try {
         const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json2, keep: first || crossed } });
         first = false;
+        from = mineNow;
         Object.assign(r, u);
         replaceRecipe(r);
         memory.delete(r.id);
@@ -5715,6 +5977,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       init_flags();
       init_moments();
       init_cook();
+      init_outbox();
       init_owed();
       servingsWord = (r, n) => r.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
       qtyText = (i, f = 1) => i.qty ? amountText(f === 1 ? i.qty : spoonable(i.qty * f, i.unit), i.unit) : i.unit;
@@ -5722,8 +5985,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       memory = /* @__PURE__ */ new Map();
       MEM = "rb_mem";
       try {
-        const kept2 = JSON.parse(localStorage.getItem(MEM) || "{}");
-        if (Date.now() - kept2.at < 432e5) for (const [id, v] of Object.entries(kept2.of)) memory.set(id, { n: v.n, have: new Set(v.have) });
+        const kept3 = JSON.parse(localStorage.getItem(MEM) || "{}");
+        if (Date.now() - kept3.at < 432e5) for (const [id, v] of Object.entries(kept3.of)) memory.set(id, { n: v.n, have: new Set(v.have) });
       } catch {
       }
       keepMemory = () => {
@@ -6228,7 +6491,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const pick = own.length ? own[Math.floor(Math.random() * own.length)] : null;
     return [
       "Ik wil vanavond pasta maken voor 2",
-      pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
+      pick ? `${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
       "Wat kan ik maken met wat ik in huis heb?",
       "Iets Thais dat binnen 30 minuten klaar is"
     ];
@@ -6505,7 +6768,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       acts.className = "answer-acts";
       const names = (r) => r.ingredients.map((i) => i.name.toLowerCase()).join("|");
       let saved = state.recipes.find((r) => r.id === d.saved) || d.recipe && state.recipes.find((r) => r.title.toLowerCase() === d.recipe.title.toLowerCase() && names(r) === names(d.recipe)) || null;
-      let kept2 = null;
+      let kept3 = null;
       const save2 = async () => {
         if (saved) return saved;
         saved = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
@@ -6518,7 +6781,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const b = document.createElement("button");
         b.className = "btn btn-primary btn-sm";
         b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
-        b.onclick = () => saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept2?.(), save2);
+        b.onclick = () => saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept3?.(), save2);
         acts.append(b);
       } else if (d.shopping?.length) {
         const b = document.createElement("button");
@@ -6543,7 +6806,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) {
         const b = document.createElement("button");
         b.className = "btn btn-accent btn-sm";
-        kept2 = () => {
+        kept3 = () => {
           b.innerHTML = `${icon("check")}Bekijk recept`;
           b.disabled = false;
           b.onclick = () => go(`#/recept/${saved.id}`);
@@ -6553,13 +6816,13 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           b.disabled = true;
           try {
             await save2();
-            kept2();
+            kept3();
           } catch (ex) {
             toast(ex.message);
             b.disabled = false;
           }
         };
-        if (saved) kept2();
+        if (saved) kept3();
         acts.append(b);
       }
       card.append(acts);
@@ -7082,213 +7345,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
 
   // public/js/hosted.js
   init_logo();
-
-  // public/js/outbox.js
-  var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  var rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
-  var CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
-  var lastTick = (mine, now) => Number(mine.tick || 0) === Number(now.tick || 0) ? null : Number(mine.tick || 0) > Number(now.tick || 0) ? mine : now;
-  var alsoWanted = (base, mine, now) => {
-    if (!base || base.checked || !mine.checked === !now.checked || now.recipe && !now.own && !mine.own) return "";
-    if (lastTick(mine, now)?.checked === false) return "";
-    const other = mine.checked ? now : mine;
-    return !other.off && other.amount !== base.amount ? other.amount : "";
-  };
-  function mergeFor(base, mine, now) {
-    const skip = (l) => l?.skip || [], newest = Number(now.at || 0) > Number(mine.at || 0) ? now : mine;
-    if (same(mine, base)) return now;
-    return { ...newest, skip: [.../* @__PURE__ */ new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
-  }
-  function mergeLate(base, mine, now, touched = []) {
-    const later2 = Number(now.at) > Number(mine.at);
-    const tick2 = lastTick(mine, now), basket = tick2 ? { checked: !!tick2.checked, tick: tick2.tick } : {};
-    if (!base && later2) return { ...now, ...basket };
-    const out = { ...now };
-    for (const k of Object.keys(mine)) {
-      const b = base?.[k], m = mine[k], n = now[k];
-      if (k === "list" && m && n) {
-        out.list = mergeFor(b, m, n);
-        continue;
-      }
-      if (same(m, b) && !touched.includes(k) || later2 && !same(n, b)) continue;
-      if (rows(n) && Array.isArray(m)) {
-        const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
-        out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
-      } else out[k] = m;
-    }
-    if (mine.off || now.off) {
-      const last = later2 ? now : mine;
-      out.off = !!last.off;
-      out.gone = !!last.gone;
-    }
-    Object.assign(out, basket);
-    if (!("steps" in now) && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
-    if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
-    return out;
-  }
-  var COLLS = ["shopping", "recipes"];
-  function outbox({ call, store: store2, key, online = () => navigator.onLine, refused = () => {
-  }, crossed = () => {
-  } }) {
-    let memory2 = {}, stuck = false, both = false, wanted = [], busy = null, count = 0, seq = 0;
-    const seen = {};
-    const load = () => {
-      try {
-        return JSON.parse(store2.getItem(key) || "null") || memory2;
-      } catch {
-        return memory2;
-      }
-    };
-    const save2 = (q) => {
-      memory2 = q;
-      try {
-        if (Object.keys(q).length) store2.setItem(key, JSON.stringify(q));
-        else store2.removeItem(key);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const edit = (fn) => {
-      const q = load();
-      fn(q);
-      return save2(q);
-    };
-    const away = (e) => e?.code === "offline" || e?.status === 401 || e?.status === 429;
-    async function send(at2) {
-      const op = load()[at2];
-      if (!op) return;
-      const { coll, id } = op, ms = coll === "shopping" ? 8e3 : 2e4;
-      if (op.op === "del") await call({ op: "del", coll, id }, ms);
-      else {
-        let data = op.data;
-        if (op.late || op.base || coll === "shopping") {
-          const now = (await call({ op: "get", coll, id }, ms)).data;
-          if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
-          const more = coll === "shopping" && now ? alsoWanted(op.base, op.data, now) : "";
-          if (more) wanted.push({ id, amount: more });
-          if (now) data = mergeLate(op.base, op.data, now, op.touched);
-          else if (op.base) data = null;
-        }
-        if (data) await call({ op: "set", coll, id, data }, ms);
-      }
-      seq++;
-      await onSent?.(coll);
-      edit((q) => {
-        if (q[at2]?.n === op.n) delete q[at2];
-        else if (q[at2]) q[at2].base = op.data ?? null;
-      });
-    }
-    let onSent = null;
-    if (Object.keys(load()).length) edit((q) => {
-      for (const op of Object.values(q)) op.late = true;
-    });
-    function flush() {
-      return busy ||= (async () => {
-        const tried = /* @__PURE__ */ new Set();
-        for (; ; ) {
-          const at2 = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0];
-          if (!at2) {
-            stuck = false;
-            if (both) {
-              const w = wanted;
-              both = false;
-              wanted = [];
-              crossed(w);
-            }
-            return;
-          }
-          tried.add(at2[0] + at2[1].n);
-          try {
-            await send(at2[0]);
-          } catch (e) {
-            edit((q) => {
-              for (const op of Object.values(q)) op.late = true;
-            });
-            if (away(e)) {
-              stuck = true;
-              return;
-            }
-            if (e?.status < 500) {
-              edit((q) => {
-                if (q[at2[0]]?.n === at2[1].n) delete q[at2[0]];
-              });
-              seq++;
-              refused(at2[1].coll);
-            }
-          }
-        }
-      })().finally(() => {
-        busy = null;
-      });
-    }
-    async function write2(op, coll, id, data) {
-      const at2 = `${coll}/${id}`, n = `${Date.now()}`.padStart(15, "0") + String(count = (count + 1) % 1e6).padStart(6, "0");
-      const base = seen[coll]?.get(id) ?? null, off = stuck || !online();
-      const touched = base && data ? Object.keys(data).filter((k) => !same(data[k], base[k])) : [];
-      const kept2 = edit((q) => {
-        const had = q[at2];
-        q[at2] = { op, coll, id, data, n, touched: [.../* @__PURE__ */ new Set([...had?.touched || [], ...touched])], base: had ? had.base : base, late: off || !!had?.late };
-      });
-      if (data) (seen[coll] ||= /* @__PURE__ */ new Map()).set(id, data);
-      else seen[coll]?.delete(id);
-      if (off) {
-        if (!kept2) throw Object.assign(new Error("Geen verbinding."), { code: "offline" });
-        if (online()) flush();
-        return;
-      }
-      if (coll === "shopping" && kept2) {
-        flush();
-        return;
-      }
-      try {
-        await send(at2);
-        if (both) flush();
-      } catch (e) {
-        if (away(e) && kept2) {
-          stuck = true;
-          edit((q) => {
-            if (q[at2]) q[at2].late = true;
-          });
-          return;
-        }
-        edit((q) => {
-          if (q[at2]?.n === n) delete q[at2];
-        });
-        if (base) seen[coll].set(id, base);
-        else seen[coll]?.delete(id);
-        throw e;
-      }
-    }
-    return {
-      handles: (coll) => COLLS.includes(coll),
-      set: (coll, id, data) => write2("set", coll, id, data),
-      del: (coll, id) => write2("del", coll, id, null),
-      /** The server's rows with what still waits here on top. */
-      over(coll, docs) {
-        const m = new Map(docs.map((d) => [d.id, d.data]));
-        for (const op of Object.values(load())) if (op.coll === coll) {
-          if (op.op === "del") m.delete(op.id);
-          else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id), op.touched));
-          else if (!op.base || !op.late) m.set(op.id, op.data);
-        }
-        seen[coll] = m;
-        return [...m].map(([id, data]) => ({ id, data }));
-      },
-      shown: (coll) => [...seen[coll] || []].map(([id, data]) => ({ id, data })),
-      waiting: () => Object.keys(load()).length,
-      get seq() {
-        return seq;
-      },
-      set onSent(fn) {
-        onSent = fn;
-      },
-      flush,
-      forget: () => save2({})
-    };
-  }
-
-  // public/js/hosted.js
+  init_outbox();
   var rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   var json = { "content-type": "application/json" };
   async function fail(res, path = "") {
@@ -7321,7 +7378,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
     } catch {
     }
   };
-  var kept = async (name) => {
+  var kept2 = async (name) => {
     try {
       return await (await (await caches.open(DATA)).match(at(name)))?.json() ?? null;
     } catch {
@@ -7369,7 +7426,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           const own = (docs) => out.handles(coll) ? out.over(coll, docs) : docs;
           const fromHere = async () => {
             if (shown2) return true;
-            const docs = await kept(coll);
+            const docs = await kept2(coll);
             if (!docs || shown2) return shown2;
             shown2 = true;
             cb(snap(own(docs), true));
@@ -7630,7 +7687,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         me2 = await (await fetch("/api/me", { credentials: "same-origin", ...limit(8e3) })).json();
         break;
       } catch {
-        me2 = await kept("me");
+        me2 = await kept2("me");
         if (me2) break;
         document.getElementById("app").innerHTML = `<div class="gate"><div class="empty-state"><img class="gate-logo" alt="" src="${LOGO_URL}"><h1 class="empty-title">Geen verbinding</h1><p class="empty-line">Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary empty-action" id="retry">Probeer opnieuw</button></div></div>`;
         await new Promise((ok) => {

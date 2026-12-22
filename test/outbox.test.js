@@ -1,7 +1,7 @@
 // Without a line everything still works: it waits here, goes out once, and never undoes what the other person did meanwhile.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { outbox, mergeLate } from "../public/js/outbox.js";
+import { outbox, mergeLines, mergeLate } from "../public/js/outbox.js";
 
 function world() {
   const db = { shopping: {}, recipes: {} }, disk = new Map(), w = { db, up: true, loseAnswer: false, calls: 0 };
@@ -53,8 +53,8 @@ test("the newest change of the same thing wins, also when the older one arrives 
   assert.equal(mergeLate(base, { ...base, amount: "1", at: 9 }, { ...base, amount: "2", at: 5 }).amount, "1");
 });
 test("you both rewrote the steps: yours shows, theirs is the previous version", () => {
-  const out = mergeLate({ title: "Soep", steps: ["a"], prev: null }, { title: "Soep", steps: ["a", "b"], prev: { title: "Soep", steps: ["a"] } }, { title: "Soep", steps: ["c"], prev: null });
-  assert.deepEqual(out.steps, ["a", "b"]); assert.deepEqual(out.prev.steps, ["c"]);
+  const out = mergeLate({ title: "Soep", steps: ["a"], prev: null }, { title: "Soep", steps: ["a, kort", "b"], prev: { title: "Soep", steps: ["a"] } }, { title: "Soep", steps: ["c"], prev: null });
+  assert.deepEqual(out.steps, ["c", "a, kort", "b"]); // both rewrote it: nothing is thrown away assert.deepEqual(out.prev.steps, ["c"]);
 });
 test("removed without a line is removed, and a refused row never holds up the rest", async () => {
   const w = world(); w.db.shopping = { a: { name: "ui" } }; const o = w.open(); w.up = false;
@@ -109,4 +109,15 @@ test("in the basket or not: the last tap is right, in both orders", async () => 
   const w = world(); w.db.shopping = { a: { ...row, recipe: "" } }; let heard = []; const o = w.open((x) => (heard = x));
   w.db.shopping.a = { ...row, recipe: "", amount: "700 g", tick: 9, at: 9 }; await o.set("shopping", "a", { ...row, recipe: "", checked: true, tick: 5, at: 5 }); await o.flush();
   assert.equal(w.db.shopping.a.checked, false); assert.deepEqual(heard, []);
+});
+test("two people rewrite the same recipe: every line that only one of them touched stays", () => {
+  const b = ["a", "b", "c", "d"];
+  for (const [m, t, want] of [
+    [["a2", "b", "c", "d"], ["a", "b2", "c", "d"], ["a2", "b2", "c", "d"]], [["a", "b", "c", "d", "x"], ["a", "b", "c", "d", "y"], ["a", "b", "c", "d", "y", "x"]],
+    [["b", "c", "d"], ["a", "b", "c", "d2"], ["b", "c", "d2"]], [["a", "b3", "c", "d"], ["a", "b2", "c", "d"], ["a", "b3", "c", "d"]],
+    [["x", "a", "b", "c", "d"], ["a", "c", "d"], ["x", "a", "c", "d"]], [["a", "n", "b2", "c", "d"], ["a", "b", "c2", "d"], ["a", "c2", "n", "b2", "d"]], [[], b, []],
+  ]) assert.deepEqual(mergeLines(b, m, t), want, JSON.stringify([m, t]));
+  const base = { title: "x", ingredients: [{ name: "ui", qty: 1 }, { name: "prei", qty: 1 }], steps: ["s"] }, two = (n, q) => base.ingredients.map((i) => (i.name === n ? { ...i, qty: q } : i));
+  const out = mergeLate(base, { ...base, ingredients: two("ui", 2) }, { ...base, ingredients: two("prei", 3) });
+  assert.deepEqual(out.ingredients.map((i) => i.qty), [2, 3]);
 });

@@ -17,6 +17,33 @@ function mergeFor(base, mine, now) {
   if (same(mine, base)) return now;
   return { ...newest, skip: [...new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
 }
+/** Which rows of `a` are still there in `b`, in the same order: pairs of places. */
+function kept(a, b) {
+  const n = a.length, m = b.length, t = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = same(a[i], b[j]) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+  const out = new Map();
+  for (let i = 0, j = 0; i < n && j < m;) { if (same(a[i], b[j])) out.set(i++, j++); else if (t[i + 1][j] >= t[i][j + 1]) i++; else j++; }
+  return out;
+}
+/** You both changed the same list of lines (ingredients, steps): each keeps what you wrote. The same line rewritten by both: `mine` stands. */
+export function mergeLines(base, mine, theirs) {
+  if (same(mine, base) || same(mine, theirs)) return theirs;
+  if (same(theirs, base)) return mine;
+  const inMine = kept(base, mine), inTheirs = kept(base, theirs), out = [], has = (l, x) => l.some((y) => same(x, y));
+  let b = 0, m = 0, t = 0;
+  for (let i = 0; i <= base.length; i++) {
+    if (i < base.length && !(inMine.has(i) && inTheirs.has(i))) continue;
+    const mi = i < base.length ? inMine.get(i) : mine.length, ti = i < base.length ? inTheirs.get(i) : theirs.length;
+    const B = base.slice(b, i), M = mine.slice(m, mi), T = theirs.slice(t, ti);
+    if (B.length === M.length && B.length === T.length) out.push(...B.map((x, k) => (same(M[k], x) ? T[k] : M[k]))); // line by line
+    else if (same(M, B)) out.push(...T);
+    else if (same(T, B)) out.push(...M);
+    else out.push(...T.filter((x) => has(M, x) || !has(B, x)), ...M.filter((x) => !has(B, x) && !has(T, x))); // in doubt both lines stay
+    if (i < base.length) out.push(base[i]);
+    b = i + 1; m = mi + 1; t = ti + 1;
+  }
+  return out;
+}
 /** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
 export function mergeLate(base, mine, now, touched = []) {
   const later = Number(now.at) > Number(mine.at); // changed after you did, while yours was still waiting
@@ -25,6 +52,7 @@ export function mergeLate(base, mine, now, touched = []) {
   const out = { ...now };
   for (const k of Object.keys(mine)) {
     const b = base?.[k], m = mine[k], n = now[k];
+    if ((k === "ingredients" || k === "steps") && [b, m, n].every(Array.isArray)) { out[k] = later ? mergeLines(b, n, m) : mergeLines(b, m, n); continue; }
     if (k === "list" && m && n) { out.list = mergeFor(b, m, n); continue; }
     if ((same(m, b) && !touched.includes(k)) || (later && !same(n, b))) continue;
     if (rows(n) && Array.isArray(m)) {

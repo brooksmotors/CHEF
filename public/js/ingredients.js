@@ -31,7 +31,7 @@ export const spoonable = (n, unit = "") => {
 /** In the shop there is no half cucumber: a bare number, grams and millilitres go up to whole ones. "1½ el" stays. */
 export const toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
 
-const UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
+const UNITS = `${Object.entries(PAIRS).flat().join("|")}|g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz`;
 const lineRe = new RegExp(`^([\\d.,/\\s½¼¾⅓⅔]*[\\d½¼¾⅓⅔])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
 
 export const fracVal = (s) => {
@@ -65,7 +65,11 @@ export const ingToLine = (i) =>
 export function lineToIng(line, old = []) {
   const clean = String(line || "").replace(/^[-•*]\s*/, "").trim();
   if (!clean) return null;
+  const same = old.find((o) => ingToLine(o) === clean); // not touched: exactly what it was
+  if (same) return same;
   const m = clean.match(lineRe);
+  if (m?.[1] && m[2] && !m[3].trim()) { m[3] = m[2]; m[2] = ""; } // "4 bollen": that is what it is, not what it comes in
+  if (m && !m[2]) { const o = old.find((x) => x.unit && m[3].toLowerCase().startsWith(`${x.unit.toLowerCase()} `)); if (o) { m[2] = o.unit; m[3] = m[3].slice(o.unit.length + 1); } } // a word this recipe already counts in
   if (!m || !m[3].trim()) return { qty: null, unit: "", name: clean, note: "", aisle: guessAisle(clean) };
   const [, qty, unit, rest] = m;
   const [name, ...note] = rest.split(",");

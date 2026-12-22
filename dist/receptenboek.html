@@ -2456,7 +2456,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return Math.max(0.25, Math.floor(n) + near);
   };
   var toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
-  var UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
+  var UNITS = `${Object.entries(PAIRS).flat().join("|")}|g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz`;
   var lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
   var fracVal = (s) => {
     if (!s) return null;
@@ -2490,7 +2490,20 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   function lineToIng(line2, old = []) {
     const clean = String(line2 || "").replace(/^[-•*]\s*/, "").trim();
     if (!clean) return null;
+    const same3 = old.find((o) => ingToLine(o) === clean);
+    if (same3) return same3;
     const m = clean.match(lineRe);
+    if (m?.[1] && m[2] && !m[3].trim()) {
+      m[3] = m[2];
+      m[2] = "";
+    }
+    if (m && !m[2]) {
+      const o = old.find((x) => x.unit && m[3].toLowerCase().startsWith(`${x.unit.toLowerCase()} `));
+      if (o) {
+        m[2] = o.unit;
+        m[3] = m[3].slice(o.unit.length + 1);
+      }
+    }
     if (!m || !m[3].trim()) return { qty: null, unit: "", name: clean, note: "", aisle: guessAisle(clean) };
     const [, qty, unit, rest] = m;
     const [name, ...note] = rest.split(",");
@@ -4057,10 +4070,10 @@ ${fullRecipe(r)}`,
     if (cookStep() != null) history.back();
   };
   addEventListener("popstate", (e) => {
-    const to = e.state?.chef || HOME, same2 = to === current2;
+    const to = e.state?.chef || HOME, same3 = to === current2;
     current2 = to;
     depth = e.state?.depth || 0;
-    if (same2 && e.state?.cook == null) dispatchEvent(new Event("rb-cook-closed"));
+    if (same3 && e.state?.cook == null) dispatchEvent(new Event("rb-cook-closed"));
     else paint();
   });
   var openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${itemKey(s.name)}`)).size;
@@ -4959,6 +4972,40 @@ ${fullRecipe(r)}`,
     $("[data-next]", root).focus({ preventScroll: true });
   }
 
+  // public/js/outbox.js
+  var same2 = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  function kept(a, b) {
+    const n = a.length, m = b.length, t = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) t[i][j] = same2(a[i], b[j]) ? t[i + 1][j + 1] + 1 : Math.max(t[i + 1][j], t[i][j + 1]);
+    const out = /* @__PURE__ */ new Map();
+    for (let i = 0, j = 0; i < n && j < m; ) {
+      if (same2(a[i], b[j])) out.set(i++, j++);
+      else if (t[i + 1][j] >= t[i][j + 1]) i++;
+      else j++;
+    }
+    return out;
+  }
+  function mergeLines(base, mine, theirs) {
+    if (same2(mine, base) || same2(mine, theirs)) return theirs;
+    if (same2(theirs, base)) return mine;
+    const inMine = kept(base, mine), inTheirs = kept(base, theirs), out = [], has = (l, x) => l.some((y) => same2(x, y));
+    let b = 0, m = 0, t = 0;
+    for (let i = 0; i <= base.length; i++) {
+      if (i < base.length && !(inMine.has(i) && inTheirs.has(i))) continue;
+      const mi = i < base.length ? inMine.get(i) : mine.length, ti = i < base.length ? inTheirs.get(i) : theirs.length;
+      const B = base.slice(b, i), M = mine.slice(m, mi), T = theirs.slice(t, ti);
+      if (B.length === M.length && B.length === T.length) out.push(...B.map((x, k) => same2(M[k], x) ? T[k] : M[k]));
+      else if (same2(M, B)) out.push(...T);
+      else if (same2(T, B)) out.push(...M);
+      else out.push(...T.filter((x) => has(M, x) || !has(B, x)), ...M.filter((x) => !has(B, x) && !has(T, x)));
+      if (i < base.length) out.push(base[i]);
+      b = i + 1;
+      m = mi + 1;
+      t = ti + 1;
+    }
+    return out;
+  }
+
   // public/js/views/recipe.js
   var servingsWord = (r, n) => r.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
   var qtyText = (i, f = 1) => i.qty ? amountText(f === 1 ? i.qty : spoonable(i.qty * f, i.unit), i.unit) : i.unit;
@@ -4966,8 +5013,8 @@ ${fullRecipe(r)}`,
   var memory = /* @__PURE__ */ new Map();
   var MEM = "rb_mem";
   try {
-    const kept = JSON.parse(localStorage.getItem(MEM) || "{}");
-    if (Date.now() - kept.at < 432e5) for (const [id, v] of Object.entries(kept.of)) memory.set(id, { n: v.n, have: new Set(v.have) });
+    const kept2 = JSON.parse(localStorage.getItem(MEM) || "{}");
+    if (Date.now() - kept2.at < 432e5) for (const [id, v] of Object.entries(kept2.of)) memory.set(id, { n: v.n, have: new Set(v.have) });
   } catch {
   }
   var keepMemory = () => {
@@ -5584,6 +5631,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
       tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean)
     });
+    let from = { ingredients: r.ingredients, steps: r.steps };
     let first = !fresh;
     let busy = Promise.resolve();
     const save2 = () => busy = busy.then(saveNow);
@@ -5592,9 +5640,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       s.saved.textContent = "Bewaren\u2026";
       const sent = mine(), all = collect(), json = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
       const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
+      const mineNow = { ingredients: all.ingredients, steps: all.steps };
+      for (const k of ["ingredients", "steps"]) if (json[k] && live) json[k] = mergeLines(from[k], all[k], live[k]);
       try {
         const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } });
         first = false;
+        from = mineNow;
         Object.assign(r, u);
         replaceRecipe(r);
         memory.delete(r.id);
@@ -6083,7 +6134,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const pick = own.length ? own[Math.floor(Math.random() * own.length)] : null;
     return [
       "Ik wil vanavond pasta maken voor 2",
-      pick ? `Onze ${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
+      pick ? `${pick.title} maken voor 4` : "Pisco sour voor 4 personen",
       "Wat kan ik maken met wat ik in huis heb?",
       "Iets Thais dat binnen 30 minuten klaar is"
     ];
@@ -6395,7 +6446,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       acts.className = "answer-acts";
       const names = (r) => r.ingredients.map((i) => i.name.toLowerCase()).join("|");
       let saved = state.recipes.find((r) => r.id === d.saved) || d.recipe && state.recipes.find((r) => r.title.toLowerCase() === d.recipe.title.toLowerCase() && names(r) === names(d.recipe)) || null;
-      let kept = null;
+      let kept2 = null;
       const save2 = async () => {
         if (saved) return saved;
         saved = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
@@ -6408,7 +6459,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const b = document.createElement("button");
         b.className = "btn btn-primary btn-sm";
         b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
-        b.onclick = () => saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept?.(), save2);
+        b.onclick = () => saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept2?.(), save2);
         acts.append(b);
       } else if (d.shopping?.length) {
         const b = document.createElement("button");
@@ -6433,7 +6484,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) {
         const b = document.createElement("button");
         b.className = "btn btn-accent btn-sm";
-        kept = () => {
+        kept2 = () => {
           b.innerHTML = `${icon("check")}Bekijk recept`;
           b.disabled = false;
           b.onclick = () => go(`#/recept/${saved.id}`);
@@ -6443,13 +6494,13 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           b.disabled = true;
           try {
             await save2();
-            kept();
+            kept2();
           } catch (ex) {
             toast(ex.message);
             b.disabled = false;
           }
         };
-        if (saved) kept();
+        if (saved) kept2();
         acts.append(b);
       }
       card.append(acts);
