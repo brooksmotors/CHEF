@@ -186,19 +186,23 @@ const listButtons = (r, label, disabled = false) => othersOnList(r)
   ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
   : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
 /** The list as it was before it was replaced. */
-export async function listBack(was) {
-  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } }); refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
+export async function listBack(was, r, servings) {
+  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } });
+    if (servings && r.list?.servings !== servings) await saveServings(r.id, servings); // the number of people goes back with it
+    refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
   catch (ex) { toast(ex.message); }
 }
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
   const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
-  const was = got || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;
+  const again = state.shopping.some((x) => x.recipe === r.id && x.checked); // something of it is in the basket: asked whole, and that can be taken back
+  const before = r.list?.servings;
+  const was = got || again || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;
   try {
     const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
-    return { ...res, was };
+    return { ...res, was, before, again };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
 }
 /** The one way onto the list, from a recipe and from the chef's answer: how many people, and leave out what you have. */
@@ -225,7 +229,7 @@ export function shopSheet(r, onDone, save) {
       }
       const res = await toList(to, { servings: people, skip: left }, b); if (!res) return;
       m.n = people; s.close(); onDone?.();
-      if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
+      if (res.was) return toast(res.again ? "Opnieuw op de lijst ✓" : "Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was, to, res.again && res.before) });
       const open = res.list.filter((x) => x.recipe === to.id && !x.checked).length;
       toast(open ? `${plural(open, "ding", "dingen")} op de lijst ✓` : "Ligt al in het mandje ✓", { action: "Bekijk", run: () => go("#/boodschappen") });
     }));

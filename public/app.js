@@ -44,7 +44,7 @@ onChange(async (topic) => {
   if (topic === "settings") { state.me.notes = chefNotes(); return; }
   if (topic === "shopping") { state.shopping = await api("/api/shopping"); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); else redrawList(page); }
   if (topic === "recipes") {
-    state.recipes = await api("/api/recipes");
+    [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]); // a new name shows on the list too
     redrawList(page); if (page === "recept") followOpen(); if (page === "boodschappen") redrawShopping?.(); // how many people a dish is for stands on the list too
   }
 });

@@ -168,7 +168,7 @@ export function mergeAmounts(have, add) {
   return have ? `${have} + ${add}` : add;
 }
 // `gone`: bought and tidied away. Not shown, but remembered until the list is done: more people then only ask for the rest.
-const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
 const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"]; // `into`: made into one row with that one
 // `off`: taken off by hand. Remembered for a day, so a phone without a line can tell what came last.
 const onList = () => [...shopping.values()].filter((s) => !s.off);
@@ -608,10 +608,10 @@ export async function api(path, opts = {}) {
     const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
     // Only the servings changed on a recipe that is on the list: remember and follow, do not start a new list.
     const there = onList().some((s) => s.recipe === r.id);
-    // All of this dish is in the basket and you ask for it again: that was the last time, so it is asked whole.
-    const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.length > 0 && old.every((s) => s.checked);
+    // Something of this dish is in the basket and you ask for it again: that was the last time, so it is asked whole.
+    const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
     if (again) for (const s of old) await takeOff(s);
-    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || (body.add && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
+    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || (body.add && !again && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
     if (body.sync) { if (there) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
     // "add": next to the other dishes (this dish's old rows go); otherwise this dish replaces the list.
     // Already on it: what lies in the basket stays there. What was tidied away was another time, so that is asked again.

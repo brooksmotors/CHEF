@@ -3546,9 +3546,9 @@ ${fullRecipe(r)}`,
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
       const there = onList().some((s) => s.recipe === r.id);
-      const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.length > 0 && old.every((s) => s.checked);
+      const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
       if (again) for (const s of old) await takeOff(s);
-      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || body.add && shoppingList().some((s) => s.recipe === r.id)) && r.list?.since ? r.list.since : sqlNow() } });
+      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || body.add && !again && shoppingList().some((s) => s.recipe === r.id)) && r.list?.since ? r.list.since : sqlNow() } });
       if (body.sync) {
         if (there) await syncList(u);
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
@@ -3844,7 +3844,7 @@ ${fullRecipe(r)}`,
         const m = String(s || "").trim().match(/^([\d.,/\s½¼¾⅓⅔]*[\d½¼¾⅓⅔])\s*(.*)$/);
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
-      shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+      shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
       SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"];
       onList = () => [...shopping.values()].filter((s) => !s.off);
       takeOff = async (s) => {
@@ -5594,10 +5594,11 @@ Bereiding:
 ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     navigator.clipboard.writeText(text).then(() => toast("Recept gekopieerd, plak het waar je wilt \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
   }
-  async function listBack(was) {
+  async function listBack(was, r, servings) {
     try {
       await api("/api/shopping?all=1", { method: "DELETE" });
       state.shopping = await api("/api/shopping", { json: { restore: was } });
+      if (servings && r.list?.servings !== servings) await saveServings(r.id, servings);
       refreshBadge();
       if (currentHash() === "#/boodschappen") go("#/boodschappen");
     } catch (ex) {
@@ -5608,13 +5609,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const all = $$("[data-to]", btn.parentElement);
     all.forEach((b) => b.disabled = true);
     const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked);
-    const was = got || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
+    const again = state.shopping.some((x) => x.recipe === r.id && x.checked);
+    const before = r.list?.servings;
+    const was = got || again || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
       const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, add: btn.dataset.to === "add" || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();
-      return { ...res, was };
+      return { ...res, was, before, again };
     } catch (ex) {
       toast(ex.message);
       all.forEach((b) => b.disabled = false);
@@ -5667,7 +5670,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         m.n = people;
         s.close();
         onDone?.();
-        if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
+        if (res.was) return toast(res.again ? "Opnieuw op de lijst \u2713" : "Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was, to, res.again && res.before) });
         const open2 = res.list.filter((x) => x.recipe === to.id && !x.checked).length;
         toast(open2 ? `${plural(open2, "ding", "dingen")} op de lijst \u2713` : "Ligt al in het mandje \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
       });
@@ -7342,7 +7345,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           else redrawList(page);
         }
         if (topic === "recipes") {
-          state.recipes = await api("/api/recipes");
+          [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]);
           redrawList(page);
           if (page === "recept") followOpen();
           if (page === "boodschappen") redrawShopping?.();
