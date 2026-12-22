@@ -134,7 +134,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   let had = "";
   const drawTimers = () => {
     $$(".cook-timers", root).forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "btn cook-go", on: "btn-primary", off: "btn-accent" }));
-    const now = $(".is-now .cook-timers", root)?.dataset.sig || ""; if (now !== had) { had = now; fit(); } // only when one starts or stops: this runs twice a second
+    const now = $(".is-now .cook-timers", root)?.dataset.sig || ""; if (now !== had) { had = now; fit(); $(".is-now .cook-timers", root)?.scrollTo({ left: 0 }); } // only when one starts or stops: this runs twice a second
   };
   const unwatch = onTimers(drawTimers);
 

@@ -22,7 +22,7 @@ export function stepTimers(box, r, i, { look, on, off }) {
   if (box.dataset.sig !== sig) {
     box.dataset.sig = sig;
     box.innerHTML = all.map((t, k) => t.run
-      ? `<span class="${look} ${on} timer-run${t.run.hold ? " is-held" : ""}"${on ? "" : ' aria-pressed="true"'}>${holdButton(t.run, `data-hold="${k}"`)}<button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
+      ? `<span class="${look} ${on} timer-run${t.run.hold ? " is-held" : t.left <= 0 ? " is-done" : ""}"${on ? "" : ' aria-pressed="true"'}>${holdButton(t.run, `data-hold="${k}"`)}${all.length > 1 ? `<span class="timer-name">${esc(t.label)}</span>` : ""}<button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
       : `<button class="${look} ${off}" data-k="${k}" aria-label="Timer ${esc(t.label)}">${icon("timer")}<span>${all.length > 2 ? "" : "Timer "}${esc(t.label)}</span></button>`).join("");
     box.querySelectorAll("[data-hold]").forEach((b) => (b.onclick = () => holdTimer(all[Number(b.dataset.hold)].key)));
     box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
