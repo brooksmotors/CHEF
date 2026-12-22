@@ -1,9 +1,9 @@
 {
-  "appCommit": "495fd95a63d3fcd059ecd412a0e28c50c9c52e5e",
-  "generatedAt": "2026-12-20T23:48:02Z",
+  "appCommit": "cd8d6f3e9b4082dd003bff746fafc1927b688c2c",
+  "generatedAt": "2026-12-21T07:54:16Z",
   "files": {
-    "brooks/brooks-measures.css": "49c8dbe35b065d0873657360f855d8c539e0d8ecf97f9a38c8759106bf408bec",
-    "brooks/brooks-kit.css": "01a46a0c66d02bb36717a620fa8b16b5e5a19dc6d570794e7f602631b72f72c9",
+    "brooks/brooks-measures.css": "187e0d4541a6da8643433897a7e055bc9f56aeaac7f585849888e279d19433c3",
+    "brooks/brooks-kit.css": "10e034d237f249e5f55ec6fb97bb3eb49fbcd2391c65b852b18b03b97caa9cc1",
     ".claude/skills/brooks-apple/SKILL.md": "6cc00d94b03d0be0c9ab3bb1b5684fc596471613ce92cacc3887f1683ed42846",
     ".claude/skills/emil-animate/SKILL.md": "88c46ba45e6cdca328ea2b9f0a0c5ecba2bffb3e3b52ce63e30d23cfb3def1cc",
     ".claude/skills/emil-animation-performance/SKILL.md": "c2e868346bd1b216d23cc6228f844aebb9b61c10877cabbdeb2dd41c620b8bc6",
