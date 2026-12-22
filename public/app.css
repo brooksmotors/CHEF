@@ -241,6 +241,7 @@ h1, h2, h3, p { margin: 0; }
 .step-timers { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .step-timers:not(:empty) { margin-top: var(--sp-10); }
 .log { align-items: flex-start; }
+.log .plain-btn { padding: 0; width: auto; }
 .log-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .log-note { margin-top: var(--sp-2); white-space: pre-wrap; }
 .log-photo { width: min(100%, var(--container-popover, 21.25rem)); margin-top: var(--sp-8); border-radius: var(--radius-field, 10px); }

@@ -173,6 +173,7 @@ function bubble(m, animate = true) {
     const acts = document.createElement("div"); acts.className = "answer-acts";
     // A recipe (also from a photo): save it, then the same sheet as on the recipe itself.
     let saved = state.recipes.find((r) => r.id === d.saved) || null; // also after a reload: never a second copy
+    let kept = null;
     const save = async () => {
       if (saved) return saved;
       saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })); d.saved = saved.id;
@@ -181,11 +182,8 @@ function bubble(m, animate = true) {
     };
     if (d.recipe?.ingredients?.length) {
       const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
-      b.onclick = async () => {
-        b.disabled = true;
-        try { shopSheet(await save()); } catch (ex) { toast(ex.message); }
-        b.disabled = false;
-      };
+      // Annuleer keeps nothing: the recipe only goes into the book together with the list.
+      b.onclick = () => (saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept?.(), save));
       acts.append(b);
     } else if (d.shopping?.length) {
       const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
@@ -197,7 +195,7 @@ function bubble(m, animate = true) {
       acts.append(b);
     }
     if (d.recipe) {
-      const b = document.createElement("button"); b.className = "btn btn-accent btn-sm"; const kept = () => { b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${saved.id}`); };
+      const b = document.createElement("button"); b.className = "btn btn-accent btn-sm"; kept = () => { b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${saved.id}`); };
       b.innerHTML = `${icon("book")}Bewaar recept`;
       b.onclick = async () => {
         b.disabled = true;

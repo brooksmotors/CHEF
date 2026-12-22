@@ -89,10 +89,11 @@ export async function renderRecipe(id) {
   const drawLog = () => {
     const log = r.log || [];
     $("#log").innerHTML = log.length
-      ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
+      ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${l.id}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</button>
           <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>`
       : "";
     $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
+    $$("[data-editlog]").forEach((b) => (b.onclick = () => cookedSheet(r, update, log.find((l) => l.id === b.dataset.editlog))));
     $$("[data-dellog]").forEach((b) => (b.onclick = () => confirmDanger({ title: "Uit het kooklog halen?", text: "De sterren, notitie en foto van deze keer verdwijnen.", action: "Haal weg",
       onConfirm: async () => { try { update(await api(`/api/cooked/${b.dataset.dellog}`, { method: "DELETE" })); } catch (ex) { toast(ex.message); } } })));
   };
@@ -178,8 +179,8 @@ async function toList(r, json, btn) {
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
 }
 /** The one way onto the list, from a recipe and from the chef's answer: how many people, and leave out what you have. */
-export function shopSheet(r, onDone) {
-  const m = mem(r);
+export function shopSheet(r, onDone, save) {
+  const m = save ? { n: r.servings, have: new Set() } : mem(r); // `save`: not in the book yet, only when you really put it on the list
   let people = m.n;
   const skip = new Set(m.have);
   const body = document.createElement("div");
@@ -193,7 +194,13 @@ export function shopSheet(r, onDone) {
     bindStepper(body, (d) => { people = Math.max(1, Math.min(100, people + d)); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; });
     $$(".pick", body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); skip.has(i) ? skip.delete(i) : skip.add(i); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; }));
     $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
-      const res = await toList(r, { servings: people, skip: [...skip] }, b); if (!res) return;
+      let to = r, left = [...skip];
+      if (save) {
+        b.disabled = true;
+        try { to = await save(); } catch (ex) { toast(ex.message); b.disabled = false; return; }
+        const names = new Set(left.map((i) => r.ingredients[i].name)); left = to.ingredients.flatMap((x, i) => (names.has(x.name) ? [i] : []));
+      }
+      const res = await toList(to, { servings: people, skip: left }, b); if (!res) return;
       m.n = people; s.close(); onDone?.(); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
     }));
   };
@@ -239,14 +246,15 @@ function variantSheet(r) {
 }
 
 // ---------- cooking log: how was it, what next time ----------
-export function cookedSheet(r, onSaved) {
-  let rating = 0;
+/** `entry`: change a time you cooked it, instead of adding one. */
+export function cookedSheet(r, onSaved, entry = null) {
+  let rating = entry?.rating || 0;
   const body = document.createElement("div");
   body.innerHTML = `<div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
-    <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
-    <div class="chip-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken">${esc(entry?.note || "")}</textarea></label>
+    <div class="chip-row"${entry ? " hidden" : ""}><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
-    <button class="btn btn-primary wide" data-save>${icon("check")}Zet in kooklog</button>`;
+    <button class="btn btn-primary wide" data-save>${icon("check")}${entry ? "Bewaar" : "Zet in kooklog"}</button>`;
   const s = openSheet({ title: "Hoe was het?", body });
   let photo = null;
   const picked = $(".picked", body);
@@ -255,12 +263,16 @@ export function cookedSheet(r, onSaved) {
     if (photo) { picked.innerHTML = `<img alt=""><span>${esc(photo.name)}</span><button class="round-btn round-plain" type="button" aria-label="Haal foto weg">${icon("x")}</button>`; $("img", picked).src = URL.createObjectURL(photo); $("button", picked).onclick = () => { photo = null; picked.hidden = true; }; }
   };
   const stars = $$("[data-s]", body);
-  stars.forEach((b) => (b.onclick = () => {
-    rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s); haptic();
-    stars.forEach((x) => { const on = Number(x.dataset.s) <= rating; x.classList.toggle("on", on); x.setAttribute("aria-checked", Number(x.dataset.s) === rating); });
-  }));
+  const light = () => stars.forEach((x) => { const on = Number(x.dataset.s) <= rating; x.classList.toggle("on", on); x.setAttribute("aria-checked", Number(x.dataset.s) === rating); });
+  stars.forEach((b) => (b.onclick = () => { rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s); haptic(); light(); }));
+  light();
   $("[data-save]", body).onclick = async (e) => {
     e.currentTarget.disabled = true;
+    if (entry) {
+      try { const u = await api(`/api/cooked/${entry.id}`, { method: "PATCH", json: { rating, note: $("textarea", body).value } }); s.close(); onSaved(u); }
+      catch (ex) { toast(ex.message); $("[data-save]", body).disabled = false; }
+      return;
+    }
     try { const fd = new FormData(); fd.append("rating", rating); fd.append("note", $("textarea", body).value);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
       const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); s.close(); onSaved(u); }

@@ -30,6 +30,11 @@ export function splitItem(v) {
   return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: v.trim() };
 }
 
+// The list you emptied last, on this device: it can come back until you start a new one.
+const WAS = "rb_was";
+const lastList = () => { try { const w = JSON.parse(localStorage.getItem(WAS) || "null"); return w && Date.now() - w.at < 86_400_000 ? w.items : null; } catch { return null; } };
+const keepLast = (items) => { try { if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items })); else localStorage.removeItem(WAS); } catch { /* private mode */ } };
+
 export function renderShopping() {
   const order = state.me.aisles;
   shell("boodschappen", `<div id="progress"></div>
@@ -73,24 +78,31 @@ export function renderShopping() {
       bindStepper(el, step);
     }
     $("#items").innerHTML =
-      (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") +
+      (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") +
       (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
       (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
     refreshBadge();
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
+    $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
     $("[data-finish]")?.addEventListener("click", finish);
-    $("[data-clear]")?.addEventListener("click", async () => { try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } });
+    $("[data-clear]")?.addEventListener("click", async () => {
+      const gone = state.shopping.filter((s) => s.checked);
+      try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
+      toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
+    });
     $$(".swipe").forEach(wire);
   };
 
+  const putBack = async (items) => { try { state.shopping = await api("/api/shopping", { json: { restore: items } }); keepLast(null); draw(); } catch (ex) { toast(ex.message); } };
+
   // Shopping done: the list is finished and empty for next time.
   const finish = async () => {
-    const was = [...state.shopping];
+    const was = [...state.shopping]; keepLast(was);
     try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
     const left = groupItems(was).filter((s) => !s.checked).length;
-    toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan ✓", { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { restore: was } }); draw(); } catch (ex) { toast(ex.message); } } });
+    toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan ✓", { action: "Zet terug", run: () => putBack(was) });
   };
 
   const remove = async (g) => {
@@ -167,7 +179,7 @@ export function renderShopping() {
       navigator.clipboard.writeText(listText()).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
     } },
     { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmDanger({ title: "Hele lijst wissen?", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
-      onConfirm: async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
+      onConfirm: async () => { keepLast([...state.shopping]); try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
   ]));
   draw();
   return draw;

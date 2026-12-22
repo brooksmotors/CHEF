@@ -452,6 +452,10 @@ export async function api(path, opts = {}) {
   if ((x = m(/^\/api\/cooked\/([^/]+)$/))) {
     const r = [...recipes.values()].find((y) => y.log.some((l) => l.id === x[1]));
     if (!r) throw fail("Niet gevonden.", 404);
+    if (method === "PATCH") {
+      const rating = parseInt(body.rating, 10), note = String(body.note ?? "").trim().slice(0, 1000);
+      return saveRecipe(r.id, { ...docOf(r), log: r.log.map((l) => (l.id === x[1] ? { ...l, rating: rating >= 1 && rating <= 5 ? rating : null, note } : l)) });
+    }
     if (r.log.find((l) => l.id === x[1])?.photo) store.del("logphotos", x[1]).catch(() => {});
     return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
   }

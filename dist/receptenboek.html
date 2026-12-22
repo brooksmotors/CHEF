@@ -1818,6 +1818,7 @@ h1, h2, h3, p { margin: 0; }
 .step-timers { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
 .step-timers:not(:empty) { margin-top: var(--sp-10); }
 .log { align-items: flex-start; }
+.log .plain-btn { padding: 0; width: auto; }
 .log-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .log-note { margin-top: var(--sp-2); white-space: pre-wrap; }
 .log-photo { width: min(100%, var(--container-popover, 21.25rem)); margin-top: var(--sp-8); border-radius: var(--radius-field, 10px); }
@@ -3049,6 +3050,10 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     if (x = m(/^\/api\/cooked\/([^/]+)$/)) {
       const r = [...recipes.values()].find((y) => y.log.some((l) => l.id === x[1]));
       if (!r) throw fail("Niet gevonden.", 404);
+      if (method === "PATCH") {
+        const rating = parseInt(body.rating, 10), note = String(body.note ?? "").trim().slice(0, 1e3);
+        return saveRecipe(r.id, { ...docOf(r), log: r.log.map((l) => l.id === x[1] ? { ...l, rating: rating >= 1 && rating <= 5 ? rating : null, note } : l) });
+      }
       if (r.log.find((l) => l.id === x[1])?.photo) store.del("logphotos", x[1]).catch(() => {
       });
       return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
@@ -3614,13 +3619,13 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   var STILL_COOKING = 6 * 36e5;
   var places = {};
   try {
-    places = JSON.parse(sessionStorage.getItem(PLACE) || "{}");
+    places = JSON.parse(localStorage.getItem(PLACE) || "{}");
   } catch {
   }
   var keepPlace = (hash, step) => {
     places[hash] = { step, at: Date.now() };
     try {
-      sessionStorage.setItem(PLACE, JSON.stringify(places));
+      localStorage.setItem(PLACE, JSON.stringify(places));
     } catch {
     }
   };
@@ -4314,7 +4319,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     };
     const drawLog = () => {
       const log = r.log || [];
-      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
+      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${l.id}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</button>
           <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : "";
       $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
         if (url) {
@@ -4323,6 +4328,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         }
       }).catch(() => {
       }));
+      $$("[data-editlog]").forEach((b) => b.onclick = () => cookedSheet(r, update, log.find((l) => l.id === b.dataset.editlog)));
       $$("[data-dellog]").forEach((b) => b.onclick = () => confirmDanger({
         title: "Uit het kooklog halen?",
         text: "De sterren, notitie en foto van deze keer verdwijnen.",
@@ -4479,8 +4485,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       return null;
     }
   }
-  function shopSheet(r, onDone) {
-    const m = mem(r);
+  function shopSheet(r, onDone, save2) {
+    const m = save2 ? { n: r.servings, have: /* @__PURE__ */ new Set() } : mem(r);
     let people = m.n;
     const skip = new Set(m.have);
     const body = document.createElement("div");
@@ -4507,7 +4513,20 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         s.scroller.scrollTop = top;
       });
       $$("[data-to]", body).forEach((b) => b.onclick = async () => {
-        const res = await toList(r, { servings: people, skip: [...skip] }, b);
+        let to = r, left = [...skip];
+        if (save2) {
+          b.disabled = true;
+          try {
+            to = await save2();
+          } catch (ex) {
+            toast(ex.message);
+            b.disabled = false;
+            return;
+          }
+          const names = new Set(left.map((i) => r.ingredients[i].name));
+          left = to.ingredients.flatMap((x, i) => names.has(x.name) ? [i] : []);
+        }
+        const res = await toList(to, { servings: people, skip: left }, b);
         if (!res) return;
         m.n = people;
         s.close();
@@ -4579,14 +4598,14 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     });
   }
-  function cookedSheet(r, onSaved) {
-    let rating = 0;
+  function cookedSheet(r, onSaved, entry = null) {
+    let rating = entry?.rating || 0;
     const body = document.createElement("div");
     body.innerHTML = `<div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
-    <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
-    <div class="chip-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
+    <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken">${esc(entry?.note || "")}</textarea></label>
+    <div class="chip-row"${entry ? " hidden" : ""}><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
-    <button class="btn btn-primary wide" data-save>${icon("check")}Zet in kooklog</button>`;
+    <button class="btn btn-primary wide" data-save>${icon("check")}${entry ? "Bewaar" : "Zet in kooklog"}</button>`;
     const s = openSheet({ title: "Hoe was het?", body });
     let photo = null;
     const picked = $(".picked", body);
@@ -4603,17 +4622,30 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
     const stars = $$("[data-s]", body);
+    const light = () => stars.forEach((x) => {
+      const on = Number(x.dataset.s) <= rating;
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-checked", Number(x.dataset.s) === rating);
+    });
     stars.forEach((b) => b.onclick = () => {
       rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s);
       haptic();
-      stars.forEach((x) => {
-        const on = Number(x.dataset.s) <= rating;
-        x.classList.toggle("on", on);
-        x.setAttribute("aria-checked", Number(x.dataset.s) === rating);
-      });
+      light();
     });
+    light();
     $("[data-save]", body).onclick = async (e) => {
       e.currentTarget.disabled = true;
+      if (entry) {
+        try {
+          const u = await api(`/api/cooked/${entry.id}`, { method: "PATCH", json: { rating, note: $("textarea", body).value } });
+          s.close();
+          onSaved(u);
+        } catch (ex) {
+          toast(ex.message);
+          $("[data-save]", body).disabled = false;
+        }
+        return;
+      }
       try {
         const fd = new FormData();
         fd.append("rating", rating);
@@ -5388,6 +5420,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const acts = document.createElement("div");
       acts.className = "answer-acts";
       let saved = state.recipes.find((r) => r.id === d.saved) || null;
+      let kept = null;
       const save2 = async () => {
         if (saved) return saved;
         saved = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
@@ -5400,15 +5433,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const b = document.createElement("button");
         b.className = "btn btn-primary btn-sm";
         b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
-        b.onclick = async () => {
-          b.disabled = true;
-          try {
-            shopSheet(await save2());
-          } catch (ex) {
-            toast(ex.message);
-          }
-          b.disabled = false;
-        };
+        b.onclick = () => saved ? shopSheet(saved) : shopSheet(d.recipe, () => kept?.(), save2);
         acts.append(b);
       } else if (d.shopping?.length) {
         const b = document.createElement("button");
@@ -5431,7 +5456,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) {
         const b = document.createElement("button");
         b.className = "btn btn-accent btn-sm";
-        const kept = () => {
+        kept = () => {
           b.innerHTML = `${icon("check")}Bekijk recept`;
           b.disabled = false;
           b.onclick = () => go(`#/recept/${saved.id}`);
@@ -5482,6 +5507,22 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const m = v.trim().match(/^([\d.,½¼¾]+(?:\s*(?:g|gr|kg|ml|cl|dl|l|el|tl|stuks?|pak(?:ken)?|blik(?:ken)?|fles(?:sen)?|zak(?:ken)?|bos(?:sen)?|x)(?=\s))?)\s+(.+)$/i);
     return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: v.trim() };
   }
+  var WAS = "rb_was";
+  var lastList = () => {
+    try {
+      const w = JSON.parse(localStorage.getItem(WAS) || "null");
+      return w && Date.now() - w.at < 864e5 ? w.items : null;
+    } catch {
+      return null;
+    }
+  };
+  var keepLast = (items) => {
+    try {
+      if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items }));
+      else localStorage.removeItem(WAS);
+    } catch {
+    }
+  };
   function renderShopping() {
     const order = state.me.aisles;
     shell("boodschappen", `<div id="progress"></div>
@@ -5530,23 +5571,36 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         };
         bindStepper(el, step);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
+      $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
       $("[data-finish]")?.addEventListener("click", finish);
       $("[data-clear]")?.addEventListener("click", async () => {
+        const gone = state.shopping.filter((s) => s.checked);
         try {
           state.shopping = await api("/api/shopping", { method: "DELETE" });
           draw2();
         } catch (ex) {
-          toast(ex.message);
+          return toast(ex.message);
         }
+        toast("Opgeruimd", { action: "Zet terug", run: () => putBack(gone) });
       });
       $$(".swipe").forEach(wire);
     };
+    const putBack = async (items) => {
+      try {
+        state.shopping = await api("/api/shopping", { json: { restore: items } });
+        keepLast(null);
+        draw2();
+      } catch (ex) {
+        toast(ex.message);
+      }
+    };
     const finish = async () => {
       const was = [...state.shopping];
+      keepLast(was);
       try {
         state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
         draw2();
@@ -5554,14 +5608,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         return toast(ex.message);
       }
       const left = groupItems(was).filter((s) => !s.checked).length;
-      toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: async () => {
-        try {
-          state.shopping = await api("/api/shopping", { json: { restore: was } });
-          draw2();
-        } catch (ex) {
-          toast(ex.message);
-        }
-      } });
+      toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: () => putBack(was) });
     };
     const remove = async (g) => {
       const ids = new Set(g.items.map((s) => s.id));
@@ -5689,6 +5736,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.",
         action: "Wis hele lijst",
         onConfirm: async () => {
+          keepLast([...state.shopping]);
           try {
             state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
             draw2();

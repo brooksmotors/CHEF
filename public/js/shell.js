@@ -27,12 +27,12 @@ export const go = (hash, cook = null) => {
 };
 export const back = () => { if (depth > 0 && here()) return history.back(); current = HOME; depth = 0; put("replaceState", { chef: HOME, depth }); paint(); };
 
-// Where you were in each recipe, for as long as this window is open: a look at the ingredients never costs you your step.
+// Where you were in each recipe, also after closing the app: a look at the ingredients never costs you your step.
 // After half a day it is another meal, and you start at the beginning.
 const PLACE = "rb_cook", STILL_COOKING = 6 * 3600_000;
 let places = {};
-try { places = JSON.parse(sessionStorage.getItem(PLACE) || "{}"); } catch { /* start clean */ }
-const keepPlace = (hash, step) => { places[hash] = { step, at: Date.now() }; try { sessionStorage.setItem(PLACE, JSON.stringify(places)); } catch { /* private mode */ } };
+try { places = JSON.parse(localStorage.getItem(PLACE) || "{}"); } catch { /* start clean */ }
+const keepPlace = (hash, step) => { places[hash] = { step, at: Date.now() }; try { localStorage.setItem(PLACE, JSON.stringify(places)); } catch { /* private mode */ } };
 /** The step you left this recipe at; 0 = from the start. */
 export const cookPlace = (hash = current) => { const p = places[hash]; return p && Date.now() - p.at < STILL_COOKING ? p.step : 0; };
 
