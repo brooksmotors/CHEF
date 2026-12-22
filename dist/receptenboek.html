@@ -2029,12 +2029,6 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 (() => {
-  // public/js/logo.js
-  var LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="bgb" cx=".5" cy=".2" r="1"><stop offset="0" stop-color="#3a3a41"/><stop offset=".6" stop-color="#1b1b1e"/><stop offset="1" stop-color="#101012"/></radialGradient><radialGradient id="glowb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".42"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient><linearGradient id="ballb" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffb54a"/><stop offset=".6" stop-color="#ff7a3d"/><stop offset="1" stop-color="#fb4a56"/></linearGradient><linearGradient id="bodyb" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#ff9a3d"/><stop offset="1" stop-color="#f7335a"/></linearGradient><linearGradient id="shadeb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a1228" stop-opacity=".3"/><stop offset="1" stop-color="#8a1228" stop-opacity="0"/></linearGradient><linearGradient id="waveb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f0f11"/><stop offset="1" stop-color="#26262a"/></linearGradient><linearGradient id="sheenb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="shb" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#5c0a1c" flood-opacity=".35"/></filter><clipPath id="cbb"><rect x="170" y="206" width="172" height="130" rx="18"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#bgb)"/><rect width="512" height="512" rx="116" fill="url(#sheenb)"/><circle cx="256" cy="256" r="236" fill="url(#glowb)"/><g transform="translate(0,29)"><rect x="170" y="206" width="172" height="130" rx="18" fill="url(#bodyb)"/><rect x="170" y="206" width="172" height="80" fill="url(#shadeb)" clip-path="url(#cbb)"/><rect x="184" y="263" width="20" height="29" rx="10" fill="#fff"/><rect x="215" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="246" y="245" width="20" height="77" rx="10" fill="#fff"/><rect x="277" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="308" y="263" width="20" height="29" rx="10" fill="#fff"/><g filter="url(#shb)"><circle cx="164" cy="190" r="66" fill="url(#ballb)"/><circle cx="348" cy="190" r="66" fill="url(#ballb)"/><circle cx="256" cy="150" r="86" fill="url(#ballb)"/></g><rect x="170" y="350" width="172" height="42" rx="18" fill="url(#bodyb)"/></g></svg>';
-  var LOGO_URL = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
-  var logoImg = (cls = "") => `<img class="chef-logo ${cls}" src="${LOGO_URL}" alt="" draggable="false">`;
-  var hatImg = () => `<img class="chef-logo" src="data:image/svg+xml,${encodeURIComponent(LOGO_SVG.replace(/<rect width="512"[^>]*>/g, "").replace(/<circle cx="256" cy="256" r="236"[^>]*>/, "").replace('viewBox="0 0 512 512"', 'viewBox="70 70 372 372"'))}" alt="" draggable="false">`;
-
   // brooks/brooks-icons.js
   (function(g) {
     var STROKE = 1.75, ICONS = { "ArrowUp": { "v": "-0.10 -0.00 24 24", "d": "M4.3 12.4l.6-.5 .4-.5 .5-.5 .6-.5 2-2 .5-.4 .5-.5 .6-.5 .5-.5 .5-.4 .5-.5 .5-.4 1.4 1.4 .5.6 2 2 .5.4 3.1 3.1M12 19.8v-1.5l.1-.7v-.7l.1-.7v-4.9l-.1-.7v-4.2l-.1-.7v-1.5", "r": 1.6 }, "Book": { "v": "0.05 0.30 24 24", "d": "M12 4.2v1.5l-.1.7v1.4l-.1.7v5.5l.1.7v4.9l.1.7v1.5M20 19.2l.8-.1 .6-.4 .5-.6 .3-.7v-12.7l-.3-.8-.5-.5-.6-.4-.8-.2h-3.5l-.7.1h-.7l-.7.2-.7.3-1.2.8-.4.5-.4-.2-.5-.5-.6-.4-.6-.3-1.4-.4h-4.2l-.7.1-.7.2-.6.5-.3.6-.2.7v3.5l.1.7v7.7l.1.7 .3.6 .5.5 .7.3h4.9l.7.1 .7.2 .6.3 .6.4 .5.5 .5.3 1-1 .6-.3 .7-.3 .7-.2 .7-.1h4.2v.3", "r": 0.8 }, "Camera": { "v": "-0.10 -0.10 24 24", "d": "M14 4.2l.6.1 .6.3 .4.5 .3.6 .4.6 .6.5 .7.3h2.1l.7.1 .6.2 .5.4 .3.6 .1.7v9.1l-.1.6-.4.6-.6.4-.6.2h-16.2l-.7-.1-.6-.3-.5-.5-.2-.7-.1-.7v-9.2l.3-.7 .5-.5 .7-.4 .7-.1h2.1l.6-.2 .5-.3 .4-.6 .3-.6 .4-.6 .6-.5 .8-.2h4.2v.4M15 13v.7l-.3.7-.4.6-.6.6-.6.3-.8.2h-.6l-.8-.1-.7-.4-.6-.5-.5-.6-.2-.8-.1-.7 .1-.7 .2-.8 .5-.6 .6-.5 .7-.4 .8-.1h.6l.7.2 .7.4 .6.5 .3.7 .3.6v.7h.1", "r": 0 }, "Cart": { "v": "-0.53 -0.01 24 24", "d": "M1.2 2h2.3l.6.4 .4 1.4 .2 1.4 .2.6 .1.7 .2.7 .2 1.4 .2.7 .1.7 .1.6 .2.7 .3 2.1 .2.7 .2 1.4 .1.6 .2.7 .1.7 .5.3 .6.1h1.4l.7.1h2.8l.7.1h3.5l.7.1h.8M3.8 4.8h2.9l.7.1h4.9l.7.1h3.5l.7.1h3.5l.6.1 .5.4v.6l-.3 2.1-.2.7-.1.7-.1.6-.3 2.1-.3.6-.4.4-.6.3-.6.1h-5.6l-.7.1h-7.1M19.8 20l-.1.7-.4.6-.6.4-.7.1-.7-.1-.6-.4-.5-.6-.1-.7 .1-.7 .4-.7 .7-.4 .7-.2 .7.1 .7.5 .5.6 .2.8h-.3M9.9 20l-.1.7-.4.7-.7.5-.7.1-.8-.1-.7-.4-.4-.7-.2-.8 .1-.8 .5-.7 .7-.6 .8-.1 .8.1 .8.5 .4.8 .1.8h-.2", "r": 0.8 }, "Check": { "v": "-0.10 -0.85 24 24", "d": "M20.5 5.3l-2.1 2.1-.4.5-.5.5-.5.6-4 4-.4.5-3 3-.6.5-.6-.4-1-1-.6-.5-1-1-.5-.4-1.5-1.5-.5-.6", "r": -1.6 }, "ChevronLeft": { "v": "0.40 -0.05 24 24", "d": "M15.6 18.5l-.6-.5-.4-.6-5.4-5.4 2.9-2.9 .4-.6 3.1-3.1", "r": 0 }, "ChevronRight": { "v": "-0.25 0.10 24 24", "d": "M8.6 18.7l.5-.6 5.5-5.5 .5-.6-.6-.5-4.5-4.5-.6-.4-.5-.5-.5-.6", "r": 1.6 }, "CirclePlus": { "v": "0.05 -0.10 24 24", "d": "M21.9 12v.7l-.1.6-.1.7-.4 1.4-.3.7-.6 1.2-.4.6-.4.5-.5.6-.5.5-.6.4-.5.4-.6.4-.7.3-.6.3-2.1.6h-.7l-.6.1h-.7l-2.1-.3-.7-.3-.6-.2-.7-.3-.6-.3-.6-.4-.5-.5-.6-.4-.5-.5-.5-.6-.8-1.2-.6-1.2-.2-.7-.3-.7-.3-2.1v-.6l.3-2.1 .2-.7 .3-.7 .2-.7 .4-.6 .3-.6 .5-.6 .4-.5 .5-.6 .6-.4 .5-.5 .6-.4 .7-.3 .6-.3 .7-.3 1.4-.4 1.4-.2h1.4l.7.1 .7.2 .7.1 .7.3 .6.3 .7.3 1.8 1.2 .5.5 .5.6 .4.5 .4.6 .4.7 .3.6 .3.7 .4 1.4 .2 1.4v.7h-.3M7.2 12h.8l.7.1h.8l.7.1h2.2l.7-.1h1.4l.8-.1h1.5M12 7.2v.8l-.1.7v.8l-.1.7v2.2l.1.7v1.4l.1.8v1.5", "r": -1.6 }, "Clock": { "v": "0.10 -0.10 24 24", "d": "M21.8 12v.7l-.1.6-.1.7-.4 1.4-.9 1.8-.4.6-.4.5-.5.6-.5.4-.6.5-.5.4-.6.3-.6.4-.7.2-.6.3-.7.2-1.4.2h-1.3l-.7-.1-.6-.1-.7-.1-.7-.2-.7-.3-1.2-.6-.6-.4-.5-.4-.6-.4-.5-.5-.4-.6-.5-.5-.3-.6-.4-.6-.2-.7-.3-.6-.2-.7-.3-2.1v-1.3l.1-.7 .6-2.1 .6-1.2 .8-1.2 1.5-1.5 .6-.4 .5-.4 .7-.4 .6-.3 .6-.2 1.4-.4 1.4-.2h.7l.6.1h.7l.7.2 .7.1 1.4.6 1.2.6 .6.4 1.5 1.5 .5.6 .4.6 .3.6 .4.6 .2.6 .3.7 .1.7 .2.7v.7l.1.7h-.3M11.9 5.2v1.5l.1.7v2.1l.1.7v1.4l.2.4 .7.3 1.2.6 .7.3 1.2.6 .7.4", "r": -1.6 }, "Close": { "v": "0.00 0.00 24 24", "d": "M18.6 5.4l-1.1 1.1-.6.4-9 9-.4.6-1.5 1.5-.6.5M5.4 5.4l1.1 1.1 .4.6 9 9 .6.4 1.5 1.5 .5.6", "r": -1.6 }, "Copy": { "v": "-0.10 -0.10 24 24", "d": "M10 8.2h10.5l.7.4 .5.5 .2.7v10.6l-.3.7-.5.5-.7.3-.8.1h-9.8l-.7-.2-.7-.5-.4-.7v-1.5l-.1-.7v-8.4l.1-.8 .5-.7 .7-.5 .8-.2v.4M4.8 16.1l-.8-.1-.7-.1-.6-.4-.4-.5-.3-.7v-3.5l-.1-.7v-6.3l.1-.7 .5-.6 .6-.5 .7-.2h9.1l.7.1h.8l.6.3 .6.5 .3.6 .1.7 .1.8", "r": 0.8 }, "Ellipsis": { "v": "0.00 0.00 24 24", "d": "", "p": "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "r": -0.8 }, "Feedback": { "v": "0.10 -0.10 24 24", "d": "M20.8 12v.7l-.1.6-.1.7-.2.7-.3.7-.6 1.2-.4.6-.4.5-1 1-.5.4-1.2.8-.6.2-.7.3-.7.2-.7.1-.6.1h-1.4l-.6-.1-.7-.1-1.4-.4-1.2-.6-1.2-.8-1-1-.8-1.2-.6-1.2-.3-.7-.2-.7-.1-.7-.1-.6v-1.4l.1-.6 .1-.7 .4-1.4 .3-.6 .4-.7 .3-.5 .5-.6 1.5-1.5 .6-.4 .6-.3 .7-.3 .7-.2 .6-.2 .7-.2 .7-.1h1.4l1.4.2 .7.2 .6.3 .7.3 .6.3 1.2.8 1 1 1.2 1.8 .3.6 .6 2.1 .1.7v.7h-.3M9.1 17.8l.2-.8 .2-1.4 .2-.7 .1-.7 .1-.6 .2-.7 .2-1.4 .4-1.4 .3-.6 .3-.7 .3-.6 .4-.7 .4.7 .4.6 .6 1.2 .3.7 .1.7 .2.7 .1.7 .2.7 .1.7 .2.7 .2 1.4 .1.6 .2.8M10.6 10.4h.3l.6.1h.7l.6-.1h.9", "r": -0.8 }, "Heart": { "v": "-0.10 0.55 24 24", "d": "M2.2 9.5v-.7l.1-.7 .2-.6 .3-.6 .4-.6 .4-.5 .5-.5 .6-.4 .6-.3 .6-.2 .7-.2 .7-.1h.7l.7.1 .6.2 .7.3 .6.3 .5.5 .5.4h.8l.5-.5 .5-.4 1.2-.6 .7-.2 1.4-.2 .7.1 .7.2 .6.2 .6.3 .6.4 1 1 .4.6 .3.6 .2.7 .2 1.4v.7l-.2.7-.2.6-.3.7-.4.6-.4.5-.4.6-5.5 5.5-.5.4-1 1-.7.3h-.8l-.6-.3-.6-.4-1-1-.6-.5-.5-.5-.5-.4-2.5-2.5-.5-.4-.5-.5-.5-.6-.5-.5-.8-1.2-.3-.7-.4-1.4v-.7h.4", "r": -1.6 }, "ImageIcon": { "v": "0.25 0.25 24 24", "d": "M5 3h1.4l.7.1h8.4l.7.1h2.8l.7.1 .6.4 .4.6 .1.7v14l-.1.7-.4.6-.6.4-.7.1h-4.2l-.7.1h-9.1l-.7-.1-.7-.5-.4-.6-.1-.7v-9.1l-.1-.7v-4.2l.2-.7 .4-.7 .7-.4 .7-.2M10.8 9l-.1.7-.4.6-.6.5-.7.1-.7-.1-.7-.4-.4-.7-.2-.7 .1-.7 .4-.8 .7-.4 .8-.2 .8.1 .7.5 .6.7 .1.8h-.4M21.5 15.6l-.5-.6-1-1-.5-.4-.5-.5-.6-.5-.5-.5-.5-.4-.6-.2h-.6l-.6.3-.5.4-4 4-.5.4-.5.5-.6.5-1 1-.5.4-1 1-.6.5-.5.4-.5.6", "r": 0.8 }, "Info": { "v": "0.10 -0.10 24 24", "d": "M21.8 12v.7l-.1.6-.1.7-.4 1.4-.9 1.8-.4.6-.4.5-.5.6-.5.4-.6.5-.5.4-.6.4-.6.3-.7.2-.6.3-.7.2-1.4.2h-2l-.6-.1-2.1-.6-.6-.3-.6-.4-.6-.3-.6-.5-.5-.4-.5-.5-.5-.6-.4-.5-.3-.6-.4-.6-.3-.7-.2-.6-.4-1.4-.1-.7v-2l.1-.7 .6-2.1 .6-1.2 .8-1.2 1.5-1.5 .5-.4 1.2-.8 .7-.3 .6-.2 1.4-.4 1.4-.2h1.3l1.4.2 .7.2 .7.3 .7.2 .6.4 .6.3 .6.4 .5.5 .6.5 .5.5 .4.6 .4.5 .4.6 .3.7 .3.6 .4 1.4 .2 1.4v.7h-.3M12 16.5v-.5l.1-.7v-2l-.1-.6v-1.2M12 8h.01", "r": 0.8 }, "LinkIcon": { "v": "0.10 -0.10 24 24", "d": "M9.5 12.4l.5.6 .4.6 .5.4 .6.4 .7.4 .6.2 .7.1 .8.1 .7-.1 .7-.2 .7-.3 .6-.3 .5-.5 .6-.5 .4-.5 2.5-2.5 .4-.6 .3-.7 .2-.6 .2-.7v-.8l-.1-.7-.4-1.4-.4-.6-.4-.5-.5-.5-.6-.4-.7-.4-.6-.2-.7-.2h-1.4l-1.4.4-1.2.8-2.5 2.5M14.6 11.5l-.5-.6-.4-.5-.6-.5-.6-.4-.7-.3-.6-.2-.7-.1h-.8l-.7.1-.7.2-1.2.6-4 4-.4.6-.3.6-.2.7-.1.7v.7l.1.7 .1.6 .3.7 .3.6 1 1 .5.4 .6.3 .7.2 .6.1 .7.1 1.4-.2 1.2-.6 1-.8 1.5-1.5 .5-.6", "r": -0.8 }, "ListIcon": { "v": "0.40 0.10 24 24", "d": "M3 5h.01M3 12h.01M3 19h.01M7.2 5h1.5l.7.1h.7l.6.1h4.8l.7-.1h3.4l.7-.1h1.5M7.2 12h1.5l.7.1h.7l.6.1h4.8l.7-.1h3.4l.7-.1h1.5M7.2 19h1.5l.7.1h.7l.6.1h4.8l.7-.1h3.4l.7-.1h1.5", "r": -0.8 }, "LogOut": { "v": "0.30 -0.10 24 24", "d": "M15.3 17.4l.6-.5 1.5-1.5 .6-.4 1-1 .6-.4 1.6-1.6-5.1-5.1-.6-.5M21.8 12h-.8l-.7-.1h-1.4l-.7-.1h-4.3l-.7.1h-2.8l-.7.1h-1.5M9.8 20.9h-.8l-.7.1h-3.5l-.7-.2-.6-.4-.4-.6-.1-.7v-2.2l-.1-.7v-4.9l-.1-.7v-5.7l.1-.7 .5-.7 .6-.5 .7-.2h2.9l.7.1h1.5", "r": 0 }, "MapPin": { "v": "0.10 -0.10 24 24", "d": "M19.8 10v.7l-.1.6-.4 1.4-.2.6-.6 1.2-.4.6-.3.6-.8 1.2-.4.5-.4.6-.5.5-.4.5-2.5 2.5-.5.3h-.6l-.6-.4-.5-.4-1.5-1.5-.4-.5-1-1-.4-.6-.4-.5-.8-1.2-.4-.5-.3-.6-.3-.7-.6-1.2-.2-.7-.3-2.1 .1-.7 .1-.6 .1-.7 .2-.7 .6-1.2 .8-1.2 1-1 .5-.4 .6-.4 .6-.3 .7-.3 .7-.2 .6-.1 .7-.1h1.4l1.4.2 .7.2 .6.3 .7.3 .6.4 .5.4 1 1 .5.6 .3.5 .4.7 .3.6 .2.7 .3 2.1h-.4M15 10l-.1.7-.2.7-.4.6-.6.5-.7.4-.7.1h-.6l-.7-.1-.7-.3-.6-.5-.5-.7-.3-.7-.1-.7 .1-.7 .2-.8 .5-.6 .6-.6 .7-.3 .7-.2h.8l.7.2 .7.4 .6.5 .4.7 .2.7v.7", "r": 0 }, "MessageCircle": { "v": "-0.10 0.05 24 24", "d": "M3 16.3l.2.7-.1.7-.3.7-.2.7-.2.6-.2.7-.1.7 .2.6 .6.2 .7-.1 .6-.2 2.8-.8 .7.1 .6.3 1.4.4 .6.2h.7l.7.1h.7l2.1-.3 .6-.3 .7-.2 1.2-.6 .6-.4 .5-.4 .6-.5 .4-.5 .5-.5 .4-.5 .4-.6 .6-1.2 .3-.7 .2-.6 .3-2.1v-1.3l-.1-.7-.2-.7-.1-.6-.3-.7-.2-.6-.3-.6-.8-1.2-.4-.5-1-1-.5-.4-1.2-.8-1.2-.6-.7-.2-.6-.2-1.4-.2h-2l-.7.1-1.4.4-.6.2-1.2.6-1.2.8-1.5 1.5-.4.6-.4.5-.3.6-.3.7-.3.6-.2.7-.1.7-.2.7v2.1l.2 1.4 .2.7 .2.6 .3.7 .1-.1", "r": -0.8 }, "Mic": { "v": "-0.15 0.20 24 24", "d": "M12 18.6v.4l-.1.8v.7l.1.8v1.1M18.8 9.2v.8l.1.7v1.4l-.3 2.1-.9 1.8-.5.6-.4.5-.6.4-.5.4-.7.4-.6.3-.7.2-.6.1-.7.1h-1.5l-.6-.2-1.4-.4-1.8-1.2-.5-.5-1.2-1.8-.6-2.1v-3.6M12 2h.7l.7.3 .6.4 .5.6 .4.6 .2.7v3.5l.1.8v3.5l-.2.7-.3.7-.6.6-.6.5-.8.2-.7.1-.7-.1-.7-.2-.7-.5-.5-.6-.4-.7-.2-.7v-.7l.1-.7v-3.6l.1-.7v-2l.2-.7 .4-.7 .5-.5 .6-.4 .7-.2 .6-.1v-.1", "r": -0.8 }, "Minus": { "v": "-0.00 0.10 24 24", "d": "M4.2 12h1.5l.7.1h.7l.7.1h4.9l.7-.1h4.2l.7-.1h1.5", "r": -1.6 }, "Pencil": { "v": "0.10 -0.10 24 24", "d": "M21.3 6.9l.5-.5 .3-.7 .1-.8-.1-.7-.2-.7-.4-.6-.6-.6-.6-.3-.7-.2h-.8l-.7.2-.7.4-.5.4-3.5 3.5-.4.5-5 5-.4.5-4 4-.3.6-.4 1.4-.2.6-.6 2.1-.1.7 .6.3 .7-.2 .6-.2 1.4-.4 .6-.2 1.4-.4 .5-.4 5.5-5.5 .4-.5 4.5-4.5 .4-.5 2.5-2.5 .2.2M14.5 4.5l.5.5 .4.6 2 2 .6.4 1.5 1.5", "r": 0 }, "Play": { "v": "-0.15 -0.15 24 24", "d": "M4.8 5l.1-.8 .4-.6 .6-.5 .7-.2h.8l.7.2 .6.4 .6.3 .6.4 .6.3 1.2.8 .6.3 .6.4 .6.3 1.2.8 .5.3 .6.4 .6.3 1.2.8 .6.3 .6.4 .6.3 .6.4 .5.5 .3.6 .1.6-.1.7-.4.5-.5.5-.6.3-.6.4-1.2.6-.6.4-.6.3-.6.4-.6.3-.6.4-.6.3-.6.4-1.2.6-.6.4-.6.3-.6.4-.7.3-.6.4-.6.3-.6.4-.6.2h-.6l-.6-.3-.4-.4-.3-.5-.1-.7v-7.6l-.1-.7v-5.6h-.3", "r": 0.8 }, "Plus": { "v": "-0.00 -0.00 24 24", "d": "M4.2 12h1.5l.7.1h.7l.7.1h4.9l.7-.1h4.2l.7-.1h1.5M12 4.2v1.5l-.1.7v.7l-.1.7v4.9l.1.7v4.2l.1.7v1.5", "r": 0.8 }, "Search": { "v": "0.30 0.30 24 24", "d": "M21.5 21.5l-.5-.5-.4-.5-.5-.6-.4-.5-.5-.4-1-1-.5-.4-1.5-1.5M18.9 11l-.1.7-.1.6-.1.7-.2.7-.6 1.2-.4.6-.5.6-.4.5-.6.4-.5.5-1.2.6-.7.3-.7.2-.6.1-.7.1h-1.3l-.7-.1-1.4-.4-1.2-.6-.6-.4-1.5-1.5-.4-.6-.3-.5-.3-.7-.3-.6-.2-.7-.2-1.4v-.6l.2-1.4 .4-1.4 .3-.6 .8-1.2 .4-.5 .5-.5 .6-.5 .6-.4 1.2-.6 1.4-.4 .7-.1h2l1.4.4 .6.2 .7.3 .6.4 .5.4 .6.5 .5.5 .8 1.2 .6 1.2 .4 1.4 .1.7v.7h-.1", "r": 0 }, "Share": { "v": "0.05 -0.50 24 24", "d": "M12 1.2v1.5l-.1.7v.7l-.1.6v4.8l.1.7v3.4l.1.7v1.5M16.7 6.4l-.6-.5-1.5-1.5-.6-.4-2-2-1 1-.4.6-2 2-.4.6-.6.5M4 11.2v2.2l.1.7v5.6l.1.7 .2.6 .5.4 .5.3 .7.1h12.5l.6-.3 .4-.5 .2-.6 .1-.7v-1.4l.1-.7v-3.5l.1-.7v-2.2", "r": -1.6 }, "Sparkles": { "v": "0.15 -0.15 24 24", "d": "M11 2.8l.4-.6 .6-.2 .7.3 .3.6 .1.6 .1.7 .2.7 .2 1.4 .2.7 .2 1.4 .3.6 .4.5 .6.4 1.4.2 .7.2 2.1.3 .7.2 .7.1 .6.2 .5.6v.7l-.5.5-1.4.4-1.4.2-.6.2-1.4.2-.7.2-.7.1-.5.4-.4.5-.2.6-.2.7-.2 1.4-.2.7-.1.7-.1.6-.1.7-.2.7-.4.7-.7.3-.8-.3-.4-.7-.2-1.4-.2-.7-.2-1.4-.2-.7-.1-.6-.1-.7-.3-.6-.4-.5-.5-.3-.7-.1-.7-.2-.6-.1-1.4-.2-.7-.2-1.4-.2-.7-.3-.6-.6 .1-.8 .5-.7 .8-.1 .7-.2 .6-.1 .7-.1 .7-.2 2.1-.3 .7-.2 .5-.3 .4-.5 .2-.6 .2-.7 .1-.7 .2-.7 .1-.7 .1-.6 .2-.7 .1-.7 .2-.7M20 1.5v.5l-.1.7v2l.1.6v1.2M22.5 4h-.5l-.7-.1h-2l-.6.1h-1.2M5.8 20l-.1.7-.4.6-.6.5-.7.1-.7-.1-.7-.4-.4-.7-.2-.7 .1-.7 .5-.7 .6-.5 .8-.2 .8.1 .7.5 .6.7 .1.8h-.4", "r": -0.8 }, "Star": { "v": "0.00 -0.60 24 24", "d": "M11.4 2.2l.7-.3 .6.6 .6 1.2 .3.7 .6 1.2 .3.7 .3.6 .4.6 .5.4 .7.2 1.4.2 .7.2 2.8.4 .5.3v.5l-2 2-.5.4-1.5 1.5-.4.7-.1.7 .1.8 .2 1.4 .2.6 .4 2.8-.3.3-.5-.2-.7-.4-1.2-.6-.6-.4-.6-.3-.7-.3-.6-.3-.7-.2h-.8l-.7.3-1.2.6-.7.4-1.8.9-.7.4h-.4l-.2-.4 .1-.7 .2-.7 .6-4.2-.2-.7-.4-.7-1-1-.5-.4-2-2-.4-.5 .1-.4 .7-.2 4.9-.7 .6-.3 .6-.5 .3-.6 .3-.7 .6-1.2 .4-.7 .6-1.2 .3-.7-.2-.1", "f": "M11.4 2.2l.7-.3 .6.6 .6 1.2 .3.7 .6 1.2 .3.7 .3.6 .4.6 .5.4 .7.2 1.4.2 .7.2 2.8.4 .5.3v.5l-2 2-.5.4-1.5 1.5-.4.7-.1.7 .1.8 .2 1.4 .2.6 .4 2.8-.3.3-.5-.2-.7-.4-1.2-.6-.6-.4-.6-.3-.7-.3-.6-.3-.7-.2h-.8l-.7.3-1.2.6-.7.4-1.8.9-.7.4h-.4l-.2-.4 .1-.7 .2-.7 .6-4.2-.2-.7-.4-.7-1-1-.5-.4-2-2-.4-.5 .1-.4 .7-.2 4.9-.7 .6-.3 .6-.5 .3-.6 .3-.7 .6-1.2 .4-.7 .6-1.2 .3-.7-.2-.1", "r": 0.8 }, "Sun": { "v": "0.00 0.00 24 24", "d": "M16.2 12l-.1.7-.2.7-.3.7-.5.6-.6.5-.6.4-.7.3-.7.1h-.7l-.6-.1-.7-.3-.6-.3-.6-.5-.5-.5-.3-.7-.2-.6-.1-.7v-.6l.1-.7 .2-.6 .4-.6 .5-.6 .5-.4 .7-.3 .6-.2 .6-.1h.7l.6.1 .7.3 .6.4 .5.5 .5.6 .3.6 .1.7 .1.6h.3M12 1.8v.2l-.1.5v.5l.1.5v.7M12 19.8v.2l-.1.5v.5l.1.5v.7M4.8 4.8l.1.1 .3.4 .4.4 .4.3 .5.5M17.5 17.5l.2.2 .3.4 .3.3 .4.3 .5.5M1.8 12h.2l.5.1h.5l.5-.1h.7M19.8 12h.2l.5.1h.5l.5-.1h.7M6.5 17.5l-.2.2-.4.3-.3.3-.3.4-.5.5M19.2 4.8l-.1.1-.4.3-.4.4-.3.4-.5.5", "r": -0.8 }, "Timer": { "v": "0.10 0.00 24 24", "d": "M9.5 2h.5l.7.1h2l.6-.1h1.2M11.6 14.4l.4-.4 .6-.4 1.5-1.5 .4-.6 .5-.5 .4-.3M19.9 14v.7l-.1.6-.6 2.1-.4.6-.3.6-.5.5-.5.6-.5.5-.5.4-.6.3-.7.4-.6.2-1.4.4-.7.1h-.7l-.6-.1-1.4-.2-.7-.3-.7-.2-1.2-.8-.5-.4-.6-.5-1.2-1.8-.3-.6-.3-.7-.2-.7-.1-.7v-2l.1-.7 .4-1.4 .3-.7 .8-1.2 .5-.5 .5-.6 .5-.4 .6-.4 .7-.4 .6-.3 1.4-.4 1.4-.2h.7l1.4.2 .8.2 .6.3 .7.3 1.2.8 1.1 1.1 .4.5 .4.7 .3.6 .3.7 .4 1.4 .1.7v.7h-.3", "r": -1.6 }, "Trash": { "v": "-0.00 0.10 24 24", "d": "M10 10.3v.7l-.1.7v.6l-.1.7 .1.7v2l.1.6v1.4M14 10.3v.7l-.1.7v.6l-.1.7 .1.7v2l.1.6v1.4M19.1 5.2v7.8l.1.7v6.4l-.2.7-.4.7-.6.5-.7.2h-9.2l-.7-.1h-.7l-.7-.2-.6-.5-.3-.6-.2-.7v-.7l.1-.7v-4.3l.1-.7v-6.3l.1-.7v-1.5M2.2 6h1.5l.7.1h1.4l.7.1h6.9l.7-.1h4.8l.7-.1h2.2M8.2 6.8v-2.9l.2-.7 .3-.5 .5-.4 .7-.2h2.8l.7-.1h.7l.7.2 .6.4 .4.6 .2.7 .1.7v2.2", "r": -1.6 }, "Undo": { "v": "-0.45 -0.20 24 24", "d": "M9.4 14.7l-.5-.6-2-2-.4-.6-1-1-.4-.6-.9-.9 4.9-4.9 .5-.6M3.2 9.2h11.9l.7.1 .6.2 1.2.6 .6.4 .4.5 .8 1.2 .2.6 .2.7 .1.6v1.4l-.2.7-.6 1.2-.4.6-.5.5-.5.4-.6.4-.6.3-.6.2-.7.2h-2.1l-.7.1h-2.2", "r": 0.8 }, "UserIcon": { "v": "-0.15 0.50 24 24", "d": "M18.9 21.8v-2.9l-.1-.7-.2-.6-.3-.6-.5-.6-1-.8-.7-.2-.6-.2h-4.9l-.7-.1h-1.4l-.7.2-.6.2-.6.3-.6.5-.8 1.2-.2.7-.1.7v.7l-.1.7v1.5M16.2 7l-.1.7-.2.7-.3.7-.5.6-.6.5-.6.4-1.4.4h-.7l-.6-.1-.7-.3-.6-.3-.6-.5-.8-1.2-.2-.6-.1-.7v-.6l.1-.7 .6-1.2 .5-.6 .5-.4 .7-.3 .6-.2 .6-.1h.7l.6.1 .7.3 .6.4 1 1 .3.7 .1.7 .1.6h.3", "r": -0.8 }, "Waveform": { "v": "-0.05 -0.00 24 24", "d": "M2 9.6v.4l-.1.8v.7l.1.8v1.1M6 5.2v.8l-.1.7v.7l-.1.7v4.1l.1.7v2.7l.1.7v1.5M10 2.2v1.5l-.1.7v1.4l-.1.7v6.9l.1.7v4.8l.1.7v2.2M14 7.2v.8l-.1.7v.7l-.1.7v1.4l.1.7v1.4l.1.7v1.5M18 4.2v1.5l-.1.7v.7l-.1.6v4.8l.1.7v3.4l.1.7v1.5M22 9.6v.4l-.1.8v.7l.1.8v1.1", "r": -0.8 } };
@@ -2361,6 +2355,12 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return h >= 5 && h < 12 ? "Goedemorgen" : h >= 12 && h < 18 ? "Goedemiddag" : h >= 18 && h < 24 ? "Goedenavond" : "Nog wakker";
   };
   var CATEGORIES = { eten: ["ontbijt", "lunch", "diner", "bijgerecht", "borrelhapje", "snack", "dessert"], drinken: ["cocktail", "mocktail", "koffie", "thee", "smoothie", "drankje"] };
+
+  // public/js/logo.js
+  var LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="bgb" cx=".5" cy=".2" r="1"><stop offset="0" stop-color="#3a3a41"/><stop offset=".6" stop-color="#1b1b1e"/><stop offset="1" stop-color="#101012"/></radialGradient><radialGradient id="glowb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".42"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient><linearGradient id="ballb" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffb54a"/><stop offset=".6" stop-color="#ff7a3d"/><stop offset="1" stop-color="#fb4a56"/></linearGradient><linearGradient id="bodyb" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#ff9a3d"/><stop offset="1" stop-color="#f7335a"/></linearGradient><linearGradient id="shadeb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a1228" stop-opacity=".3"/><stop offset="1" stop-color="#8a1228" stop-opacity="0"/></linearGradient><linearGradient id="waveb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f0f11"/><stop offset="1" stop-color="#26262a"/></linearGradient><linearGradient id="sheenb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="shb" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#5c0a1c" flood-opacity=".35"/></filter><clipPath id="cbb"><rect x="170" y="206" width="172" height="130" rx="18"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#bgb)"/><rect width="512" height="512" rx="116" fill="url(#sheenb)"/><circle cx="256" cy="256" r="236" fill="url(#glowb)"/><g transform="translate(0,29)"><rect x="170" y="206" width="172" height="130" rx="18" fill="url(#bodyb)"/><rect x="170" y="206" width="172" height="80" fill="url(#shadeb)" clip-path="url(#cbb)"/><rect x="184" y="263" width="20" height="29" rx="10" fill="#fff"/><rect x="215" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="246" y="245" width="20" height="77" rx="10" fill="#fff"/><rect x="277" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="308" y="263" width="20" height="29" rx="10" fill="#fff"/><g filter="url(#shb)"><circle cx="164" cy="190" r="66" fill="url(#ballb)"/><circle cx="348" cy="190" r="66" fill="url(#ballb)"/><circle cx="256" cy="150" r="86" fill="url(#ballb)"/></g><rect x="170" y="350" width="172" height="42" rx="18" fill="url(#bodyb)"/></g></svg>';
+  var LOGO_URL = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
+  var logoImg = (cls = "") => `<img class="chef-logo ${cls}" src="${LOGO_URL}" alt="" draggable="false">`;
+  var hatImg = () => `<img class="chef-logo" src="data:image/svg+xml,${encodeURIComponent(LOGO_SVG.replace(/<rect width="512"[^>]*>/g, "").replace(/<circle cx="256" cy="256" r="236"[^>]*>/, "").replace('viewBox="0 0 512 512"', 'viewBox="70 70 372 372"'))}" alt="" draggable="false">`;
 
   // public/js/ingredients.js
   var AISLES = [
@@ -2780,6 +2780,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   async function dropItem(id) {
     await change(shopping, id, null, resignShop, () => store.del("shopping", id));
   }
+  var lost = null;
   async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
     if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
@@ -2790,6 +2791,13 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const amount = String(it.amount || "").trim().slice(0, 60);
       const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
       const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase());
+      if (!recipe && !replace) {
+        const text = `${name}|${amount}`;
+        if (lost?.text !== text) lost = { text, row: have ? { ...have, amount: mergeAmounts(have.amount, amount) } : { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
+        await putItem(lost.row);
+        lost = null;
+        continue;
+      }
       if (!have) {
         await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
         continue;
@@ -3245,6 +3253,9 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
       if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
       await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
+      const r = s.checked && !u.checked && !u.own && recipes.get(s.recipe);
+      if (r?.list) await syncList(r).catch(() => {
+      });
       return { ok: true };
     }
     if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, source: String(form?.get("source") || "") });
@@ -3282,7 +3293,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   function watchAll() {
     let pending = 2;
     const ready = new Promise((resolve) => {
-      const settle = () => {
+      const settle2 = () => {
         if (--pending === 0) resolve();
       };
       let first1 = true, first2 = true;
@@ -3297,7 +3308,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         if (first1) {
           first1 = false;
           sigRecipes = sig;
-          settle();
+          settle2();
           emit("recipes");
           return;
         }
@@ -3308,7 +3319,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       }, () => {
         if (first1) {
           first1 = false;
-          settle();
+          settle2();
         }
       });
       store.watch("shopping", (rows) => {
@@ -3323,7 +3334,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         if (first2) {
           first2 = false;
           sigShopping = sig;
-          settle();
+          settle2();
           emit("shopping");
           return;
         }
@@ -3334,7 +3345,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       }, () => {
         if (first2) {
           first2 = false;
-          settle();
+          settle2();
         }
       });
       store.watch("settings", (rows) => {
@@ -3628,6 +3639,53 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     else state.recipes.unshift(u);
     return u;
   };
+
+  // public/js/owed.js
+  var OWED = "rb_serv";
+  var owed = {};
+  try {
+    owed = JSON.parse(localStorage.getItem(OWED) || "{}") || {};
+  } catch {
+  }
+  var keep = () => {
+    try {
+      localStorage.setItem(OWED, JSON.stringify(owed));
+    } catch {
+    }
+  };
+  var owedServings = (id) => owed[id] || 0;
+  var settle = (id) => {
+    if (id in owed) {
+      delete owed[id];
+      keep();
+    }
+  };
+  var owe = (id, n) => {
+    owed[id] = n;
+    keep();
+  };
+  async function saveServings(id, n) {
+    const res = await api(`/api/recipes/${id}/to-shopping`, { json: { servings: n, sync: true } });
+    if (owed[id] === n) settle(id);
+    state.shopping = res.list;
+    if (res.recipe) replaceRecipe(res.recipe);
+    return res;
+  }
+  async function sendOwed() {
+    for (const [id, n] of Object.entries(owed)) {
+      if (!state.recipes.some((r) => r.id === id)) {
+        settle(id);
+        continue;
+      }
+      try {
+        await saveServings(id, n);
+      } catch {
+        return;
+      }
+    }
+    dispatchEvent(new Event("rb-servings"));
+  }
+  addEventListener("online", sendOwed);
 
   // public/js/ui.js
   var current = null;
@@ -4414,7 +4472,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   var mem = (r) => {
     if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: /* @__PURE__ */ new Set() });
     const m = memory.get(r.id);
-    if (r.list?.servings) m.n = r.list.servings;
+    m.n = owedServings(r.id) || r.list?.servings || m.n;
     return m;
   };
   var stopTimerWatch = null;
@@ -4538,23 +4596,19 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url;
     }).catch(() => {
     });
-    let syncT, saved = null;
+    let syncT;
     const follow = () => {
       drawIngs();
-      const was = r.list;
-      r.list = { ...was || { skip: [] }, servings: m.n };
+      const n = m.n;
       clearTimeout(syncT);
-      saved ??= { list: was };
+      owe(r.id, n);
       syncT = setTimeout(async () => {
         try {
-          const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } });
-          state.shopping = res.list;
+          const res = await saveServings(r.id, n);
           if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
           refreshBadge();
         } catch {
-          r.list = saved.list;
         }
-        saved = null;
       }, 500);
     };
     bindStepper($("#serv"), (d) => {
@@ -4799,7 +4853,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <div class="chip-row"${entry ? " hidden" : ""}><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
     <button class="btn btn-primary wide" data-save>${icon("check")}${entry ? "Bewaar" : "Zet in kooklog"}</button>`;
-    const of = entry?.id || r.id, words2 = $("textarea", body), keep = () => {
+    const of = entry?.id || r.id, words2 = $("textarea", body), keep2 = () => {
       try {
         localStorage.setItem(NOTE, JSON.stringify({ of, rating, note: words2.value, at: Date.now() }));
       } catch {
@@ -4813,7 +4867,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     } catch {
     }
-    words2.addEventListener("input", keep);
+    words2.addEventListener("input", keep2);
     let done = false;
     const s = openSheet({ title: "Hoe was het?", body, onClose: () => {
       let typed = null;
@@ -4851,7 +4905,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s);
       haptic();
       light();
-      keep();
+      keep2();
     });
     light();
     $("[data-save]", body).onclick = async (e) => {
@@ -5386,10 +5440,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <button class="link wide" data-self>Vul het zelf in</button>`;
-    let keep = false;
+    let keep2 = false;
     const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => {
       const words2 = text.value;
-      if (!words2.trim() || keep) return;
+      if (!words2.trim() || keep2) return;
       keepDraft("");
       toast("Tekst weggegooid", { action: "Zet terug", run: () => {
         keepDraft(words2);
@@ -5422,7 +5476,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       inp.click();
     };
     $("[data-self]", body).onclick = async () => {
-      keep = true;
+      keep2 = true;
       s.close();
       await createAndEdit({ title: "" });
     };
@@ -5960,9 +6014,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           clearTimeout(syncT[rec.id]);
           syncT[rec.id] = setTimeout(async () => {
             try {
-              const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: v, sync: true } });
-              state.shopping = res.list;
-              if (res.recipe) replaceRecipe(res.recipe);
+              settle(rec.id);
+              await saveServings(rec.id, v);
               draw2();
             } catch (ex) {
               toast(ex.message);
@@ -6268,6 +6321,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
     state.me = me2;
     setOnline();
     route();
+    sendOwed();
   }
   boot();
 })();

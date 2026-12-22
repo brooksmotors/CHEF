@@ -8,6 +8,7 @@ import { placeholder } from "./list.js";
 import { flag } from "../flags.js";
 import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
+import { owe, owedServings, saveServings } from "../owed.js";
 
 export const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
 export const qtyText = (i, f = 1) => (i.qty ? amountText(f === 1 ? i.qty : spoonable(i.qty * f, i.unit), i.unit) : i.unit);
@@ -20,7 +21,7 @@ const MEM = "rb_mem";
 try { const kept = JSON.parse(localStorage.getItem(MEM) || "{}"); if (Date.now() - kept.at < 43_200_000) for (const [id, v] of Object.entries(kept.of)) memory.set(id, { n: v.n, have: new Set(v.have) }); } catch { /* start clean */ }
 const keepMemory = () => { try { localStorage.setItem(MEM, JSON.stringify({ at: Date.now(), of: Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }])) })); } catch { /* private mode */ } };
 addEventListener("pagehide", keepMemory); document.addEventListener("visibilitychange", () => { if (document.hidden) keepMemory(); });
-const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); const m = memory.get(r.id); if (r.list?.servings) m.n = r.list.servings; return m; };
+const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); const m = memory.get(r.id); m.n = owedServings(r.id) || r.list?.servings || m.n; return m; };
 
 let stopTimerWatch = null;
 
@@ -108,13 +109,12 @@ export async function renderRecipe(id) {
   if (r.thumb_url && r.photo_url === r.thumb_url) api(`/api/photo/${r.id}`).then(({ url }) => { const img = $(".hero img", app); if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url; }).catch(() => {});
 
   // The chosen servings are remembered; when this recipe is on the list, the list follows.
-  let syncT, saved = null;
+  let syncT;
   const follow = () => {
-    drawIngs(); const was = r.list; r.list = { ...(was || { skip: [] }), servings: m.n };
-    clearTimeout(syncT); saved ??= { list: was };
+    drawIngs(); const n = m.n;
+    clearTimeout(syncT); owe(r.id, n); // without a line it follows later, by itself
     syncT = setTimeout(async () => {
-      try { const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); } catch { r.list = saved.list; /* not saved: the list keeps the number its amounts belong to */ }
-      saved = null;
+      try { const res = await saveServings(r.id, n); if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); } catch { /* sendOwed tries again */ }
     }, 500);
   };
   bindStepper($("#serv"), (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); follow(); });

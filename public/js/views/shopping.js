@@ -5,6 +5,7 @@ import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
 import { mergeAmounts } from "../backend.js";
+import { saveServings, settle } from "../owed.js";
 
 /** The same thing from several dishes is one row on screen: amounts added up, the dishes underneath.
  *  Each dish keeps its own items underneath, so changing a dish still only changes its part. */
@@ -79,7 +80,7 @@ export function renderShopping() {
         haptic(); replaceRecipe({ ...rec, list: { ...(rec.list || { skip: [] }), servings: v } }); draw(); // a copy: when saving fails the real one is still right
         clearTimeout(syncT[rec.id]);
         syncT[rec.id] = setTimeout(async () => {
-          try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: v, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(res.recipe); draw(); }
+          try { settle(rec.id); await saveServings(rec.id, v); draw(); }
           catch (ex) { // back to the number the amounts below really belong to
             toast(ex.message); await loadShopping();
             try { replaceRecipe(await api(`/api/recipes/${rec.id}`)); } catch { /* gone meanwhile */ }

@@ -204,6 +204,7 @@ async function tickItem(u) {
 async function forgetGone() { if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id); }
 async function dropItem(id) { await change(shopping, id, null, resignShop, () => store.del("shopping", id)); }
 
+let lost = null; // a row you typed that seemed not to arrive: sent again it is the same row with the same amount, never double
 async function addShopping(items, source, replace = false, recipe = "") {
   let count = 0;
   if (replace) for (const s of [...shopping.values()]) await dropItem(s.id); // a new recipe starts a fresh list
@@ -214,6 +215,11 @@ async function addShopping(items, source, replace = false, recipe = "") {
     const amount = String(it.amount || "").trim().slice(0, 60);
     const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
     const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase()); // each dish keeps its own rows
+    if (!recipe && !replace) {
+      const text = `${name}|${amount}`;
+      if (lost?.text !== text) lost = { text, row: have ? { ...have, amount: mergeAmounts(have.amount, amount) } : { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
+      await putItem(lost.row); lost = null; continue;
+    }
     if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() }); continue; }
     const src = [...new Set([...have.source.split(" · "), source].filter(Boolean))].join(" · ");
     await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
@@ -535,6 +541,9 @@ export async function api(path, opts = {}) {
     if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
     if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
     await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
+    // Out of the basket again: the amount is what the dish asks now, not what it asked when you ticked it.
+    const r = s.checked && !u.checked && !u.own && recipes.get(s.recipe);
+    if (r?.list) await syncList(r).catch(() => {});
     return { ok: true };
   }
 

@@ -1,5 +1,6 @@
 // Chef, ons receptenboek — one small app, no framework. Runs as a Claude artifact:
 // the data lives in the artifact's database, the chef is Claude.
+import { sendOwed } from "./js/owed.js";
 import { LOGO_URL } from "./js/logo.js";
 import { $, app, state, api, cheffing } from "./js/core.js";
 import { closeSheet, closeMenu } from "./js/ui.js";
@@ -59,5 +60,6 @@ async function boot() {
   state.me = me;
   setOnline();
   route();
+  sendOwed(); // chosen without a connection, last time
 }
 boot();
