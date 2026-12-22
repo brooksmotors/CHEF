@@ -418,6 +418,62 @@ export async function chefTurn({ message, recipeId = null, photo = null, onText 
   return answer;
 }
 
+/** What a proposal changes, worked out here from the two versions (never taken from the chef's own words). */
+export function recipeChanges(a, b) {
+  const out = [], key = (i) => i.name.trim().toLowerCase();
+  const amt = (i) => [ingToLine({ ...i, name: "", note: "" }).trim(), i.note].filter(Boolean).join(", ") || "naar smaak";
+  const old = new Map(a.ingredients.map((i) => [key(i), i])), now = new Set(b.ingredients.map(key));
+  for (const i of b.ingredients) { const o = old.get(key(i)); if (!o || amt(o) !== amt(i)) out.push({ what: i.name, from: o ? amt(o) : "", to: amt(i) }); }
+  for (const i of a.ingredients) if (!now.has(key(i))) out.push({ what: i.name, from: amt(i), to: "" });
+  // Steps by their words, so one step added in front does not read as "every step changed".
+  const gone = a.steps.map((s, i) => [s, i]).filter(([s]) => !b.steps.includes(s)), fresh = b.steps.map((s, i) => [s, i]).filter(([s]) => !a.steps.includes(s));
+  const swap = a.steps.length === b.steps.length;
+  for (const [s, i] of fresh) out.push({ what: `Stap ${i + 1}${swap ? "" : a.steps.length < b.steps.length && fresh.length > gone.length ? " (nieuw)" : ""}`, from: swap ? a.steps[i] : "", to: s, step: true });
+  if (b.steps.length < a.steps.length) for (const [, i] of gone.slice(fresh.length)) out.push({ what: `Stap ${i + 1}`, from: a.steps[i], to: "", step: true });
+  if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) out.push({ what: "Stappen", from: "", to: "in een andere volgorde", step: true });
+  if (b.minutes && a.minutes !== b.minutes) out.push({ what: "Tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min` });
+  if (a.servings !== b.servings) out.push({ what: "Voor", from: String(a.servings), to: String(b.servings) });
+  if (a.title !== b.title) out.push({ what: "Naam", from: a.title, to: b.title });
+  return out;
+}
+const cooked = (r) => JSON.stringify([r.title, r.servings, r.minutes, r.ingredients, r.steps]);
+/** Nobody changed the recipe in between: only then may a proposal be saved or taken back. */
+export const sameVersion = (a, b) => cooked(cleanRecipe(a)) === cooked(cleanRecipe(b));
+/** The chef's words, and the changed recipe when there is one. */
+export function readCookAnswer(raw, r) {
+  const [reply, tail] = raw.split(MARK), d = tail ? looseJson(tail) : null;
+  let proposal = null;
+  if (d && d.ingredients?.length && d.steps?.length) {
+    const next = { ...versionOf(r), ...versionOf(cleanRecipe({ ...versionOf(r), ...d })), kind: r.kind, story: r.story, tags: r.tags, category: r.category, origin: r.origin };
+    const changes = recipeChanges(r, next);
+    if (changes.length) proposal = { recipe: next, base: versionOf(r), changes, state: "open" };
+  }
+  return { role: "assistant", content: reply.trim() || (proposal ? "Dit zou ik aanpassen." : "Zeg het nog eens?"), proposal };
+}
+/**
+ * While cooking. A question gets a short answer; a remark about the dish gets a proposal.
+ * Nothing is saved here, and this talk stays apart from the chef's own chat.
+ */
+export async function cookTurn({ recipeId, step = 0, servings = 0, message, history = [], onText = () => {} }) {
+  if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
+  const r = needRecipe(recipeId), text = String(message || "").trim().slice(0, 2000);
+  if (!text) throw fail("Typ of zeg iets.");
+  const intro = [
+    RULES,
+    `Iemand staat NU te koken met dit recept uit hun eigen boek en zegt of vraagt iets, vaak ingesproken met vieze handen. Antwoord in hooguit drie korte zinnen, zoals je tegen iemand aan het fornuis praat. Geen opsommingen, geen inleiding.\n- Een vraag (iets vervangen, hoe lang nog, hoe zie ik dat het gaar is): geef direct het antwoord voor dit recept en deze stap, zonder JSON.\n- Een opmerking over het recept of de werkwijze (te zout, moet langer, een stap klopt niet of ontbreekt) of iets dat erbij moet: zeg in één zin wat ze nu nog kunnen doen als dat kan, en stel dan voor hoe het recept verandert.\n- Weet je niet zeker wat ze bedoelen: vraag één ding terug, zonder voorstel.\nJe past het recept nooit zelf aan en zegt ook niet dat je dat hebt gedaan; de kok zegt eerst ja op je voorstel.`,
+    `Vorm van je antwoord: eerst gewone tekst. Alleen bij een voorstel sluit je af met een regel met exact ${MARK} en daarna alleen één JSON-object: het HELE recept met de wijziging erin, in deze vorm: ${RECIPE_SHAPE}. Verander alleen wat nodig is en laat elke andere regel letterlijk staan (zelfde titel, zelfde aantal personen). Schrijf niets na de JSON. Zonder voorstel laat je de regel met ${MARK} helemaal weg.`,
+    me.notes ? `Goed om te weten over dit huishouden (door henzelf opgeschreven):\n${me.notes}` : "",
+    `Het recept:\n\n${fullRecipe(r)}`,
+    `Ze zijn nu bij ${step >= r.steps.length ? "het einde: het gerecht is klaar" : `stap ${step + 1} van ${r.steps.length}`}${servings && servings !== r.servings ? ` en koken voor ${servings} in plaats van ${r.servings}; hoeveelheden in het recept blijven voor ${r.servings}` : ""}.`,
+  ].filter(Boolean).join("\n\n");
+  const past = history.slice(-12).map((m) => ({ role: m.role, content: m.content }));
+  while (past.length && past[0].role !== "user") past.shift();
+  try {
+    const { text: raw } = await sample([{ role: "user", content: intro }, ...past, { role: "user", content: text }], { cache: false, onText: ({ text: t }) => { const v = visibleReply(t); if (v) onText(v); } });
+    return readCookAnswer(raw, r);
+  } catch (e) { throw aiError(e); }
+}
+
 // ---------- the calls the screens make (same paths as the hosted version) ----------
 export async function api(path, opts = {}) {
   const method = opts.method || (opts.json !== undefined ? "POST" : "GET");

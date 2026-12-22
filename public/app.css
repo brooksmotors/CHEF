@@ -33,6 +33,7 @@
   --side: 0px;
   --title-big: 1.75rem;
   --cook-text: clamp(1.75rem, 7.4vw, 3.75rem); /* read from a metre away */
+  --cook-peek: clamp(1.125rem, 4.6vw, 1.75rem);
   --cook-side: clamp(1.375rem, 5.6vw, 2.25rem);
   --chat-room: 7.5rem;
 }
@@ -294,7 +295,7 @@ h1, h2, h3, p { margin: 0; }
 }
 
 /* ---------- Cook mode: one step, readable from across the kitchen ---------- */
-.cook { position: fixed; inset: 0; z-index: var(--z-over, 50); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--paper); color: var(--ink); will-change: transform; }
+.cook { position: fixed; inset: 0; box-shadow: 0 0 0 var(--sp-2) var(--paper); z-index: var(--z-over, 50); display: flex; flex-direction: column; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--paper); color: var(--ink); will-change: transform; }
 .cooking { overflow: hidden; }
 .cook-top { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-8) var(--gutter); }
 .cook-title { flex: 1; min-width: 0; text-align: center; }
@@ -302,28 +303,51 @@ h1, h2, h3, p { margin: 0; }
 .cook-title span { color: var(--stone); font-size: var(--text-subheadline); }
 .cook-top [aria-expanded="true"] { background: var(--brick); color: var(--on-fill); }
 .cook-progress { padding: var(--sp-6) var(--gutter) 0; }
-.cook-view { flex: 1; min-height: 0; overflow: clip; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-.cook-track { display: flex; height: 100%; will-change: transform; }
-.cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-24) max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
-.cook-step::before, .cook-step::after { content: ""; margin: auto; }
-.cook-say { font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
+.cook-view { flex: 1; min-height: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cook-track { display: flex; flex-direction: column; justify-content: center; gap: var(--sp-32); height: 100%; padding-block: var(--sp-16); will-change: transform; }
+/* The step before and after stay in sight, small and faded; only two lines, the current one gets the room. */
+.cook-step { display: none; flex: none; padding-inline: max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
+.cook-step:is(.is-before, .is-after) { display: block; opacity: 0.45; cursor: pointer; }
+.cook-step:is(.is-before, .is-after) .cook-say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: var(--cook-peek); line-height: 1.3; }
+.cook-step:not(.is-now) > :not(.cook-say) { display: none; }
+.cook-step.is-now { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; touch-action: pan-y; }
+.cook-step.is-now > * { flex: none; }
+.cook-say { transform-origin: 0 0; font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
-.cook-end { align-items: center; text-align: center; }
+.cook-end.is-now { align-items: center; text-align: center; }
 .cook-mark { display: grid; place-items: center; width: var(--sp-80); height: var(--sp-80); border-radius: 50%; background: var(--success); color: var(--on-fill); }
 .cook-mark svg { width: var(--sp-40); height: var(--sp-40); }
 .cook-timers { display: flex; flex-wrap: wrap; gap: var(--sp-10); }
 .cook-timers:empty { display: none; }
 @media (width >= 48rem) and (height >= 500px) {
-  .cook-step { padding-inline: max(var(--sp-48), 10vw); gap: var(--sp-32); }
+  .cook-step { padding-inline: max(var(--sp-48), 10vw); }
+  .cook-step.is-now { gap: var(--sp-32); }
+  .cook-track { gap: var(--sp-48); }
 }
 .timer-run { padding-right: var(--sp-6); cursor: default; }
 .cook-timers .timer-run { display: inline-flex; align-items: center; }
 /* Wet or floury hands: these are the only buttons in the app that are taller than the kit's. */
 .cook-go { min-height: var(--sp-56); padding-inline: var(--sp-20); font-size: var(--text-body); }
 .cook-nav { display: flex; gap: var(--sp-10); width: min(100%, var(--container-wide, 47.5rem)); margin-inline: auto; padding: var(--sp-10) var(--gutter) var(--sp-12); }
-.cook-nav > * { flex: 1; }
-.cook-nav > .cook-next { flex: 2; }
+.cook-nav { align-items: center; }
+.cook-nav > .cook-go { flex: 1; }
+/* The same black Chef button as in the bar: say or ask something about the recipe while cooking. */
+.cook-chef { flex: none; display: grid; place-items: center; width: var(--sp-56); height: var(--sp-56); padding: 0; border: 0; border-radius: 50%; background: var(--chef-black); box-shadow: var(--chef-glow); cursor: pointer; transition: scale var(--dur-tap); }
+.cook-chef[hidden] { display: none; }
+.cook-chef:active { scale: 0.95; }
+.cook-chef.has-news { box-shadow: var(--chef-glow-here); }
+.cook-chef > * { width: var(--sp-40); height: var(--sp-40); }
+.cook-talk { display: flex; flex-direction: column; gap: var(--sp-12); min-height: 100%; }
+.cook-talk-at { margin: 0; color: var(--stone); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cook-talk > .chat { flex: 1; width: 100%; padding-bottom: 0; }
+.cook-field { position: sticky; bottom: 0; }
+.answer-changes { list-style: none; }
+.answer-card .answer-changes { padding: 0; }
+.answer-changes s { color: var(--stone); }
+.answer-done { display: inline-flex; align-items: center; gap: var(--sp-6); color: var(--success); font-weight: 600; }
+.answer-done svg { width: var(--sp-20); height: var(--sp-20); }
+.cook-nav > .cook-next { flex: 1.6; }
 @media (width >= 48rem) and (height >= 500px) { .cook-timers > .cook-go, .cook-timers > .timer-run, .cook-nav > .cook-go { min-height: var(--sp-64); padding-inline: var(--sp-32); font-size: var(--text-title); } }
 .cook-ings { --paper: var(--sheet-back); position: absolute; z-index: 2; left: var(--sp-12); right: var(--sp-12); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-80)); max-height: 56%; overflow-y: auto; padding: var(--sp-16); border-radius: var(--radius-panel, 22px); background: var(--paper); box-shadow: var(--shadow-pop-edge); animation: fade-in var(--dur-base) var(--ease-move); }
 @media (width >= 48rem) and (height >= 500px) {
@@ -336,9 +360,12 @@ h1, h2, h3, p { margin: 0; }
 .cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + var(--sp-80)); }
 .cooking:has(.timer-pill) .cook-view { margin-top: var(--sp-56); }
 @media (height < 500px) {
-  .cook-say { font-size: var(--text-large-title); }
   .cook-need { font-size: var(--text-title); }
-  .cook-step { padding-block: var(--sp-8); gap: var(--sp-10); }
+  .cook { --cook-peek: var(--text-body); --cook-text: 1.75rem; }
+  .cook-track { gap: var(--sp-8); padding-block: var(--sp-6) 0; }
+  .cook-step.is-now { gap: var(--sp-10); }
+  .cook-step.is-before { display: none; }
+  .cook-step.is-after .cook-say { -webkit-line-clamp: 1; }
   .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: center; padding-inline: var(--sp-72); }
   .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
   .cooking:has(.timer-pill) .cook-title { visibility: hidden; }
@@ -390,7 +417,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .talk-on { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
 .pulse { width: var(--sp-8); height: var(--sp-8); border-radius: 50%; background: currentColor; animation: pulse 1.4s infinite; }
 .listening { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
-.composer .listening, .labelled .listening { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
+.composer .listening, .labelled .listening, .cook-talk .listening { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
 @keyframes pulse { 50% { opacity: 0.35; } }
 .answer-card { margin: var(--sp-12) 0 var(--sp-6); padding: var(--sp-12); border-radius: var(--radius-card, 14px); background: var(--card); }
 .answer-head { margin-bottom: var(--sp-10); }

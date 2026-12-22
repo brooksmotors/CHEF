@@ -58,3 +58,17 @@ test("another number of people gives amounts you can measure", () => {
   assert.equal(amountText(spoonable(2.96)), "3");
   assert.equal(spoonable(1.17, "kg"), 1.17);
 });
+
+test("while cooking: a question stays a question, a remark becomes a proposal that lists exactly what changes", async () => {
+  const { readCookAnswer, recipeChanges, sameVersion, cleanRecipe } = await import("../public/js/backend.js");
+  const r = cleanRecipe({ title: "Soep", servings: 2, minutes: 20, story: "Van oma", ingredients: [{ qty: 10, unit: "g", name: "zout" }, { qty: 1, unit: "", name: "ui" }], steps: ["Snijd de ui.", "Kook 20 minuten."] });
+  assert.equal(readCookAnswer("Ja, dat kan.", r).proposal, null);
+  const same = readCookAnswer("Goed.\n###DATA###\n" + JSON.stringify(r), r);
+  assert.equal(same.proposal, null, "nothing changed is no proposal");
+  const p = readCookAnswer("Minder zout.\n###DATA###\n" + JSON.stringify({ ...r, story: "x", ingredients: [{ qty: 5, unit: "g", name: "zout" }, r.ingredients[1]], steps: ["Snijd de ui.", "Bak de ui glazig.", "Kook 20 minuten."] }), r).proposal;
+  assert.deepEqual(p.changes.map((c) => [c.what, c.to]), [["zout", "5 g"], ["Stap 2 (nieuw)", "Bak de ui glazig."]]);
+  assert.equal(p.recipe.story, "Van oma");
+  assert.ok(sameVersion(r, p.base)); assert.ok(!sameVersion(r, p.recipe));
+  assert.deepEqual(recipeChanges(r, { ...r, steps: ["Snijd de ui."] }).map((c) => [c.what, c.to]), [["Stap 2", ""]]);
+  assert.equal(readCookAnswer("Half.\n###DATA###\n{\"title\":\"Soep\"}", r).proposal, null, "half an answer never empties a recipe");
+});
