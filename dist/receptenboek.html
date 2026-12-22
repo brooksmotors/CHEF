@@ -2998,7 +2998,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
     for (const s of mine) {
       if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) {
-        await dropItem(s.id);
+        await takeOff({ ...s, into: s.id });
         continue;
       }
       if (s.own || s.checked) continue;
@@ -3007,7 +3007,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       if (!shopping.has(s.id)) continue;
       if (i) {
         if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount });
-      } else await dropItem(s.id);
+      } else await takeOff({ ...shopping.get(s.id), into: s.id });
     }
     await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     emit("shopping");
@@ -5318,7 +5318,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const before = r.list?.servings;
     const was = got || again || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
-      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || again && !got || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
+      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || again || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();

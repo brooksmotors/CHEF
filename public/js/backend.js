@@ -287,11 +287,11 @@ async function followRecipe(r) {
   // A row stays the same row, so a finger on it or a row just taken off is never surprised by a new one.
   const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
   for (const s of mine) {
-    if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) { await dropItem(s.id); continue; } // you changed the amount, but the recipe no longer asks for it
+    if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) { await takeOff({ ...s, into: s.id }); continue; } // you changed the amount, but the recipe no longer asks for it
     if (s.own || s.checked) continue;
     const key = s.name.toLowerCase(), i = wanted.get(key); wanted.delete(key);
     if (!shopping.has(s.id)) continue; // taken off meanwhile
-    if (i) { if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount }); } else await dropItem(s.id);
+    if (i) { if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount }); } else await takeOff({ ...shopping.get(s.id), into: s.id }); // softly: the other may just have put it in the basket
   }
   await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
   emit("shopping"); // the screens on this device follow too

@@ -89,7 +89,7 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     if (op.op === "del") await call({ op: "del", coll, id }, ms);
     else {
       let data = op.data;
-      if (op.late || op.base || coll === "shopping") { // look first: the other person may just have changed it, online too
+      if (!op.fresh && (op.late || op.base || coll === "shopping")) { // look first: the other person may just have changed it, online too
         const now = (await call({ op: "get", coll, id }, ms)).data;
         if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
         const more = coll === "shopping" && now ? alsoWanted(op.base, op.data, now) : ""; if (more) wanted.push({ id, amount: more });
@@ -121,11 +121,12 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     })().finally(() => { busy = null; }));
   }
 
+  /** `fresh`: thrown away and started anew under the same name, so nothing of the old row counts. */
   async function write(op, coll, id, data) {
     const at = `${coll}/${id}`, n = `${Date.now()}`.padStart(15, "0") + String(count = (count + 1) % 1e6).padStart(6, "0");
     const base = seen[coll]?.get(id) ?? null, off = stuck || !online();
     const touched = base && data ? Object.keys(data).filter((k) => !same(data[k], base[k])) : []; // ticked and unticked again is also a choice
-    const kept = edit((q) => { const had = q[at]; q[at] = { op, coll, id, data, n, touched: [...new Set([...(had?.touched || []), ...touched])], base: had ? had.base : base, late: off || !!had?.late }; });
+    const kept = edit((q) => { const had = q[at]; q[at] = { op, coll, id, data, n, touched: [...new Set([...(had?.touched || []), ...touched])], base: had ? had.base : base, fresh: op === "set" && (had?.op === "del" || !!had?.fresh), late: off || !!had?.late }; });
     if (data) (seen[coll] ||= new Map()).set(id, data); else seen[coll]?.delete(id);
     if (off) { if (!kept) throw Object.assign(new Error("Geen verbinding."), { code: "offline" }); if (online()) flush(); return; }
     if (coll === "shopping" && kept) { flush(); return; } // the list never waits for the line
@@ -145,7 +146,7 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     /** The server's rows with what still waits here on top. */
     over(coll, docs) {
       const m = new Map(docs.map((d) => [d.id, d.data]));
-      for (const op of Object.values(load())) if (op.coll === coll) { if (op.op === "del") m.delete(op.id); else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id), op.touched)); else if (!op.base || !op.late) m.set(op.id, op.data); }
+      for (const op of Object.values(load())) if (op.coll === coll) { if (op.op === "del") m.delete(op.id); else if (op.fresh) m.set(op.id, op.data); else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id), op.touched)); else if (!op.base || !op.late) m.set(op.id, op.data); }
       seen[coll] = m;
       return [...m].map(([id, data]) => ({ id, data }));
     },

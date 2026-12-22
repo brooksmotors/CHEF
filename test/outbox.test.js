@@ -126,3 +126,10 @@ test("two rows made into one while the other ticked them both: both stay in the 
   for (const [x, y] of [[mine, ticked], [ticked, mine]]) { const out = mergeLate(base, x, y); assert.deepEqual([out.off, out.gone, out.checked, out.into], [false, false, true, "a"]); }
   assert.equal(mergeLate(base, { ...mine, into: "" }, ticked).off, true); // really taken off is off
 });
+test("thrown away and asked again under the same name: nothing of the old row comes back", async () => {
+  for (const up of [true, false]) {
+    const w = world(); w.db.shopping = { a: { ...row, checked: true, tick: 5, at: 5 } }; const o = w.open(); o.over("shopping", w.list()); w.up = up;
+    const gone = o.del("shopping", "a"), put = o.set("shopping", "a", { ...row, tick: 0, at: 9 }); await gone; await put; await o.flush(); w.up = true; await o.flush();
+    assert.equal(w.db.shopping.a.checked, false);
+  }
+});

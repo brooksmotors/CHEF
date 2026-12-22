@@ -2226,7 +2226,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       if (op.op === "del") await call({ op: "del", coll, id }, ms);
       else {
         let data = op.data;
-        if (op.late || op.base || coll === "shopping") {
+        if (!op.fresh && (op.late || op.base || coll === "shopping")) {
           const now = (await call({ op: "get", coll, id }, ms)).data;
           if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
           const more = coll === "shopping" && now ? alsoWanted(op.base, op.data, now) : "";
@@ -2292,7 +2292,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const touched = base && data ? Object.keys(data).filter((k) => !same(data[k], base[k])) : [];
       const kept3 = edit((q) => {
         const had = q[at2];
-        q[at2] = { op, coll, id, data, n, touched: [.../* @__PURE__ */ new Set([...had?.touched || [], ...touched])], base: had ? had.base : base, late: off || !!had?.late };
+        q[at2] = { op, coll, id, data, n, touched: [.../* @__PURE__ */ new Set([...had?.touched || [], ...touched])], base: had ? had.base : base, fresh: op === "set" && (had?.op === "del" || !!had?.fresh), late: off || !!had?.late };
       });
       if (data) (seen[coll] ||= /* @__PURE__ */ new Map()).set(id, data);
       else seen[coll]?.delete(id);
@@ -2333,6 +2333,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         const m = new Map(docs.map((d) => [d.id, d.data]));
         for (const op of Object.values(load())) if (op.coll === coll) {
           if (op.op === "del") m.delete(op.id);
+          else if (op.fresh) m.set(op.id, op.data);
           else if (m.has(op.id)) m.set(op.id, mergeLate(op.base, op.data, m.get(op.id), op.touched));
           else if (!op.base || !op.late) m.set(op.id, op.data);
         }
@@ -3153,7 +3154,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
     for (const s of mine) {
       if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) {
-        await dropItem(s.id);
+        await takeOff({ ...s, into: s.id });
         continue;
       }
       if (s.own || s.checked) continue;
@@ -3162,7 +3163,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       if (!shopping.has(s.id)) continue;
       if (i) {
         if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount });
-      } else await dropItem(s.id);
+      } else await takeOff({ ...shopping.get(s.id), into: s.id });
     }
     await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     emit("shopping");
@@ -5613,7 +5614,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const before = r.list?.servings;
     const was = got || again || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
-      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || again && !got || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
+      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || again || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();
