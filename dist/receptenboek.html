@@ -2785,10 +2785,11 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return have ? `${have} + ${add}` : add;
   }
   var shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone"];
+  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "at"];
   var shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
   var shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
-  async function putItem(item) {
+  async function putItem(row) {
+    const item = { ...row, at: Date.now() };
     await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
@@ -2932,8 +2933,9 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const key = s.name.toLowerCase(), i = wanted.get(key);
       wanted.delete(key);
       if (!shopping.has(s.id)) continue;
-      if (i) await putItem({ ...shopping.get(s.id), amount: i.amount });
-      else await dropItem(s.id);
+      if (i) {
+        if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount });
+      } else await dropItem(s.id);
     }
     await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     emit("shopping");
@@ -3473,7 +3475,7 @@ ${fullRecipe(r)}`,
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "" });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -3671,7 +3673,7 @@ ${fullRecipe(r)}`,
     };
     t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove("show"), action ? 5e3 : ms);
+    toastTimer = setTimeout(() => t.classList.remove("show"), action ? 8e3 : ms);
   }
   globalThis.chToast = toast;
   function md(text) {
@@ -6637,9 +6639,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const { name, amount } = splitItem(v);
       input.value = "";
       keepAdd("");
+      const row2 = () => [...groups.values()].find((g) => !g.checked && itemKey(g.name) === itemKey(name)), was = row2()?.amount;
       try {
         state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } });
         draw2();
+        if (was !== void 0 && row2()?.amount === was) toast(`${name} staat er al op`);
       } catch (ex) {
         toast(ex.message);
         input.value = v;
@@ -6763,16 +6767,21 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       state.shopping = await api("/api/shopping");
       refreshBadge();
       if (page === "boodschappen") redrawShopping?.();
+      else redrawList(page);
     }
     if (topic === "recipes") {
       state.recipes = await api("/api/recipes");
-      if (page === "recepten" && !document.querySelector(".sheet-shade")) {
-        const y = scrollY;
-        renderList();
-        window.scrollTo(0, y);
-      }
+      redrawList(page);
+      if (page === "boodschappen") redrawShopping?.();
     }
   });
+  function redrawList(page) {
+    if (page === "recepten" && !document.querySelector(".sheet-shade") && !document.activeElement?.matches("input")) {
+      const y = scrollY;
+      renderList();
+      window.scrollTo(0, y);
+    }
+  }
   var setOnline = () => document.body.classList.toggle("offline", !navigator.onLine || !status.fresh);
   addEventListener("online", setOnline);
   addEventListener("offline", setOnline);

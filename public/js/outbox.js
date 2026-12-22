@@ -5,10 +5,10 @@ const rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && type
 const CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
 /** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
 export function mergeLate(base, mine, now) {
-  const out = { ...now };
+  const out = { ...now }, later = Number(now.at) > Number(mine.at); // changed after you did, while yours was still waiting
   for (const k of Object.keys(mine)) {
     const b = base?.[k], m = mine[k], n = now[k];
-    if (same(m, b)) continue;
+    if (same(m, b) || (later && !same(n, b))) continue;
     if (rows(n) && Array.isArray(m)) {
       const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
       out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => (my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x))];

@@ -177,7 +177,8 @@ export function renderShopping() {
     e.preventDefault(); const v = input.value.trim(); if (!v) return;
     const { name, amount } = splitItem(v);
     input.value = ""; keepAdd("");
-    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); }
+    const row = () => [...groups.values()].find((g) => !g.checked && itemKey(g.name) === itemKey(name)), was = row()?.amount;
+    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); if (was !== undefined && row()?.amount === was) toast(`${name} staat er al op`); }
     catch (ex) { // it goes on the list by itself once the line is back, unless you changed it
       toast(ex.message); input.value = v; keepAdd(v);
       addEventListener("online", () => { if (input.isConnected && input.value.trim() === v) f.requestSubmit(); }, { once: true });

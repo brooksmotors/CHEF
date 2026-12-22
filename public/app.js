@@ -42,13 +42,14 @@ onChange(async (topic) => {
   const page = currentHash().split("/")[1];
   if (topic === "status") return setOnline();
   if (topic === "settings") { state.me.notes = chefNotes(); return; }
-  if (topic === "shopping") { state.shopping = await api("/api/shopping"); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); }
+  if (topic === "shopping") { state.shopping = await api("/api/shopping"); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); else redrawList(page); }
   if (topic === "recipes") {
     state.recipes = await api("/api/recipes");
-    if (page === "recepten" && !document.querySelector(".sheet-shade")) { const y = scrollY; renderList(); window.scrollTo(0, y); }
+    redrawList(page); if (page === "boodschappen") redrawShopping?.(); // how many people a dish is for stands on the list too
   }
 });
 
+function redrawList(page) { if (page === "recepten" && !document.querySelector(".sheet-shade") && !document.activeElement?.matches("input")) { const y = scrollY; renderList(); window.scrollTo(0, y); } }
 const setOnline = () => document.body.classList.toggle("offline", !navigator.onLine || !status.fresh);
 addEventListener("online", setOnline); addEventListener("offline", setOnline);
 

@@ -103,7 +103,7 @@ export function toast(msg, { action, run, ms = 2400 } = {}) {
   t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button>${esc(action)}</button>` : ""}`;
   if (action) $("button", t).onclick = () => { t.classList.remove("show"); run(); };
   t.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 5000 : ms);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 8000 : ms);
 }
 
 globalThis.chToast = toast; // the feedback script (public/feedback.js) says its thanks through the same message

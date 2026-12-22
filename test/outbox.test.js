@@ -47,6 +47,11 @@ test("a recipe: two people each add to the log and change something else", () =>
   assert.deepEqual(mergeLate(base, { title: "Soep", servings: 4, log: [{ id: 2 }, { id: 1 }] }, { title: "Tomatensoep", servings: 2, log: [{ id: 3 }, { id: 1 }] }),
     { title: "Tomatensoep", servings: 4, log: [{ id: 2 }, { id: 3 }, { id: 1 }] });
 });
+test("the newest change of the same thing wins, also when the older one arrives later", () => {
+  const base = { name: "peren", amount: "3", checked: false, at: 1 };
+  assert.deepEqual(mergeLate(base, { ...base, amount: "1", checked: true, at: 5 }, { ...base, amount: "2", at: 9 }), { name: "peren", amount: "2", checked: true, at: 9 });
+  assert.equal(mergeLate(base, { ...base, amount: "1", at: 9 }, { ...base, amount: "2", at: 5 }).amount, "1");
+});
 test("you both rewrote the steps: yours shows, theirs is the previous version", () => {
   const out = mergeLate({ title: "Soep", steps: ["a"], prev: null }, { title: "Soep", steps: ["a", "b"], prev: { title: "Soep", steps: ["a"] } }, { title: "Soep", steps: ["c"], prev: null });
   assert.deepEqual(out.steps, ["a", "b"]); assert.deepEqual(out.prev.steps, ["c"]);
