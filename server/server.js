@@ -32,7 +32,7 @@ const $=(id)=>document.getElementById(id);
 const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const row=(t,sub,btns="")=>"<div class='set-row is-plain'><div class='set-text'><span class='set-title'><strong>"+esc(t)+"</strong></span><div class='set-sub'>"+esc(sub)+"</div></div>"+btns+"</div>";
-const group=(name,rows,none)=>"<h2 class='group-label'>"+name+"</h2>"+(rows.length?"<div class='group'>"+rows.join("")+"</div>":"<p class='hint'>"+none+"</p>");
+const group=(name,rows,none)=>"<section><h2 class='group-label'>"+name+"</h2>"+(rows.length?"<div class='group'>"+rows.join("")+"</div>":"<p class='hint'>"+none+"</p>")+"</section>";
 const btn=(data,label,main)=>"<button class='btn btn-sm "+(main?"btn-primary":"btn-accent")+"' "+data+">"+label+"</button>";
 const ST={pending:"wacht op jou",approved:"heeft toegang",rejected:"geweigerd"};
 async function show(b){const d=await call(b);if(d.error){$("l").innerHTML="<p class='hint'>"+esc(d.error)+" Log eerst in op de app.</p>";return}
