@@ -1751,8 +1751,8 @@ h1, h2, h3, p { margin: 0; }
 .plain-btn > svg { flex: none; width: var(--sp-16); height: var(--sp-16); color: var(--stone); }
 .wide { width: 100%; min-height: var(--sp-44); }
 * + .wide { margin-top: var(--sp-8); }
-.first { display: grid; gap: var(--sp-14); max-width: var(--container-sheet, 30rem); margin: var(--sp-20) auto 0; }
-.first > .empty-title { text-align: center; }
+.first-pick { display: grid; gap: var(--sp-14); max-width: var(--container-sheet, 30rem); margin: var(--sp-20) auto 0; }
+.first-pick > .empty-title { text-align: center; }
 .hit { position: relative; }
 .hit::after { content: ""; position: absolute; inset: calc(-1 * var(--sp-8)); }
 .sheet-lead { margin-bottom: var(--sp-14); color: var(--stone); font-size: var(--text-subheadline); line-height: var(--text-subheadline--line-height); }
@@ -4904,7 +4904,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet.length;
       const picked = MOMENTS.find((m) => m.id === state.moment);
       drawReady(!active2);
-      $("#list").innerHTML = all.length === 0 ? state.me.ai ? `<div class="first"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>` : `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
+      $("#list").innerHTML = all.length === 0 ? state.me.ai ? `<div class="first-pick"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>` : `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
            <div class="dishes">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `${discoverBanner(state.origin)}` : ""}`;
       $$("#list [data-discover]").forEach((b) => b.onclick = () => discoverSheet(b.dataset.discover, state.moment));
       $$("#list [data-new]").forEach((b) => b.onclick = newRecipeSheet);
@@ -5066,7 +5066,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   }
   var FIRST = [["Spaghetti carbonara", "Itali\xEB"], ["Groene curry met kip", "Thailand"], ["Shakshuka", "Isra\xEBl"], ["Pannenkoeken", "Nederland"]];
   async function firstRecipe(b) {
-    const all = $$("[data-first], [data-new]", b.closest(".first")), name = $(".item-name", b), err = $(".first .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
+    const all = $$("[data-first], [data-new]", b.closest(".first-pick")), name = $(".item-name", b), err = $(".first-pick .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
     all.forEach((x) => x.disabled = true);
     name.innerHTML = cheffing();
     err.textContent = "";

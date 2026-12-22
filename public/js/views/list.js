@@ -129,7 +129,7 @@ export function renderList() {
     drawReady(!active);
     $("#list").innerHTML = all.length === 0
       ? state.me.ai
-        ? `<div class="first"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>`
+        ? `<div class="first-pick"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>`
         : `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>`
       : !active ? shelves()
       : list.length === 0
@@ -241,7 +241,7 @@ function profileSheet() {
 // A brand-new book: well-known dishes, the chef writes the one you tap.
 const FIRST = [["Spaghetti carbonara", "Italië"], ["Groene curry met kip", "Thailand"], ["Shakshuka", "Israël"], ["Pannenkoeken", "Nederland"]];
 async function firstRecipe(b) {
-  const all = $$("[data-first], [data-new]", b.closest(".first")), name = $(".item-name", b), err = $(".first .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
+  const all = $$("[data-first], [data-new]", b.closest(".first-pick")), name = $(".item-name", b), err = $(".first-pick .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
   all.forEach((x) => (x.disabled = true)); name.innerHTML = cheffing(); err.textContent = "";
   try {
     const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title, origin } }) }));
