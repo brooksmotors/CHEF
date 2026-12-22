@@ -1,7 +1,7 @@
 // One recipe: photo, ingredients that scale, steps with timers, and the cooking log.
 import { $, $$, app, state, api, esc, icon, niceDate, plural, toast, haptic, shrinkPhoto, pickFile, replaceRecipe, cheffing } from "../core.js";
 import { amountText, ingToLine, lineToIng } from "../ingredients.js";
-import { shell, go, back, currentHash, cookStep, cookPlace, refreshBadge, onAct } from "../shell.js";
+import { shell, go, back, currentHash, cookStep, cookPlace, offTheStove, refreshBadge, onAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { stepTimers, onTimers } from "../timers.js";
 import { placeholder } from "./list.js";
@@ -284,7 +284,7 @@ export function cookedSheet(r, onSaved, entry = null) {
     }
     try { const fd = new FormData(); fd.append("rating", rating); fd.append("note", $("textarea", body).value);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
-      const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); s.close(); onSaved(u); }
+      const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); offTheStove(`#/recept/${r.id}`); s.close(); onSaved(u); }
     catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
   };
 }

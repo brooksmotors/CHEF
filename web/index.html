@@ -3689,7 +3689,7 @@ Verhaal: ${r.story}` : "");
       window.onscroll = on;
     }
   }
-  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookingNow, cookPlace, onTheStove, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
+  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookingNow, cookPlace, offTheStove, onTheStove, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
   var init_shell = __esm({
     "public/js/shell.js"() {
       init_core();
@@ -3752,6 +3752,9 @@ Verhaal: ${r.story}` : "");
       };
       cookingNow = (hash) => !!places[hash] && !places[hash].done && Date.now() - places[hash].at < STILL_COOKING;
       cookPlace = (hash = current2) => cookingNow(hash) ? places[hash].step : 0;
+      offTheStove = (hash) => {
+        if (places[hash]) keepPlace(hash, 0, true);
+      };
       onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }))[0] || null;
       cookStep = () => here()?.cook ?? null;
       leaveCook = () => {
@@ -4762,6 +4765,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         fd.append("note", $("textarea", body).value);
         if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
         const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd });
+        offTheStove(`#/recept/${r.id}`);
         s.close();
         onSaved(u);
       } catch (ex) {
