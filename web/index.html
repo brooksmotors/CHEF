@@ -1810,7 +1810,6 @@ h1, h2, h3, p { margin: 0; }
 .recipe-head { padding-top: var(--sp-16); max-width: var(--container-wide, 47.5rem); }
 .recipe-title { font-size: var(--title-big); line-height: 1.12; text-wrap: balance; }
 .facts { margin-top: var(--sp-6); color: var(--stone); }
-.tags { display: flex; flex-wrap: wrap; gap: var(--sp-6); margin-top: var(--sp-10); }
 .story { margin-top: var(--sp-12); line-height: 1.45; }
 .stats { display: flex; align-items: center; gap: var(--sp-8); margin-top: var(--sp-10); color: var(--stone); font-size: var(--text-subheadline); }
 .stars { display: inline-flex; color: var(--line); }
@@ -1844,8 +1843,19 @@ h1, h2, h3, p { margin: 0; }
 .star-pick:active { scale: 0.9; }
 .star-pick.on { color: var(--star); }
 .star-pick svg { width: var(--sp-40); height: var(--sp-40); }
+#items > section + section { padding-top: var(--sp-20); }
 @media (width >= 48rem) and (height >= 500px) {
   .recipe-body { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); gap: var(--sp-48); align-items: start; }
+  .recipe-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-48); align-items: center; }
+  .recipe-top .hero { max-height: 52vh; }
+  .recipe-top .hero:has(.noimg) { height: 40vh; }
+  .recipe-head { padding-top: 0; }
+  #items { columns: 2; column-gap: var(--sp-24); }
+  #items:not(:has(section + section)) { columns: auto; }
+  #items > section { break-inside: avoid; }
+  #items > section + section { padding-top: 0; }
+  #items > section { padding-bottom: var(--sp-20); }
+  #items > .empty-state { column-span: all; }
   .part-stays { position: sticky; top: var(--sp-64); }
   .go-row > * { flex: 0 1 12rem; min-height: var(--sp-36); }
 }
@@ -4366,15 +4376,14 @@ Verhaal: ${r.story}` : "");
       r.origin && `${flag(r.origin) ? `${flag(r.origin)} ` : ""}${esc(r.origin)}`,
       r.minutes && `${r.minutes} min`,
       mo.label,
-      r.category && r.category.toLowerCase() !== mo.label.toLowerCase() && esc(r.category[0].toUpperCase() + r.category.slice(1))
+      r.category && r.category.toLowerCase() !== mo.label.toLowerCase() && esc(r.category[0].toUpperCase() + r.category.slice(1)),
+      ...r.tags.filter((t) => t !== r.category).map(esc)
     ].filter(Boolean).join(" \xB7 ");
-    const tags = r.tags.filter((t) => t !== r.category);
     shell("recepten", `
-    <div class="hero">${hero}${r.photo_url ? "" : `<button class="btn btn-sm btn-accent hero-add" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
+    <div class="recipe-top"><div class="hero">${hero}${r.photo_url ? "" : `<button class="btn btn-sm btn-accent hero-add" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1 class="recipe-title">${esc(r.title)}</h1>
       <p class="facts">${facts}</p>
-      ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}</div>` : ""}
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="go-row">
@@ -4385,7 +4394,7 @@ Verhaal: ${r.story}` : "");
         <button class="btn btn-accent" data-variant>${icon("sparkle")}Pas aan</button>
         <button class="btn btn-accent" data-ask>${icon("chef")}Vraag de chef</button>
       </div>` : ""}
-    </div>
+    </div></div>
     <div class="recipe-body">
       <section class="part part-stays" aria-labelledby="h-ing">
         <div class="shelf-head"><h2 id="h-ing">Ingredi\xEBnten</h2><div id="serv">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div></div>
@@ -4774,6 +4783,30 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
   }
+  function oneByOne(body, s) {
+    const parts = [["title"], ["servings", "ingredients"], ["steps"]].map((p) => p.map((n) => body[n].closest(".labelled"))), more = $(".fold-row", body);
+    const next = document.createElement("button");
+    next.className = "btn btn-primary wide";
+    next.type = "submit";
+    body.append(next);
+    let at2 = 0;
+    const show = (move) => {
+      parts.forEach((p, i) => p.forEach((el) => el.hidden = i !== at2));
+      const last = at2 === parts.length - 1;
+      more.hidden = !last;
+      next.textContent = last ? "Klaar" : "Volgende";
+      if (move) {
+        s.scroller.scrollTop = 0;
+        $("input, textarea", parts[at2][at2 === 1 ? 1 : 0]).focus();
+      }
+    };
+    body.addEventListener("submit", () => {
+      if (at2 === parts.length - 1) return s.close();
+      at2++;
+      show(true);
+    });
+    show();
+  }
   function editSheet(r, { fresh = false } = {}) {
     const body = document.createElement("form");
     body.innerHTML = `
@@ -4794,7 +4827,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
     body.kind.value = r.kind;
     body.onsubmit = (e) => e.preventDefault();
-    const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
+    const s = openSheet({ title: fresh ? "Nieuw recept" : "Bewerk", left: "Klaar", body, focus: fresh, onClose: () => flush() });
+    if (fresh) oneByOne(body, s);
     let timer, pending = false;
     const collect = () => ({
       title: body.title.value,
@@ -5082,10 +5116,13 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function discoverSheet(country = "", moment = "") {
     const body = document.createElement("div");
     const picks = [.../* @__PURE__ */ new Set([...country ? [country] : [], ...COUNTRIES])];
+    const land = (c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`;
     body.innerHTML = `
-    <div class="chip-row" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
-    <label class="labelled"><span>Ander land of een wens</span><input class="field" name="wish" placeholder="Bijv. Georgi\xEB of iets met vis" autocomplete="off"></label>
-    <div class="chip-row" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
+    <div class="chip-row" role="group" aria-label="Land">${picks.slice(0, 8).map(land).join("")}</div>
+    <label class="labelled"><span>Of typ waar je zin in hebt</span><input class="field" name="wish" placeholder="Bijv. iets met vis" autocomplete="off"></label>
+    <details class="fold-row"${moment ? " open" : ""}><summary><span class="fold-label">Meer kiezen</span>${icon("next")}</summary><div class="fold-body">
+    <div class="chip-row" role="group" aria-label="Meer landen">${picks.slice(8).map(land).join("")}</div>
+    <div class="chip-row" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div></div></details>
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-find>${icon("sparkle")}<span>Kom met idee\xEBn</span></button>
     <div class="ideas" aria-live="polite"></div>`;
@@ -5754,10 +5791,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <div id="items"></div>`, { title: "Boodschappen", actions: [{ id: "more", label: "Meer", icon: "more" }] });
     const said = $("#toast");
     if (said?.querySelector("button")?.textContent === "Bekijk") said.classList.remove("show");
-    let groups = /* @__PURE__ */ new Map();
+    let groups = /* @__PURE__ */ new Map(), several = false;
     const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
-      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
+      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
       <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
     const syncT = {};
@@ -5766,6 +5803,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       groups = new Map(all.map((g) => [g.key, g]));
       const open2 = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
       const total = all.length;
+      several = new Set(all.map((s) => s.source).filter(Boolean)).size > 1;
       const byAisle = {};
       for (const s of open2) (byAisle[s.aisle] ||= []).push(s);
       const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
@@ -5795,7 +5833,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         };
         bindStepper(el, step);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));

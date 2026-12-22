@@ -34,15 +34,13 @@ export async function renderRecipe(id) {
 
   const mo = momentOf(r);
   const facts = [r.origin && `${flag(r.origin) ? `${flag(r.origin)} ` : ""}${esc(r.origin)}`, r.minutes && `${r.minutes} min`, mo.label,
-    r.category && r.category.toLowerCase() !== mo.label.toLowerCase() && esc(r.category[0].toUpperCase() + r.category.slice(1))].filter(Boolean).join(" · ");
-  const tags = r.tags.filter((t) => t !== r.category);
+    r.category && r.category.toLowerCase() !== mo.label.toLowerCase() && esc(r.category[0].toUpperCase() + r.category.slice(1)), ...r.tags.filter((t) => t !== r.category).map(esc)].filter(Boolean).join(" · ");
 
   shell("recepten", `
-    <div class="hero">${hero}${r.photo_url ? "" : `<button class="btn btn-sm btn-accent hero-add" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
+    <div class="recipe-top"><div class="hero">${hero}${r.photo_url ? "" : `<button class="btn btn-sm btn-accent hero-add" data-addphoto>${icon("camera")}Foto toevoegen</button>`}</div>
     <div class="recipe-head">
       <h1 class="recipe-title">${esc(r.title)}</h1>
       <p class="facts">${facts}</p>
-      ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="badge">${esc(t)}</span>`).join("")}</div>` : ""}
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="go-row">
@@ -53,7 +51,7 @@ export async function renderRecipe(id) {
         <button class="btn btn-accent" data-variant>${icon("sparkle")}Pas aan</button>
         <button class="btn btn-accent" data-ask>${icon("chef")}Vraag de chef</button>
       </div>` : ""}
-    </div>
+    </div></div>
     <div class="recipe-body">
       <section class="part part-stays" aria-labelledby="h-ing">
         <div class="shelf-head"><h2 id="h-ing">Ingrediënten</h2><div id="serv">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div></div>
@@ -289,6 +287,20 @@ export function cookedSheet(r, onSaved, entry = null) {
   };
 }
 
+/** A new recipe asks one thing at a time: the name, then what goes in, then how. "Klaar" works at every moment. */
+function oneByOne(body, s) {
+  const parts = [["title"], ["servings", "ingredients"], ["steps"]].map((p) => p.map((n) => body[n].closest(".labelled"))), more = $(".fold-row", body);
+  const next = document.createElement("button"); next.className = "btn btn-primary wide"; next.type = "submit"; body.append(next);
+  let at = 0;
+  const show = (move) => {
+    parts.forEach((p, i) => p.forEach((el) => (el.hidden = i !== at)));
+    const last = at === parts.length - 1; more.hidden = !last; next.textContent = last ? "Klaar" : "Volgende";
+    if (move) { s.scroller.scrollTop = 0; $("input, textarea", parts[at][at === 1 ? 1 : 0]).focus(); }
+  };
+  body.addEventListener("submit", () => { if (at === parts.length - 1) return s.close(); at++; show(true); });
+  show();
+}
+
 // ---------- edit: everything saves itself ----------
 export function editSheet(r, { fresh = false } = {}) {
   const body = document.createElement("form");
@@ -310,7 +322,8 @@ export function editSheet(r, { fresh = false } = {}) {
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
   body.kind.value = r.kind;
   body.onsubmit = (e) => e.preventDefault();
-  const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
+  const s = openSheet({ title: fresh ? "Nieuw recept" : "Bewerk", left: "Klaar", body, focus: fresh, onClose: () => flush() });
+  if (fresh) oneByOne(body, s);
   let timer, pending = false;
   const collect = () => ({
     title: body.title.value, kind: body.kind.value, category: body.category.value, origin: body.origin.value,

@@ -42,10 +42,10 @@ export function renderShopping() {
     <div id="items"></div>`, { title: "Boodschappen", actions: [{ id: "more", label: "Meer", icon: "more" }] });
 
   const said = $("#toast"); if (said?.querySelector("button")?.textContent === "Bekijk") said.classList.remove("show"); // you are here now
-  let groups = new Map();
+  let groups = new Map(), several = false; // more than one dish: only then a row says which one it is for
   const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
-      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
+      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
       <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
 
@@ -54,6 +54,7 @@ export function renderShopping() {
     const all = groupItems(state.shopping); groups = new Map(all.map((g) => [g.key, g]));
     const open = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
     const total = all.length;
+    several = new Set(all.map((s) => s.source).filter(Boolean)).size > 1;
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
@@ -80,8 +81,8 @@ export function renderShopping() {
     $("#items").innerHTML =
       (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") +
       (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
-      order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
-      (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") +
+      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
     refreshBadge();
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));

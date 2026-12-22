@@ -181,10 +181,13 @@ function homeScreenSheet() {
 export function discoverSheet(country = "", moment = "") {
   const body = document.createElement("div");
   const picks = [...new Set([...(country ? [country] : []), ...COUNTRIES])];
+  const land = (c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`;
   body.innerHTML = `
-    <div class="chip-row" role="group" aria-label="Land">${picks.map((c) => `<button class="chip" type="button" data-c="${esc(c)}" aria-pressed="${c === country}"><span class="flag">${flag(c)}</span>${esc(c)}</button>`).join("")}</div>
-    <label class="labelled"><span>Ander land of een wens</span><input class="field" name="wish" placeholder="Bijv. Georgië of iets met vis" autocomplete="off"></label>
-    <div class="chip-row" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div>
+    <div class="chip-row" role="group" aria-label="Land">${picks.slice(0, 8).map(land).join("")}</div>
+    <label class="labelled"><span>Of typ waar je zin in hebt</span><input class="field" name="wish" placeholder="Bijv. iets met vis" autocomplete="off"></label>
+    <details class="fold-row"${moment ? " open" : ""}><summary><span class="fold-label">Meer kiezen</span>${icon("next")}</summary><div class="fold-body">
+    <div class="chip-row" role="group" aria-label="Meer landen">${picks.slice(8).map(land).join("")}</div>
+    <div class="chip-row" role="group" aria-label="Moment">${MOMENTS.map((m) => `<button class="chip" type="button" data-mo="${m.id}" aria-pressed="${m.id === moment}">${icon(m.icon)}${m.label}</button>`).join("")}</div></div></details>
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
     <div class="ideas" aria-live="polite"></div>`;
