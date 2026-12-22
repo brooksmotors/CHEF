@@ -6953,6 +6953,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   // public/js/outbox.js
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
+  var CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
   function mergeLate(base, mine, now) {
     const out = { ...now };
     for (const k of Object.keys(mine)) {
@@ -6963,6 +6964,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
       } else out[k] = m;
     }
+    if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
     return out;
   }
   var COLLS = ["shopping", "recipes"];

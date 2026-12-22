@@ -2,6 +2,7 @@
 // or with the app closed right after a tap. Nothing is typed twice, nothing is sent twice.
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
+const CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
 /** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
 export function mergeLate(base, mine, now) {
   const out = { ...now };
@@ -13,6 +14,8 @@ export function mergeLate(base, mine, now) {
       out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => (my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x))];
     } else out[k] = m;
   }
+  // You both rewrote the same part of a recipe: yours shows, theirs is the previous version, one tap away.
+  if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
   return out;
 }
 
