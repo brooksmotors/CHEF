@@ -47,13 +47,16 @@ export function openCook(r, servings, onFinished, onClosed) {
   const drawSteps = () => {
     steps = r.steps; last = steps.length;
     $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last);
-    track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+    track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 320 ? " is-long is-longer" : s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
     $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
     $("[data-log]", root).onclick = () => { leave(); onFinished?.(); };
   };
 
+  // A long step fades out at the bottom while there is more to read.
+  const more = () => { const n = $(".is-now", track); n?.classList.toggle("has-more", n.scrollTop + n.clientHeight < n.scrollHeight - 2); };
+  track.addEventListener("scroll", more, true); addEventListener("resize", more);
   const paint = () => {
     $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length} · ${servings} ${servingsWord(r, servings)}`;
     $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
@@ -62,7 +65,7 @@ export function openCook(r, servings, onFinished, onClosed) {
     next.hidden = index === last;
     next.innerHTML = index === last - 1 ? `Klaar${icon("check")}` : `Volgende${icon("next")}`;
     $$(".cook-step", root).forEach((el, i) => { el.inert = i !== index; el.classList.toggle("is-now", i === index); el.classList.toggle("is-before", i === index - 1); el.classList.toggle("is-after", i === index + 1); });
-    lookingAt(`${r.id}:${index}:`);
+    lookingAt(`${r.id}:${index}:`); more();
   };
   // Every step moves from where it is on the screen now (also halfway through a move) to its new place and size.
   const says = () => $$(".cook-say", track).filter((el) => el.offsetParent);
@@ -131,9 +134,9 @@ export function openCook(r, servings, onFinished, onClosed) {
     if (e.target.closest?.("input, textarea, select, .mark") || document.querySelector(".sheet-shade, .mark, .alert-shade")) return;
     if (e.key === "Escape") { if (!ings.hidden) { ingBtn.click(); ingBtn.focus(); return; } return leave(); }
     if (e.key === " " && e.shiftKey) { e.preventDefault(); return goTo(index - 1); }
-    if (e.key === " " && e.target.closest?.("button")) return; // space presses the button that has the focus
-    const now = $(".is-now", root), down = e.key === "ArrowDown" || e.key === " " || e.key === "PageDown"; // a long step: first read on, then the next one
+    const now = $(".is-now", root), down = e.key === "ArrowDown" || (e.key === " " && !e.target.closest?.("button:not([data-next])")) || e.key === "PageDown"; // a long step: first read on, then the next one
     if ((down && now.scrollTop + now.clientHeight < now.scrollHeight - 2) || (e.key === "ArrowUp" && now.scrollTop > 2)) { e.preventDefault(); now.scrollBy({ top: (down ? 1 : -1) * now.clientHeight * 0.8, behavior: "smooth" }); return; }
+    if (e.key === " " && e.target.closest?.("button")) return; // space presses the button that has the focus
     if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); goTo(index + 1); }
     if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); goTo(index - 1); }
   };
@@ -147,7 +150,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   function close(instant = false) {
     if (closed) return; closed = true; active = null;
     unwatch(); lookingAt(""); closeSheet(); onClosed?.(changed); lock?.release?.().catch(() => {});
-    document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey);
+    document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey); removeEventListener("resize", more);
     document.body.classList.remove("cooking"); app.inert = false; if (instant !== true) $("[data-cook]", app)?.focus({ preventScroll: true });
     if (instant === true) root.remove(); else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
   }
@@ -172,7 +175,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   });
   chefBtn.onclick = () => chef.open();
 
-  drawSteps(); paint(); drawTimers();
+  drawSteps(); paint(); drawTimers(); more();
   active = { close };
   $("[data-next]", root).focus({ preventScroll: true });
 }

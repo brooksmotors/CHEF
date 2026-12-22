@@ -1736,7 +1736,7 @@ h1, h2, h3, p { margin: 0; }
 .dish-fav svg { width: var(--sp-16); height: var(--sp-16); }
 .dish-tag { position: absolute; left: var(--sp-8); bottom: var(--sp-8); display: inline-flex; align-items: center; gap: var(--sp-4); height: var(--sp-24); padding: 0 var(--sp-8); border-radius: var(--radius-card, 14px); background: var(--m); color: var(--on-fill); font-size: var(--text-caption); font-weight: 600; }
 .dish-tag svg { width: var(--sp-14); height: var(--sp-14); }
-.dish-name { margin-top: var(--sp-8); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dish-name { overflow-wrap: anywhere; hyphens: auto; margin-top: var(--sp-8); font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dish-line { margin-top: var(--sp-2); color: var(--stone); font-size: var(--text-footnote); line-height: var(--text-footnote--line-height); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dish-rate { display: inline-flex; align-items: center; vertical-align: bottom; gap: var(--sp-2); margin-right: var(--sp-6); color: var(--ink); font-weight: 600; }
 .dish-rate svg { width: var(--sp-12); height: var(--sp-12); color: var(--star); }
@@ -1891,6 +1891,8 @@ h1, h2, h3, p { margin: 0; }
 .cook-step.is-now > * { flex: none; }
 .cook-say { transform-origin: 0 0; font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
 .cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.72); line-height: 1.25; }
+.cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.56); line-height: 1.35; }
+.cook-step.has-more { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end.is-now { align-items: center; text-align: center; }
@@ -2507,7 +2509,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60;
     return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
   };
-  var PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
+  var PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje op in te ten ter om aan af als bij door over onder tot zonder en of er dan nog wat zo eventueel".split(" "));
   var words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
   var stem = (w) => w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w;
   var STOCK = /bouillon|fond/;
@@ -4611,7 +4613,7 @@ ${fullRecipe(r)}`,
       steps = r.steps;
       last = steps.length;
       $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last);
-      track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+      track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 320 ? " is-long is-longer" : s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
       $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
@@ -4620,6 +4622,12 @@ ${fullRecipe(r)}`,
         onFinished?.();
       };
     };
+    const more = () => {
+      const n = $(".is-now", track);
+      n?.classList.toggle("has-more", n.scrollTop + n.clientHeight < n.scrollHeight - 2);
+    };
+    track.addEventListener("scroll", more, true);
+    addEventListener("resize", more);
     const paint2 = () => {
       $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length} \xB7 ${servings} ${servingsWord(r, servings)}`;
       $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
@@ -4634,6 +4642,7 @@ ${fullRecipe(r)}`,
         el.classList.toggle("is-after", i === index + 1);
       });
       lookingAt(`${r.id}:${index}:`);
+      more();
     };
     const says = () => $$(".cook-say", track).filter((el) => el.offsetParent);
     const goTo = (i) => {
@@ -4730,13 +4739,13 @@ ${fullRecipe(r)}`,
         e.preventDefault();
         return goTo(index - 1);
       }
-      if (e.key === " " && e.target.closest?.("button")) return;
-      const now = $(".is-now", root), down = e.key === "ArrowDown" || e.key === " " || e.key === "PageDown";
+      const now = $(".is-now", root), down = e.key === "ArrowDown" || e.key === " " && !e.target.closest?.("button:not([data-next])") || e.key === "PageDown";
       if (down && now.scrollTop + now.clientHeight < now.scrollHeight - 2 || e.key === "ArrowUp" && now.scrollTop > 2) {
         e.preventDefault();
         now.scrollBy({ top: (down ? 1 : -1) * now.clientHeight * 0.8, behavior: "smooth" });
         return;
       }
+      if (e.key === " " && e.target.closest?.("button")) return;
       if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
         e.preventDefault();
         goTo(index + 1);
@@ -4769,6 +4778,7 @@ ${fullRecipe(r)}`,
       });
       document.removeEventListener("visibilitychange", onVisible);
       document.removeEventListener("keydown", onKey);
+      removeEventListener("resize", more);
       document.body.classList.remove("cooking");
       app.inert = false;
       if (instant !== true) $("[data-cook]", app)?.focus({ preventScroll: true });
@@ -4806,6 +4816,7 @@ ${fullRecipe(r)}`,
     drawSteps();
     paint2();
     drawTimers();
+    more();
     active = { close };
     $("[data-next]", root).focus({ preventScroll: true });
   }
@@ -6219,7 +6230,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) card.innerHTML = `<div class="answer-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "glazen" : "personen"}`, plural(d.recipe.ingredients.length, "ingredi\xEBnt", "ingredi\xEBnten")].filter(Boolean).join(" \xB7 ")}</span></div>`;
       const acts = document.createElement("div");
       acts.className = "answer-acts";
-      let saved = state.recipes.find((r) => r.id === d.saved) || null;
+      const names = (r) => r.ingredients.map((i) => i.name.toLowerCase()).join("|");
+      let saved = state.recipes.find((r) => r.id === d.saved) || d.recipe && state.recipes.find((r) => r.title.toLowerCase() === d.recipe.title.toLowerCase() && names(r) === names(d.recipe)) || null;
       let kept = null;
       const save2 = async () => {
         if (saved) return saved;

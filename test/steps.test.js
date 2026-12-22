@@ -81,3 +81,10 @@ test("a time in a step is one timer, however it is written", async () => {
   assert.deepEqual(t("Bak 1 uur, laat 10 minuten rusten."), [["1 uur", 3600], ["10 minuten", 600]]);
   assert.deepEqual(t("Gaar drie kwartier; roer na een kwartier."), [["drie kwartier", 2700], ["kwartier", 900]]);
 });
+
+test("a small word is not an ingredient: a lid that goes on is no pears on juice", async () => {
+  const { ingredientsIn } = await import("../public/js/ingredients.js");
+  const ing = ["rijst", "peren op sap", "boter"].map((name) => ({ name }));
+  assert.deepEqual(ingredientsIn("Kook 300 g rijst met water, deksel erop, op laag vuur.", ing).map((i) => i.name), ["rijst"]);
+  assert.deepEqual(ingredientsIn("Leg de peren in de schaal.", ing).map((i) => i.name), ["peren op sap"]);
+});

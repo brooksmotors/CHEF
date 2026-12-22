@@ -105,7 +105,7 @@ export const fmtClock = (s) => {
 };
 
 // ---------- which ingredients does this step use? ----------
-const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
+const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje op in te ten ter om aan af als bij door over onder tot zonder en of er dan nog wat zo eventueel".split(" "));
 const words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
 const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
 // "citroen" is in "citroensap", "olie" in "olijfolie"; short words (ui, ei) only match themselves.
