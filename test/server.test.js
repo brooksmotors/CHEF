@@ -142,7 +142,7 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   assert.equal(auth.isOwner(user), true);
   // a stranger asks, is told to wait, the owner approves, then the stranger gets in (own household)
   const imme = { ...good, sub: "456", email: "imme@example.com", given_name: "Imme" };
-  await assert.rejects(auth.login(req, { credential: mint(imme) }), /Aanvraag verstuurd/);
+  await assert.rejects(auth.login(req, { credential: mint(imme) }), { code: "pending" }); // the login page turns this into a waiting screen
   assert.equal(auth.approvals()["imme@example.com"].status, "pending");
   await auth.decide("imme@example.com", "approved", user.household);
   const r = await auth.login(req, { credential: mint(imme) });

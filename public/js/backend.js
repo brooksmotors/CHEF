@@ -266,11 +266,11 @@ async function imagesFor(photo) {
   return photo;
 }
 
-async function parseRecipe({ text, photo, mode = "recept", source = "" }) {
+async function parseRecipe({ text, photo, source = "" }) {
   if (!sample) throw fail("De AI-chef is hier niet beschikbaar.", 503);
-  const task = photo && mode === "gerecht"
-    ? `Op de foto staat een gerecht of losse ingrediënten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.\nIs het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingrediënten die je op de foto herkent.\nZijn het losse ingrediënten: bedenk één lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.\nZet in "story" één korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `\nWensen van de kok, houd je hieraan: ${text}` : ""}`
-    : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden. Is het tekst van een webpagina, negeer dan menu's, reclame, reacties en andere recepten; houd het aantal personen van het recept aan.\n\nHet recept:\n${text || "(zie foto)"}`;
+  const task = photo
+    ? `Kijk goed wat er op de foto staat.\nIs het een geschreven of gedrukt recept (kookboek, briefje, scherm): neem over wat er staat, vertaal naar het Nederlands, reken om naar metrische eenheden, vul alleen logische dingen aan (gangpad, eenheden) en laat "story" leeg.\nIs het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingrediënten die je op de foto herkent.\nZijn het losse ingrediënten (een koelkast, een boodschappentas): bedenk één lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.\nZet bij een gerecht of losse ingrediënten in "story" één korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `\nWensen van de kok, houd je hieraan: ${text}` : ""}`
+    : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden. Is het tekst van een webpagina, negeer dan menu's, reclame, reacties en andere recepten; houd het aantal personen van het recept aan.\n\nHet recept:\n${text}`;
   const prompt = `${RULES}\n\n${task}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
   try { const r = cleanRecipe(await sample.json(prompt, { images: await imagesFor(photo), cache: false })); if (/^https?:\/\//.test(source)) r.source_url = source.slice(0, 500); return r; }
   catch (e) { throw aiError(e); }
@@ -401,7 +401,7 @@ export async function api(path, opts = {}) {
   if ((x = m(/^\/api\/recipes\/([^/]+)$/))) {
     const r = needRecipe(x[1]);
     if (method === "GET") return r;
-    if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), updated_at: sqlNow() });
+    if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...(body.keep ? { prev: versionOf(r) } : {}), updated_at: sqlNow() });
     if (method === "DELETE") {
       recipes.delete(r.id); photos.delete(r.id); sigRecipes = JSON.stringify(listRecipes().map(docOf));
       await write(() => store.del("recipes", r.id));
@@ -502,7 +502,7 @@ export async function api(path, opts = {}) {
     return { ok: true };
   }
 
-  if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept"), source: String(form?.get("source") || "") });
+  if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 60_000), photo: form?.get("photo") || null, source: String(form?.get("source") || "") });
   if (p === "/api/variant") return variant(body);
   if (p === "/api/adjust") return adjust(body);
   if (p === "/api/discover") return discover(body);
@@ -512,6 +512,7 @@ export async function api(path, opts = {}) {
     return [...chat];
   }
   if (p === "/api/chat/saved") { const said = chat?.find((c) => c.data?.recipe === body.recipe); if (said) { said.data.saved = body.id; await saveChat(); } return { ok: true }; }
+  if (p === "/api/chat" && method === "PUT") { chat = Array.isArray(body.messages) ? body.messages : []; await saveChat(); return { ok: true }; }
   if (p === "/api/chat" && method === "DELETE") { chat = []; await saveChat(); return { ok: true }; }
   throw fail("Niet gevonden.", 404);
 }

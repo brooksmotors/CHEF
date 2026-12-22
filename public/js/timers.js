@@ -42,6 +42,8 @@ export function startTimer({ key, label, seconds, title }) {
   save(); haptic(12); unlockSound(); askNotify(); tick();
 }
 export function stopTimer(key, redraw = true) {
+  const t = timers.find((x) => x.key === key);
+  if (redraw && t && t.end > Date.now()) toast("Timer gestopt", { action: "Zet terug", run: () => { if (!timerFor(key)) { timers.push(t); save(); tick(); } } });
   timers = timers.filter((t) => t.key !== key); save();
   if (redraw) tick();
 }

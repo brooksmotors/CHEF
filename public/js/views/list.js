@@ -1,6 +1,6 @@
 // The book: every recipe as a tile, with search and quick filters.
 import { $, $$, app, state, api, esc, icon, hue, kindIcon, plural, toast, attachMic, shrinkPhoto, replaceRecipe, cheffing } from "../core.js";
-import { shell, go, onAct } from "../shell.js";
+import { shell, go, currentHash, onAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
@@ -128,7 +128,9 @@ export function renderList() {
     const picked = MOMENTS.find((m) => m.id === state.moment);
     drawReady(!active);
     $("#list").innerHTML = all.length === 0
-      ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak, vertel of fotografeer je eerste recept.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>`
+      ? state.me.ai
+        ? `<div class="first"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>`
+        : `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>`
       : !active ? shelves()
       : list.length === 0
         ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>`
@@ -136,6 +138,7 @@ export function renderList() {
            <div class="dishes">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `${discoverBanner(state.origin)}` : ""}`;
     $$("#list [data-discover]").forEach((b) => (b.onclick = () => discoverSheet(b.dataset.discover, state.moment)));
     $$("#list [data-new]").forEach((b) => (b.onclick = newRecipeSheet));
+    $$("#list [data-first]").forEach((b) => (b.onclick = () => firstRecipe(b)));
     $$("#list [data-all]").forEach((b) => (b.onclick = () => { state.moment = b.dataset.all; drawFilters(); drawGrid(); window.scrollTo({ top: 0 }); }));
     $("#list [data-clear]")?.addEventListener("click", () => { Object.assign(state, { moment: "", fav: false, origin: "", diet: [], q: "" }); const inp = $(".find input", app); if (inp) inp.value = ""; drawFilters(); drawGrid(); });
     $("#list [data-ask]")?.addEventListener("click", () => { state.chefDraft = state.q; go("#/chef"); });
@@ -235,45 +238,51 @@ function profileSheet() {
   ta.oninput = () => { dirty = true; s.saved.textContent = ""; clearTimeout(timer); timer = setTimeout(save, 700); };
 }
 
+// A brand-new book: well-known dishes, the chef writes the one you tap.
+const FIRST = [["Spaghetti carbonara", "Italië"], ["Groene curry met kip", "Thailand"], ["Shakshuka", "Israël"], ["Pannenkoeken", "Nederland"]];
+async function firstRecipe(b) {
+  const all = $$("[data-first], [data-new]", b.closest(".first")), name = $(".item-name", b), err = $(".first .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
+  all.forEach((x) => (x.disabled = true)); name.innerHTML = cheffing(); err.textContent = "";
+  try {
+    const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title, origin } }) }));
+    if (currentHash() === "#/recepten") go(`#/recept/${r.id}`); // walked away meanwhile: it simply waits in the book
+  } catch (ex) { err.textContent = ex.message; name.textContent = title; all.forEach((x) => (x.disabled = false)); }
+}
+
 // ---------- new recipe: paste text or a link, dictate, photograph, or fill in yourself ----------
 const looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 
-let newDraft = ""; try { newDraft = sessionStorage.getItem("rb_draft") || ""; } catch { /* private mode */ }
-const keepDraft = (t) => { newDraft = t; try { sessionStorage.setItem("rb_draft", t); } catch { /* in memory */ } };
+let newDraft = ""; try { newDraft = localStorage.getItem("rb_draft") || ""; } catch { /* private mode */ }
+const keepDraft = (t) => { newDraft = t; try { localStorage.setItem("rb_draft", t); } catch { /* in memory */ } };
 export function newRecipeSheet() {
   const body = document.createElement("div");
   body.innerHTML = `
     <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Een link, de tekst, of wat je nog weet"></textarea></label>
     <div class="chip-row">
       <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
-      <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
-      <button class="btn btn-accent btn-sm" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto</button>
     </div>
     <div class="picked" hidden></div>
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
-    <button class="btn btn-accent wide" data-self>Vul het zelf in</button>`;
+    <button class="link wide" data-self>Vul het zelf in</button>`;
   const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => keepDraft(text.value) });
   const text = $("textarea", body); text.value = newDraft; text.addEventListener("input", () => keepDraft(text.value)); // closed by accident: your words are still there
   const err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
   let photo = null;
   attachMic($(".mic", body), text);
-  // "recept": a cookbook page or a note to copy. "gerecht": a plate or loose ingredients to recognise.
-  let mode = "recept";
-  const label = () => { $("span", read).textContent = photo && mode === "gerecht" ? "Herken en maak het recept" : "Maak er een recept van"; };
-  $$("[data-photo]", body).forEach((b) => (b.onclick = () => {
+  // A cookbook page, a plate or an open fridge: the chef sees for itself which of the three it is.
+  $("[data-photo]", body).onclick = () => {
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
     inp.onchange = () => {
-      err.textContent = ""; photo = inp.files[0] || null; picked.hidden = !photo; mode = b.dataset.photo;
+      err.textContent = ""; photo = inp.files[0] || null; picked.hidden = !photo;
       if (photo) {
-        picked.innerHTML = `<img alt=""><span>${mode === "gerecht" ? "Ik herken het gerecht of de ingrediënten" : esc(photo.name)}</span><button class="round-btn round-plain" aria-label="Haal foto weg">${icon("x")}</button>`;
-        $("img", picked).src = URL.createObjectURL(photo); $("button", picked).onclick = () => { photo = null; picked.hidden = true; label(); };
-        if (mode === "gerecht") text.placeholder = "Wil je iets anders dan normaal? Bijv. 'zonder koriander' of 'vegetarisch'.";
+        picked.innerHTML = `<img alt=""><span>${esc(photo.name)}</span><button class="round-btn round-plain" aria-label="Haal foto weg">${icon("x")}</button>`;
+        $("img", picked).src = URL.createObjectURL(photo); $("button", picked).onclick = () => { photo = null; picked.hidden = true; };
       }
-      label();
     };
     inp.click();
-  }));
+  };
   $("[data-self]", body).onclick = async () => { s.close(); await createAndEdit({ title: "" }); };
   read.onclick = async () => {
     const value = text.value.trim();
@@ -286,10 +295,10 @@ export function newRecipeSheet() {
     try {
       let content = value, source = "";
       if (isLink) { const pg = await window.chefAccount.readUrl(value); content = pg.text; source = pg.url; }
-      const fd = new FormData(); fd.append("text", content); fd.append("mode", photo ? mode : "recept"); if (source) fd.append("source", source);
+      const fd = new FormData(); fd.append("text", content);  if (source) fd.append("source", source);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
       const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
-      replaceRecipe(r); text.value = ""; s.close(); go(`#/recept/${r.id}`);
+      replaceRecipe(r); text.value = ""; keepDraft(""); s.close(); go(`#/recept/${r.id}`);
     } catch (ex) { err.textContent = ex.message; read.disabled = false; read.innerHTML = label; }
   };
 }

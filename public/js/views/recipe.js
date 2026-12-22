@@ -14,11 +14,12 @@ export const qtyText = (i, f = 1) => (i.qty ? amountText(i.qty * f, i.unit) : i.
 export const starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
 
 // Per recipe, for as long as the app is open: chosen servings and what you already have.
-// Also kept over a reload of this window.
+// Also after closing the app, for half a day: what is in the house changes.
 const memory = new Map();
 const MEM = "rb_mem";
-try { for (const [id, v] of Object.entries(JSON.parse(sessionStorage.getItem(MEM) || "{}"))) memory.set(id, { n: v.n, have: new Set(v.have) }); } catch { /* start clean */ }
-addEventListener("pagehide", () => { try { sessionStorage.setItem(MEM, JSON.stringify(Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }])))); } catch { /* private mode */ } });
+try { const kept = JSON.parse(localStorage.getItem(MEM) || "{}"); if (Date.now() - kept.at < 43_200_000) for (const [id, v] of Object.entries(kept.of)) memory.set(id, { n: v.n, have: new Set(v.have) }); } catch { /* start clean */ }
+const keepMemory = () => { try { localStorage.setItem(MEM, JSON.stringify({ at: Date.now(), of: Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }])) })); } catch { /* private mode */ } };
+addEventListener("pagehide", keepMemory); document.addEventListener("visibilitychange", () => { if (document.hidden) keepMemory(); });
 const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); const m = memory.get(r.id); if (r.list?.servings) m.n = r.list.servings; return m; };
 
 let stopTimerWatch = null;
@@ -137,7 +138,7 @@ export async function renderRecipe(id) {
     { label: "Bewerk", icon: "pencil", run: () => editSheet(r) },
     r.prev && { label: "Zet vorige versie terug", icon: "again", run: () => swapVersion(r) },
     { label: r.photo_url ? "Andere foto" : "Foto toevoegen", icon: "photo", run: () => choosePhoto(r) },
-    r.photo_url && { label: "Verwijder foto", icon: "trash", run: async () => { try { replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "DELETE" })); renderRecipe(r.id); } catch (ex) { toast(ex.message); } } },
+    r.photo_url && { label: "Verwijder foto", icon: "trash", run: () => confirmDanger({ title: "Foto verwijderen?", text: "Dit kan niet terug.", action: "Verwijder", onConfirm: async () => { try { replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "DELETE" })); renderRecipe(r.id); } catch (ex) { toast(ex.message); } } }) },
     { label: "Kopieer recept", icon: "copy", run: () => shareRecipe(r) },
     { label: "Verwijder", icon: "trash", danger: true, run: () => confirmDanger({
       title: "Recept verwijderen?", text: `"${r.title}" gaat er voorgoed uit, met kooklog en foto. Dit kan niet terug.`, action: "Verwijder",
@@ -169,13 +170,19 @@ const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !=
 const listButtons = (r, label, disabled = false) => othersOnList(r)
   ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
   : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
+/** The list as it was before it was replaced. */
+export async function listBack(was) {
+  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } }); refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
+  catch (ex) { toast(ex.message); }
+}
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
+  const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
   try {
     const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
-    return res;
+    return { ...res, was };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
 }
 /** The one way onto the list, from a recipe and from the chef's answer: how many people, and leave out what you have. */
@@ -201,7 +208,9 @@ export function shopSheet(r, onDone, save) {
         const names = new Set(left.map((i) => r.ingredients[i].name)); left = to.ingredients.flatMap((x, i) => (names.has(x.name) ? [i] : []));
       }
       const res = await toList(to, { servings: people, skip: left }, b); if (!res) return;
-      m.n = people; s.close(); onDone?.(); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
+      m.n = people; s.close(); onDone?.();
+      if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
+      toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
     }));
   };
   draw();
@@ -285,6 +294,9 @@ export function editSheet(r, { fresh = false } = {}) {
   const body = document.createElement("form");
   body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <label class="labelled"><span>Ingrediënten</span><textarea class="field" name="ingredients" rows="7" placeholder="Eén per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>Eén per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
+    <label class="labelled"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="Eén stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
+    <details class="fold-row"><summary><span class="fold-label">Meer invullen</span>${icon("next")}</summary><div class="fold-body">
     <div class="two">
       <label class="labelled"><span>Soort</span><select class="field" name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
       <label class="labelled"><span>Soort gerecht</span><select class="field" name="category">${[...new Set([...(r.category ? [r.category] : [""]), ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies…")}</option>`).join("")}</select></label>
@@ -294,10 +306,8 @@ export function editSheet(r, { fresh = false } = {}) {
       <label class="labelled"><span>Voor hoeveel</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
       <label class="labelled"><span>Minuten</span><input class="field" name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
     </div>
-    <label class="labelled"><span>Ingrediënten</span><textarea class="field" name="ingredients" rows="7" placeholder="Eén per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>Eén per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
-    <label class="labelled"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="Eén stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
-    <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
+    <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
   body.kind.value = r.kind;
   body.onsubmit = (e) => e.preventDefault();
   const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
@@ -309,14 +319,17 @@ export function editSheet(r, { fresh = false } = {}) {
     steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
     tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean),
   });
+  let first = !fresh; // the recipe as it was before this edit stays behind "Zet vorige versie terug"
   const save = async () => {
     pending = false; s.saved.textContent = "Bewaren…";
-    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: collect() }); Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); s.saved.textContent = "Bewaard ✓"; }
+    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); s.saved.textContent = "Bewaard ✓"; }
     catch (ex) { s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
   // A new recipe that was closed without anything filled in does not belong in the book.
   const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
-  const flush = () => { clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
+  const away = () => { if (document.hidden && pending) { clearTimeout(timer); save(); } }; // app closed while typing
+  document.addEventListener("visibilitychange", away);
+  const flush = () => { document.removeEventListener("visibilitychange", away); clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
     if (untouched()) {
       try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); } catch {}
       state.recipes = state.recipes.filter((x) => x.id !== r.id);

@@ -1762,6 +1762,8 @@ h1, h2, h3, p { margin: 0; }
 .plain-btn > svg { flex: none; width: var(--sp-16); height: var(--sp-16); color: var(--stone); }
 .wide { width: 100%; min-height: var(--sp-44); }
 * + .wide { margin-top: var(--sp-8); }
+.first { display: grid; gap: var(--sp-14); max-width: var(--container-sheet, 30rem); margin: var(--sp-20) auto 0; }
+.first > .empty-title { text-align: center; }
 .hit { position: relative; }
 .hit::after { content: ""; position: absolute; inset: calc(-1 * var(--sp-8)); }
 .sheet-lead { margin-bottom: var(--sp-14); color: var(--stone); font-size: var(--text-subheadline); line-height: var(--text-subheadline--line-height); }
@@ -2696,16 +2698,17 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     if (!caps?.images) throw fail2("Foto's meesturen kan in dit venster niet.");
     return photo;
   }
-  async function parseRecipe({ text, photo, mode = "recept", source = "" }) {
+  async function parseRecipe({ text, photo, source = "" }) {
     if (!sample) throw fail2("De AI-chef is hier niet beschikbaar.", 503);
-    const task = photo && mode === "gerecht" ? `Op de foto staat een gerecht of losse ingredi\xEBnten (bijvoorbeeld een koelkast of een boodschappentas). Kijk goed wat erop staat.
+    const task = photo ? `Kijk goed wat er op de foto staat.
+Is het een geschreven of gedrukt recept (kookboek, briefje, scherm): neem over wat er staat, vertaal naar het Nederlands, reken om naar metrische eenheden, vul alleen logische dingen aan (gangpad, eenheden) en laat "story" leeg.
 Is het een gerecht: geef het recept zoals het gewoonlijk gemaakt wordt, met de ingredi\xEBnten die je op de foto herkent.
-Zijn het losse ingredi\xEBnten: bedenk \xE9\xE9n lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.
-Zet in "story" \xE9\xE9n korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `
+Zijn het losse ingredi\xEBnten (een koelkast, een boodschappentas): bedenk \xE9\xE9n lekker gerecht dat je ermee maakt en gebruik vooral wat op de foto staat.
+Zet bij een gerecht of losse ingredi\xEBnten in "story" \xE9\xE9n korte zin over wat je op de foto herkende en hoe zeker je bent. Weet je het land van herkomst, vul dan "origin" in.${text ? `
 Wensen van de kok, houd je hieraan: ${text}` : ""}` : `Zet dit om naar een recept voor ons receptenboek. Neem over wat er staat; vul alleen logische dingen aan (gangpad, eenheden). Vertaal naar het Nederlands en reken om naar metrische eenheden. Is het tekst van een webpagina, negeer dan menu's, reclame, reacties en andere recepten; houd het aantal personen van het recept aan.
 
 Het recept:
-${text || "(zie foto)"}`;
+${text}`;
     const prompt = `${RULES}
 
 ${task}
@@ -2896,7 +2899,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     if (x = m(/^\/api\/recipes\/([^/]+)$/)) {
       const r = needRecipe(x[1]);
       if (method === "GET") return r;
-      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), updated_at: sqlNow() });
+      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
       if (method === "DELETE") {
         recipes.delete(r.id);
         photos.delete(r.id);
@@ -3029,7 +3032,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
       return { ok: true };
     }
-    if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, mode: String(form?.get("mode") || "recept"), source: String(form?.get("source") || "") });
+    if (p === "/api/ai/parse") return parseRecipe({ text: String(form?.get("text") || "").slice(0, 6e4), photo: form?.get("photo") || null, source: String(form?.get("source") || "") });
     if (p === "/api/variant") return variant(body);
     if (p === "/api/adjust") return adjust(body);
     if (p === "/api/discover") return discover(body);
@@ -3047,6 +3050,11 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         said.data.saved = body.id;
         await saveChat();
       }
+      return { ok: true };
+    }
+    if (p === "/api/chat" && method === "PUT") {
+      chat = Array.isArray(body.messages) ? body.messages : [];
+      await saveChat();
       return { ok: true };
     }
     if (p === "/api/chat" && method === "DELETE") {
@@ -3883,7 +3891,15 @@ Verhaal: ${r.story}` : "");
     tick();
   }
   function stopTimer(key, redraw = true) {
-    timers = timers.filter((t) => t.key !== key);
+    const t = timers.find((x) => x.key === key);
+    if (redraw && t && t.end > Date.now()) toast("Timer gestopt", { action: "Zet terug", run: () => {
+      if (!timerFor(key)) {
+        timers.push(t);
+        save();
+        tick();
+      }
+    } });
+    timers = timers.filter((t2) => t2.key !== key);
     save();
     if (redraw) tick();
   }
@@ -4494,14 +4510,14 @@ Verhaal: ${r.story}` : "");
       { label: "Bewerk", icon: "pencil", run: () => editSheet(r) },
       r.prev && { label: "Zet vorige versie terug", icon: "again", run: () => swapVersion(r) },
       { label: r.photo_url ? "Andere foto" : "Foto toevoegen", icon: "photo", run: () => choosePhoto(r) },
-      r.photo_url && { label: "Verwijder foto", icon: "trash", run: async () => {
+      r.photo_url && { label: "Verwijder foto", icon: "trash", run: () => confirmDanger({ title: "Foto verwijderen?", text: "Dit kan niet terug.", action: "Verwijder", onConfirm: async () => {
         try {
           replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "DELETE" }));
           renderRecipe(r.id);
         } catch (ex) {
           toast(ex.message);
         }
-      } },
+      } }) },
       { label: "Kopieer recept", icon: "copy", run: () => shareRecipe(r) },
       { label: "Verwijder", icon: "trash", danger: true, run: () => confirmDanger({
         title: "Recept verwijderen?",
@@ -4543,15 +4559,26 @@ Bereiding:
 ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     navigator.clipboard.writeText(text).then(() => toast("Recept gekopieerd, plak het waar je wilt \u2713"), () => toast("Kopi\xEBren lukt hier niet."));
   }
+  async function listBack(was) {
+    try {
+      await api("/api/shopping?all=1", { method: "DELETE" });
+      state.shopping = await api("/api/shopping", { json: { restore: was } });
+      refreshBadge();
+      if (currentHash() === "#/boodschappen") go("#/boodschappen");
+    } catch (ex) {
+      toast(ex.message);
+    }
+  }
   async function toList(r, json2, btn) {
     const all = $$("[data-to]", btn.parentElement);
     all.forEach((b) => b.disabled = true);
+    const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
       const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, add: btn.dataset.to === "add" } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();
-      return res;
+      return { ...res, was };
     } catch (ex) {
       toast(ex.message);
       all.forEach((b) => b.disabled = false);
@@ -4604,6 +4631,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         m.n = people;
         s.close();
         onDone?.();
+        if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
         toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`, { action: "Bekijk", run: () => go("#/boodschappen") });
       });
     };
@@ -4736,6 +4764,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const body = document.createElement("form");
     body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <label class="labelled"><span>Ingredi\xEBnten</span><textarea class="field" name="ingredients" rows="7" placeholder="E\xE9n per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>E\xE9n per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
+    <label class="labelled"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="E\xE9n stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
+    <details class="fold-row"><summary><span class="fold-label">Meer invullen</span>${icon("next")}</summary><div class="fold-body">
     <div class="two">
       <label class="labelled"><span>Soort</span><select class="field" name="kind"><option value="eten">Eten</option><option value="drinken">Drinken</option></select></label>
       <label class="labelled"><span>Soort gerecht</span><select class="field" name="category">${[.../* @__PURE__ */ new Set([...r.category ? [r.category] : [""], ...CATEGORIES.eten, ...CATEGORIES.drinken])].map((c) => `<option value="${esc(c)}" ${c === r.category ? "selected" : ""}>${esc(c ? c[0].toUpperCase() + c.slice(1) : "Kies\u2026")}</option>`).join("")}</select></label>
@@ -4745,10 +4776,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       <label class="labelled"><span>Voor hoeveel</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
       <label class="labelled"><span>Minuten</span><input class="field" name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
     </div>
-    <label class="labelled"><span>Ingredi\xEBnten</span><textarea class="field" name="ingredients" rows="7" placeholder="E\xE9n per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>E\xE9n per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
-    <label class="labelled"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="E\xE9n stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
-    <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label>`;
+    <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
     body.kind.value = r.kind;
     body.onsubmit = (e) => e.preventDefault();
     const s = openSheet({ title: "Bewerk", left: "Klaar", body, onClose: () => flush() });
@@ -4765,11 +4794,13 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
       tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean)
     });
+    let first = !fresh;
     const save2 = async () => {
       pending = false;
       s.saved.textContent = "Bewaren\u2026";
       try {
-        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: collect() });
+        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } });
+        first = false;
         Object.assign(r, u);
         replaceRecipe(r);
         memory.delete(r.id);
@@ -4780,7 +4811,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
     const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+    const away = () => {
+      if (document.hidden && pending) {
+        clearTimeout(timer);
+        save2();
+      }
+    };
+    document.addEventListener("visibilitychange", away);
     const flush = () => {
+      document.removeEventListener("visibilitychange", away);
       clearTimeout(timer);
       const p = pending ? save2() : Promise.resolve();
       p.then(async () => {
@@ -4803,7 +4842,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       timer = setTimeout(save2, 700);
     });
   }
-  var servingsWord, qtyText, starsHtml, memory, MEM, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS;
+  var servingsWord, qtyText, starsHtml, memory, MEM, keepMemory, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS;
   var init_recipe = __esm({
     "public/js/views/recipe.js"() {
       init_core();
@@ -4821,14 +4860,19 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       memory = /* @__PURE__ */ new Map();
       MEM = "rb_mem";
       try {
-        for (const [id, v] of Object.entries(JSON.parse(sessionStorage.getItem(MEM) || "{}"))) memory.set(id, { n: v.n, have: new Set(v.have) });
+        const kept2 = JSON.parse(localStorage.getItem(MEM) || "{}");
+        if (Date.now() - kept2.at < 432e5) for (const [id, v] of Object.entries(kept2.of)) memory.set(id, { n: v.n, have: new Set(v.have) });
       } catch {
       }
-      addEventListener("pagehide", () => {
+      keepMemory = () => {
         try {
-          sessionStorage.setItem(MEM, JSON.stringify(Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }]))));
+          localStorage.setItem(MEM, JSON.stringify({ at: Date.now(), of: Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }])) }));
         } catch {
         }
+      };
+      addEventListener("pagehide", keepMemory);
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) keepMemory();
       });
       mem = (r) => {
         if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: /* @__PURE__ */ new Set() });
@@ -4958,10 +5002,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet.length;
       const picked = MOMENTS.find((m) => m.id === state.moment);
       drawReady(!active2);
-      $("#list").innerHTML = all.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak, vertel of fotografeer je eerste recept.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
+      $("#list").innerHTML = all.length === 0 ? state.me.ai ? `<div class="first"><h2 class="empty-title">Kies je eerste recept</h2><div class="group">${FIRST.map(([t, o], i) => `<button class="set-row is-plain plain-btn" data-first="${i}"><span class="flag">${flag(o)}</span><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div><p class="form-error" role="alert"></p><button class="btn btn-accent wide" data-new>${icon("plus")}Voeg je eigen recept toe</button></div>` : `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
            <div class="dishes">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `${discoverBanner(state.origin)}` : ""}`;
       $$("#list [data-discover]").forEach((b) => b.onclick = () => discoverSheet(b.dataset.discover, state.moment));
       $$("#list [data-new]").forEach((b) => b.onclick = newRecipeSheet);
+      $$("#list [data-first]").forEach((b) => b.onclick = () => firstRecipe(b));
       $$("#list [data-all]").forEach((b) => b.onclick = () => {
         state.moment = b.dataset.all;
         drawFilters();
@@ -5117,19 +5162,32 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       timer = setTimeout(save2, 700);
     };
   }
+  async function firstRecipe(b) {
+    const all = $$("[data-first], [data-new]", b.closest(".first")), name = $(".item-name", b), err = $(".first .form-error"), [title, origin] = FIRST[Number(b.dataset.first)];
+    all.forEach((x) => x.disabled = true);
+    name.innerHTML = cheffing();
+    err.textContent = "";
+    try {
+      const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title, origin } }) }));
+      if (currentHash() === "#/recepten") go(`#/recept/${r.id}`);
+    } catch (ex) {
+      err.textContent = ex.message;
+      name.textContent = title;
+      all.forEach((x) => x.disabled = false);
+    }
+  }
   function newRecipeSheet() {
     const body = document.createElement("div");
     body.innerHTML = `
     <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Een link, de tekst, of wat je nog weet"></textarea></label>
     <div class="chip-row">
       <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
-      <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
-      <button class="btn btn-accent btn-sm" type="button" data-photo="gerecht">${icon("camera")}Foto van gerecht</button>
+      <button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto</button>
     </div>
     <div class="picked" hidden></div>
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
-    <button class="btn btn-accent wide" data-self>Vul het zelf in</button>`;
+    <button class="link wide" data-self>Vul het zelf in</button>`;
     const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => keepDraft(text.value) });
     const text = $("textarea", body);
     text.value = newDraft;
@@ -5137,11 +5195,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
     let photo = null;
     attachMic($(".mic", body), text);
-    let mode = "recept";
-    const label = () => {
-      $("span", read).textContent = photo && mode === "gerecht" ? "Herken en maak het recept" : "Maak er een recept van";
-    };
-    $$("[data-photo]", body).forEach((b) => b.onclick = () => {
+    $("[data-photo]", body).onclick = () => {
       const inp = document.createElement("input");
       inp.type = "file";
       inp.accept = "image/*";
@@ -5149,21 +5203,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         err.textContent = "";
         photo = inp.files[0] || null;
         picked.hidden = !photo;
-        mode = b.dataset.photo;
         if (photo) {
-          picked.innerHTML = `<img alt=""><span>${mode === "gerecht" ? "Ik herken het gerecht of de ingredi\xEBnten" : esc(photo.name)}</span><button class="round-btn round-plain" aria-label="Haal foto weg">${icon("x")}</button>`;
+          picked.innerHTML = `<img alt=""><span>${esc(photo.name)}</span><button class="round-btn round-plain" aria-label="Haal foto weg">${icon("x")}</button>`;
           $("img", picked).src = URL.createObjectURL(photo);
           $("button", picked).onclick = () => {
             photo = null;
             picked.hidden = true;
-            label();
           };
-          if (mode === "gerecht") text.placeholder = "Wil je iets anders dan normaal? Bijv. 'zonder koriander' of 'vegetarisch'.";
         }
-        label();
       };
       inp.click();
-    });
+    };
     $("[data-self]", body).onclick = async () => {
       s.close();
       await createAndEdit({ title: "" });
@@ -5183,7 +5233,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         err.textContent = "De chef is hier niet beschikbaar. Vul het zelf in.";
         return;
       }
-      const label2 = read.innerHTML;
+      const label = read.innerHTML;
       read.disabled = true;
       read.innerHTML = cheffing();
       err.textContent = "";
@@ -5196,18 +5246,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         }
         const fd = new FormData();
         fd.append("text", content);
-        fd.append("mode", photo ? mode : "recept");
         if (source) fd.append("source", source);
         if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
         const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
         replaceRecipe(r);
         text.value = "";
+        keepDraft("");
         s.close();
         go(`#/recept/${r.id}`);
       } catch (ex) {
         err.textContent = ex.message;
         read.disabled = false;
-        read.innerHTML = label2;
+        read.innerHTML = label;
       }
     };
   }
@@ -5218,7 +5268,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     setTimeout(() => editSheet(r, { fresh: true }), 200);
     return r;
   }
-  var originOf, withFlag, DIETS, hasDiet, meta, placeholder, ideaTurn, DAY, daysAgo, cookedLine, looksLikeUrl, newDraft, keepDraft;
+  var originOf, withFlag, DIETS, hasDiet, meta, placeholder, ideaTurn, DAY, daysAgo, cookedLine, FIRST, looksLikeUrl, newDraft, keepDraft;
   var init_list = __esm({
     "public/js/views/list.js"() {
       init_core();
@@ -5241,16 +5291,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const d = daysAgo(r);
         return d == null ? "nog niet gemaakt" : d < 1 ? "vandaag nog gemaakt" : d < 14 ? `${plural(d, "dag", "dagen")} geleden gemaakt` : `al ${Math.floor(d / 7)} weken niet gemaakt`;
       };
+      FIRST = [["Spaghetti carbonara", "Itali\xEB"], ["Groene curry met kip", "Thailand"], ["Shakshuka", "Isra\xEBl"], ["Pannenkoeken", "Nederland"]];
       looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
       newDraft = "";
       try {
-        newDraft = sessionStorage.getItem("rb_draft") || "";
+        newDraft = localStorage.getItem("rb_draft") || "";
       } catch {
       }
       keepDraft = (t) => {
         newDraft = t;
         try {
-          sessionStorage.setItem("rb_draft", t);
+          localStorage.setItem("rb_draft", t);
         } catch {
         }
       };
@@ -5325,7 +5376,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
       send.disabled = busy || !ta.value.trim() && !photo;
     };
-    ta.addEventListener("input", sizeTa);
+    ta.addEventListener("input", () => {
+      sizeTa();
+      keepAsk(ta.value);
+    });
     ta.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) {
         e.preventDefault();
@@ -5429,6 +5483,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (busy || !message && !photo) return;
       busy = true;
       ta.value = "";
+      keepAsk("");
       sizeTa();
       if (!state.chat.length) chat2.innerHTML = "";
       const sentPhoto = photo, ctx = state.chefContext;
@@ -5448,6 +5503,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         chat2.lastElementChild?.remove();
         toast(msg);
         ta.value = message;
+        keepAsk(message);
         photo = sentPhoto;
         drawExtra();
         if (!state.chat.length) drawAll();
@@ -5481,6 +5537,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
     const reset = async () => {
+      const was = state.chat;
       try {
         await api("/api/chat", { method: "DELETE" });
       } catch (ex) {
@@ -5489,6 +5546,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       state.chat = [];
       state.chefContext = null;
       renderChef();
+      toast("Nieuw gesprek", { action: "Zet terug", run: async () => {
+        try {
+          await api("/api/chat", { method: "PUT", json: { messages: was } });
+          state.chat = was;
+          if (currentHash() === "#/chef") renderChef();
+        } catch (ex) {
+          toast(ex.message);
+        }
+      } });
     };
     form.onsubmit = (e) => {
       e.preventDefault();
@@ -5497,10 +5563,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     onAct("reset", reset);
     drawAll();
     drawExtra();
-    if (state.chefDraft) {
-      ta.value = state.chefDraft;
-      state.chefDraft = "";
-    }
+    ta.value = state.chefDraft || lastAsk();
+    state.chefDraft = "";
     sizeTa();
     scrollToEnd(false);
     if (state.chefContext && matchMedia("(pointer: fine)").matches) ta.focus();
@@ -5543,10 +5607,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
         b.onclick = async () => {
           b.disabled = true;
+          const was = state.shopping.some((x) => !x.checked) ? [...state.shopping] : null;
           try {
             state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } });
             refreshBadge();
-            toast("Op de boodschappenlijst \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
+            if (was) toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(was) });
+            else toast("Op de boodschappenlijst \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
             b.innerHTML = `${icon("check")}Op de lijst`;
           } catch (ex) {
             toast(ex.message);
@@ -5582,7 +5648,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     }
     return el;
   }
-  var scrollToEnd, synth, dutchVoice, plainText, readAloud, talkSession, stopTalking;
+  var scrollToEnd, synth, dutchVoice, plainText, readAloud, ASK, keepAsk, lastAsk, talkSession, stopTalking;
   var init_chef = __esm({
     "public/js/views/chef.js"() {
       init_core();
@@ -5609,6 +5675,21 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         readAloud = localStorage.getItem("rb_read_aloud") !== "0";
       } catch {
       }
+      ASK = "rb_ask";
+      keepAsk = (t) => {
+        try {
+          if (t.trim()) localStorage.setItem(ASK, t);
+          else localStorage.removeItem(ASK);
+        } catch {
+        }
+      };
+      lastAsk = () => {
+        try {
+          return localStorage.getItem(ASK) || "";
+        } catch {
+          return "";
+        }
+      };
       talkSession = null;
       stopTalking = () => talkSession?.stop();
     }
@@ -6269,8 +6350,31 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           await post(path, body);
           done();
         } catch (e) {
-          err.textContent = e.message;
+          if (e.code === "pending") waiting(path, body);
+          else err.textContent = e.message;
         }
+      };
+      const waiting = (path, body) => {
+        const name = app2.querySelector(".empty-title"), line = app2.querySelector(".empty-line"), g = document.getElementById("g");
+        name.textContent = "Aanvraag verstuurd";
+        line.textContent = "Je kunt erin zodra de eigenaar ja zegt.";
+        if (g) g.outerHTML = `<button class="btn btn-primary empty-action" id="again">Kijk opnieuw</button>`;
+        const look = async (b2) => {
+          b2.disabled = true;
+          try {
+            await post(path, body);
+            clearInterval(t);
+            done();
+          } catch (e) {
+            b2.disabled = false;
+            if (e.status === 401) location.reload();
+            else if (e.code !== "pending") err.textContent = e.message;
+          }
+        };
+        const b = document.getElementById("again"), t = setInterval(() => {
+          if (!document.hidden && !b.disabled) look(b);
+        }, 3e4);
+        b.onclick = () => look(b);
       };
       document.getElementById("f")?.addEventListener("submit", (e) => {
         e.preventDefault();

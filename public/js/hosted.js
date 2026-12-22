@@ -164,7 +164,19 @@ function loginScreen(auth) {
         <button class="btn btn-primary wide">Naar binnen</button></form>` : `<p class="empty-line">Inloggen staat nog niet aan op deze server.</p>`}
       <p class="form-error" id="err" role="alert"></p></div></div>`;
     const err = document.getElementById("err");
-    const submit = async (path, body) => { err.textContent = ""; try { await post(path, body); done(); } catch (e) { err.textContent = e.message; } };
+    const submit = async (path, body) => { err.textContent = ""; try { await post(path, body); done(); } catch (e) { if (e.code === "pending") waiting(path, body); else err.textContent = e.message; } };
+    // Asked for access: say that it went well, and let the person in by itself once the owner said yes.
+    const waiting = (path, body) => {
+      const name = app.querySelector(".empty-title"), line = app.querySelector(".empty-line"), g = document.getElementById("g");
+      name.textContent = "Aanvraag verstuurd"; line.textContent = "Je kunt erin zodra de eigenaar ja zegt.";
+      if (g) g.outerHTML = `<button class="btn btn-primary empty-action" id="again">Kijk opnieuw</button>`;
+      const look = async (b) => {
+        b.disabled = true;
+        try { await post(path, body); clearInterval(t); done(); } catch (e) { b.disabled = false; if (e.status === 401) location.reload(); else if (e.code !== "pending") err.textContent = e.message; }
+      };
+      const b = document.getElementById("again"), t = setInterval(() => { if (!document.hidden && !b.disabled) look(b); }, 30_000);
+      b.onclick = () => look(b);
+    };
     document.getElementById("f")?.addEventListener("submit", (e) => { e.preventDefault(); const f = new FormData(e.target); submit("/api/login", { name: f.get("name"), code: f.get("code") }); });
     if (auth.mode === "google") {
       const s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client"; s.async = true;

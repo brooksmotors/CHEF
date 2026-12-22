@@ -2,9 +2,9 @@
 // The answer appears while it is being written.
 import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFile, replaceRecipe, plural, cheffing } from "../core.js";
 import { chefTurn, dictation } from "../backend.js";
-import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
+import { shell, go, currentHash, refreshBadge, onAct, showAct } from "../shell.js";
 import { logoImg } from "../logo.js";
-import { shopSheet } from "./recipe.js";
+import { shopSheet, listBack } from "./recipe.js";
 
 const scrollToEnd = (smooth = true) => requestAnimationFrame(() =>
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
@@ -27,6 +27,11 @@ try { synth()?.getVoices(); } catch { /* voices load in the background */ }
 const plainText = (t) => t.replace(/\*\*/g, "").replace(/^#{1,4}\s+/gm, "").replace(/^[-•*]\s+/gm, "").trim();
 let readAloud = true;
 try { readAloud = localStorage.getItem("rb_read_aloud") !== "0"; } catch { /* default on */ }
+
+// A question you were typing is still there after another page, or after closing the app.
+const ASK = "rb_ask";
+const keepAsk = (t) => { try { if (t.trim()) localStorage.setItem(ASK, t); else localStorage.removeItem(ASK); } catch { /* private mode */ } };
+const lastAsk = () => { try { return localStorage.getItem(ASK) || ""; } catch { return ""; } };
 
 let talkSession = null; // the hands-free conversation, if one is running
 export const stopTalking = () => talkSession?.stop();
@@ -71,7 +76,7 @@ export async function renderChef() {
     $$("[data-say]", chat).forEach((b) => (b.onclick = () => { ta.value = b.textContent.trim(); submit(); }));
   };
   const sizeTa = () => { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; send.disabled = busy || (!ta.value.trim() && !photo); };
-  ta.addEventListener("input", sizeTa);
+  ta.addEventListener("input", () => { sizeTa(); keepAsk(ta.value); });
   ta.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); } });
   attachMic($("[data-mic]"), ta);
 
@@ -130,7 +135,7 @@ export async function renderChef() {
   const submit = async () => {
     const message = ta.value.trim();
     if (busy || (!message && !photo)) return;
-    busy = true; ta.value = ""; sizeTa();
+    busy = true; ta.value = ""; keepAsk(""); sizeTa();
     if (!state.chat.length) chat.innerHTML = "";
     const sentPhoto = photo, ctx = state.chefContext; photo = null; drawExtra();
     const mine = { role: "user", content: message || "Kijk eens naar deze foto.", data: sentPhoto ? { photo: true } : null };
@@ -138,7 +143,7 @@ export async function renderChef() {
     const wait = document.createElement("div"); wait.className = "bubble them bubble-lg fade-in";
     wait.innerHTML = `<span class="busy-line">${cheffing()}</span>`;
     chat.append(wait); scrollToEnd();
-    const fail = (msg) => { state.chat.pop(); wait.remove(); chat.lastElementChild?.remove(); toast(msg); ta.value = message; photo = sentPhoto; drawExtra(); if (!state.chat.length) drawAll(); };
+    const fail = (msg) => { state.chat.pop(); wait.remove(); chat.lastElementChild?.remove(); toast(msg); ta.value = message; keepAsk(message); photo = sentPhoto; drawExtra(); if (!state.chat.length) drawAll(); };
     try {
       const pinned = () => innerHeight + scrollY >= document.documentElement.scrollHeight - 80;
       const answer = await chefTurn({
@@ -152,11 +157,16 @@ export async function renderChef() {
     busy = false; sizeTa(); scrollToEnd();
     if (talk && heard.trim()) { ta.value = heard.trim(); sizeTa(); quiet = setTimeout(flush, 1500); } // said while the chef was writing
   };
-  const reset = async () => { try { await api("/api/chat", { method: "DELETE" }); } catch (ex) { return toast(ex.message); } state.chat = []; state.chefContext = null; renderChef(); };
+  const reset = async () => {
+    const was = state.chat;
+    try { await api("/api/chat", { method: "DELETE" }); } catch (ex) { return toast(ex.message); }
+    state.chat = []; state.chefContext = null; renderChef();
+    toast("Nieuw gesprek", { action: "Zet terug", run: async () => { try { await api("/api/chat", { method: "PUT", json: { messages: was } }); state.chat = was; if (currentHash() === "#/chef") renderChef(); } catch (ex) { toast(ex.message); } } });
+  };
   form.onsubmit = (e) => { e.preventDefault(); submit(); };
   onAct("reset", reset);
   drawAll(); drawExtra();
-  if (state.chefDraft) { ta.value = state.chefDraft; state.chefDraft = ""; }
+  ta.value = state.chefDraft || lastAsk(); state.chefDraft = "";
   sizeTa(); scrollToEnd(false);
   if (state.chefContext && matchMedia("(pointer: fine)").matches) ta.focus();
 }
@@ -189,7 +199,8 @@ function bubble(m, animate = true) {
       const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Boodschappen (${d.shopping.length})`;
       b.onclick = async () => {
         b.disabled = true;
-        try { state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } }); refreshBadge(); toast("Op de boodschappenlijst ✓", { action: "Bekijk", run: () => go("#/boodschappen") }); b.innerHTML = `${icon("check")}Op de lijst`; }
+        const was = state.shopping.some((x) => !x.checked) ? [...state.shopping] : null;
+        try { state.shopping = await api("/api/shopping", { json: { items: d.shopping, source: d.recipe?.title || "Chef", replace: true } }); refreshBadge(); if (was) toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(was) }); else toast("Op de boodschappenlijst ✓", { action: "Bekijk", run: () => go("#/boodschappen") }); b.innerHTML = `${icon("check")}Op de lijst`; }
         catch (ex) { toast(ex.message); b.disabled = false; }
       };
       acts.append(b);
