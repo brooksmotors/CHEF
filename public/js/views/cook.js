@@ -56,8 +56,17 @@ export function openCook(r, servings, onFinished, onClosed) {
   };
 
   // A long step fades out at the bottom while there is more to read.
-  const more = () => { const n = $(".is-now", track); n?.classList.toggle("has-more", n.scrollTop + n.clientHeight < n.scrollHeight - 2); };
-  track.addEventListener("scroll", more, true); addEventListener("resize", more);
+  const more = () => { const n = $(".is-now", track); n?.classList.toggle("has-more", track.classList.contains("is-tight") && n.scrollTop + n.clientHeight < n.scrollHeight - 2); };
+  // No room for all of it: the steps around it shrink to one line, and its timers stay in sight under the text.
+  const fit = () => {
+    const n = $(".is-now", track); if (!n) return;
+    track.classList.remove("is-tight");
+    const own = [...n.children].filter((el) => el.offsetParent), last = own.at(-1); // where things stand, not where a move still shows them
+    if (last.offsetTop + last.offsetHeight - own[0].offsetTop > n.clientHeight + 2) track.classList.add("is-tight"); else n.scrollTop = 0;
+    more();
+  };
+  track.addEventListener("scroll", more, true);
+  const room = new ResizeObserver(() => fit()); room.observe(view);
   const paint = () => {
     $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length} · ${servings} ${servingsWord(r, servings)}`;
     $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
@@ -66,7 +75,7 @@ export function openCook(r, servings, onFinished, onClosed) {
     next.hidden = index === last;
     next.innerHTML = index === last - 1 ? `Klaar${icon("check")}` : `Volgende${icon("next")}`;
     $$(".cook-step", root).forEach((el, i) => { el.inert = i !== index; el.classList.toggle("is-now", i === index); el.classList.toggle("is-before", i === index - 1); el.classList.toggle("is-after", i === index + 1); });
-    lookingAt(`${r.id}:${index}:`); more();
+    lookingAt(`${r.id}:${index}:`); fit();
   };
   // Every step moves from where it is on the screen now (also halfway through a move) to its new place and size.
   const says = () => $$(".cook-say", track).filter((el) => el.offsetParent);
@@ -82,7 +91,7 @@ export function openCook(r, servings, onFinished, onClosed) {
       el.getAnimations().forEach((a) => a.cancel()); el.parentElement.getAnimations().forEach((a) => a.cancel());
       const was = from.get(el), box = el.getBoundingClientRect(), size = parseFloat(getComputedStyle(el).fontSize);
       el.animate([{ transform: was ? `translate(${was.box.left - box.left}px, ${was.box.top - box.top}px) scale(${was.box.height && was.size !== size ? (was.box.width / box.width) * (was.size / size) : 1})` : `translateY(${down ? 40 : -40}px)` }, { transform: "none" }], move);
-      el.parentElement.animate([{ opacity: was ? was.fade : 0 }, {}], move);
+      el.parentElement.animate([{ opacity: was ? was.fade : 0 }, {}], move).onfinish = more;
     }
   };
 
@@ -122,7 +131,11 @@ export function openCook(r, servings, onFinished, onClosed) {
   view.addEventListener("pointercancel", () => { start = null; pos.to(0); });
 
   // Timers on each step.
-  const drawTimers = () => $$(".cook-timers", root).forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "btn cook-go", on: "btn-primary", off: "btn-accent" }));
+  let had = "";
+  const drawTimers = () => {
+    $$(".cook-timers", root).forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "btn cook-go", on: "btn-primary", off: "btn-accent" }));
+    const now = $(".is-now .cook-timers", root)?.dataset.sig || ""; if (now !== had) { had = now; fit(); } // only when one starts or stops: this runs twice a second
+  };
   const unwatch = onTimers(drawTimers);
 
   // Keep the screen on while cooking.
@@ -152,7 +165,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   function close(instant = false) {
     if (closed) return; closed = true; active = null;
     unwatch(); lookingAt(""); closeSheet(); onClosed?.(changed); lock?.release?.().catch(() => {});
-    document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey); removeEventListener("resize", more);
+    document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey); room.disconnect();
     document.body.classList.remove("cooking"); app.inert = false; if (instant !== true) $("[data-cook]", app)?.focus({ preventScroll: true });
     if (instant === true) root.remove(); else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
   }
@@ -177,7 +190,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   });
   chefBtn.onclick = () => chef.open();
 
-  drawSteps(); paint(); drawTimers(); more();
+  drawSteps(); paint(); drawTimers();
   active = { close };
   $("[data-next]", root).focus({ preventScroll: true });
 }

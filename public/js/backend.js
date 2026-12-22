@@ -76,6 +76,8 @@ async function change(map, id, value, resign, fn) {
 const resignRecipes = () => { sigRecipes = JSON.stringify(listRecipes().map(docOf)); }, resignShop = () => { sigShopping = shopSig(); };
 
 // ---------- recipes ----------
+/** "1" + "l bouillon" is a litre of bouillon. */
+const unitOf = (unit, name, amount) => { const m = !unit && amount && name.match(/^(g|gr|gram|kg|ml|cl|dl|l|liter|el|tl)\s+(\S.*)$/i); return m ? { unit: m[1].toLowerCase(), name: m[2] } : { unit, name }; };
 // Keep only what the app understands, so nothing odd is ever stored.
 export function cleanRecipe(input = {}) {
   const str = (v, max = 5000) => String(v ?? "").trim().slice(0, max);
@@ -83,7 +85,7 @@ export function cleanRecipe(input = {}) {
   const ingredients = (Array.isArray(input.ingredients) ? input.ingredients : [])
     .map((i) => ({
       qty: Number.isFinite(Number(i?.qty)) && Number(i.qty) > 0 ? Number(i.qty) : null,
-      unit: str(i?.unit, 30), name: str(i?.name, 200), note: str(i?.note, 200),
+      ...unitOf(str(i?.unit, 30), str(i?.name, 200), Number(i?.qty) > 0), note: str(i?.note, 200),
       aisle: AISLES.includes(i?.aisle) ? i.aisle : "Overig",
     }))
     .filter((i) => i.name).slice(0, 200);

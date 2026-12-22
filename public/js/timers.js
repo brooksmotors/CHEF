@@ -107,14 +107,20 @@ function tick() {
 }
 
 let drawn = "";
+/** Short enough to stand beside another one: the dish only when you are not cooking it, the time only when one step has two. */
+function pillName(t, pills) {
+  const [id, step] = t.key.split(":"), here = open.startsWith(`${id}:`), dish = String(t.title || "").replace(/, stap \d+$/, "");
+  const twin = pills.some((x) => x !== t && x.key.startsWith(`${id}:${step}:`));
+  return [`Stap ${Number(step) + 1}`, twin && t.label, !here && dish].filter(Boolean).join(", ");
+}
 function draw() {
   const root = $("#timer-root");
   if (!root) return;
-  const pills = open ? timers.filter((t) => !t.key.startsWith(open)) : timers;
+  const pills = (open ? timers.filter((t) => !t.key.startsWith(open)) : [...timers]).sort((a, b) => a.end - b.end || (a.key < b.key ? -1 : 1)); // what needs you first stands first
   if (!pills.length) { root.innerHTML = ""; drawn = ""; return; }
   const now = Date.now();
   // Same timers as last time: only update the clocks, so buttons stay tappable.
-  const sig = pills.map((t) => `${t.key}:${t.end <= now}:${!!t.hold}`).join("|");
+  const sig = pills.map((t) => `${t.key}:${t.end <= now}:${!!t.hold}`).join("|") + open.split(":")[0];
   if (sig === drawn) {
     root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? doneText(pills[i], now) : fmtClock(left); });
     return;
@@ -123,7 +129,7 @@ function draw() {
   root.innerHTML = pills.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
     return `<div class="timer-pill${done ? " done" : t.hold ? " is-held" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${holdButton(t, `data-hold="${esc(t.key)}"`).replace('"clock">', `"clock">${done ? doneText(t, now) : fmtClock(left)}`)}${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      ${holdButton(t, `data-hold="${esc(t.key)}"`).replace('"clock">', `"clock">${done ? doneText(t, now) : fmtClock(left)}`)}${t.title ? `<span class="what">${esc(pillName(t, pills))}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
   root.querySelectorAll("[data-hold]").forEach((b) => (b.onclick = () => holdTimer(b.dataset.hold)));

@@ -316,10 +316,10 @@ h1, h2, h3, p { margin: 0; }
 .cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.86); line-height: 1.22; }
 .cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.78); line-height: 1.26; }
 /* A long step is read by scrolling, never by making it small: the steps around it give it room and its timers stay in sight. */
-.cook-track:has(.is-now > .is-long) { gap: var(--sp-16); }
-.cook-track:has(.is-now > .is-long) .cook-step:is(.is-before, .is-after) .cook-say { -webkit-line-clamp: 1; font-size: var(--text-body); }
-.cook-say.is-long ~ .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-32); background: linear-gradient(transparent, var(--paper) var(--sp-32)); }
-.cook-step.has-more:not(:has(.is-long ~ .cook-timers:not(:empty))) { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
+.cook-track.is-tight { gap: var(--sp-16); }
+.cook-track.is-tight .cook-step:is(.is-before, .is-after) .cook-say { -webkit-line-clamp: 1; font-size: var(--text-body); }
+.is-tight .is-now > .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-32); background: linear-gradient(transparent, var(--paper) var(--sp-32)); }
+.cook-step.has-more:not(:has(> .cook-timers:not(:empty))) { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end.is-now { align-items: center; text-align: center; }
@@ -330,7 +330,7 @@ h1, h2, h3, p { margin: 0; }
 @media (width >= 48rem) and (height >= 500px) {
   .cook-step { padding-inline: max(var(--sp-48), 10vw); }
   .cook-step.is-now { gap: var(--sp-32); }
-  .cook-title span { font-size: var(--text-title); }
+  .cook-title :is(strong, span) { font-size: var(--text-title); }
   .cook-track { gap: var(--sp-48); }
 }
 .timer-run { padding-right: var(--sp-6); cursor: default; }
@@ -371,8 +371,10 @@ span.timer-hold { cursor: default; }
 }
 
 /* ---------- Timers, messages and the offline note float above everything ---------- */
-#timer-root { position: fixed; z-index: var(--z-sheet-over, 55); left: var(--side); right: 0; bottom: calc(var(--dock-clear) + var(--sp-10)); display: flex; flex-direction: column; align-items: center; gap: var(--sp-6); pointer-events: none; }
-.cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + var(--sp-80)); }
+/* One row, however many timers run: they never pile up over what you are reading. */
+#timer-root { position: fixed; z-index: var(--z-sheet-over, 55); left: var(--side); right: 0; bottom: var(--dock-clear); display: flex; align-items: center; justify-content: safe center; gap: var(--sp-6); padding: var(--sp-10) var(--gutter); overflow-x: auto; scrollbar-width: none; pointer-events: none; }
+#timer-root:empty { display: none; }
+.cooking #timer-root { left: 0; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + var(--sp-72)); }
 .cooking:has(.timer-pill) .cook-view { margin-top: var(--sp-56); }
 @media (height < 500px) {
   .cook-need { font-size: var(--text-title); }
@@ -381,13 +383,13 @@ span.timer-hold { cursor: default; }
   .cook-step.is-now { gap: var(--sp-10); }
   .cook-step.is-before { display: none; }
   .cook-step.is-after .cook-say { -webkit-line-clamp: 1; }
-  .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: flex-start; padding-inline: var(--sp-72); }
+  .cooking #timer-root { top: 0; left: var(--sp-72); right: 50%; justify-content: flex-start; padding: var(--sp-8) 0; }
   .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
   .cooking:has(.timer-pill) .cook-title { text-align: right; padding-left: 50%; }
 }
-.timer-pill { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-8); height: var(--sp-44); max-width: calc(100% - var(--sp-32)); padding: 0 var(--sp-6) 0 var(--sp-14); border-radius: var(--radius-panel, 22px); background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: fade-in var(--dur-base) var(--ease-move); }
+.timer-pill { pointer-events: auto; flex: none; display: flex; align-items: center; gap: var(--sp-8); height: var(--sp-44); max-width: min(100%, var(--container-popover, 21.25rem)); padding: 0 var(--sp-6) 0 var(--sp-14); border-radius: var(--radius-panel, 22px); background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: fade-in var(--dur-base) var(--ease-move); }
 .timer-pill svg { flex: none; width: var(--sp-20); height: var(--sp-20); }
-.timer-pill .clock { flex: none; white-space: nowrap; min-width: var(--sp-44); font-variant-numeric: tabular-nums; }
+.timer-pill .clock { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .timer-pill .what { font-weight: 400; font-size: var(--text-subheadline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timer-pill.done { background: var(--success-fill, var(--success)); color: var(--on-fill); }
 .timer-stop { position: relative; z-index: 1; /* above the press area of the button it sits in */ display: grid; place-items: center; flex: none; width: var(--sp-32); height: var(--sp-32); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
