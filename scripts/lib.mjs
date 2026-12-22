@@ -17,15 +17,17 @@ function rules(block) {
   }
   return out;
 }
+const KIT_ROOT = ":root:not(.force-light)";
 const scope = (rule, root) => {
   const i = rule.indexOf("{");
-  const sel = rule.slice(0, i).split(",").map((s) => s.trim()).map((s) => (s === ":root" ? root : `${root} ${s}`)).join(", ");
+  const sel = rule.slice(0, i).split(",").map((s) => s.trim()).map((s) => (s === ":root" || s === KIT_ROOT ? root : s.startsWith(KIT_ROOT + " ") ? root + s.slice(KIT_ROOT.length) : `${root} ${s}`)).join(", ");
   const body = s => s;
   return `${sel} ${body(rule.slice(i))}`;
 };
 export function styles() {
-// Brooks measures first (corners, rows, widths from brooksmotors/ai-rules bouwblokken), then our own.
-let css = fs.readFileSync("brooks/brooks-measures.css", "utf8") + "\n" + fs.readFileSync("public/app.css", "utf8").replace("color-scheme: light dark;", "color-scheme: light;");
+// The shared pieces first (kit, then measures), then Chef's own: with the same weight, Chef's own wins.
+const read = (f) => fs.readFileSync(f, "utf8");
+let css = [read("brooks/brooks-kit.css"), read("brooks/brooks-measures.css"), read("public/app.css")].join("\n").replaceAll("color-scheme: light dark;", "color-scheme: light;");
 const MEDIA = "@media (prefers-color-scheme: dark) {";
 for (let at = css.indexOf(MEDIA); at >= 0; at = css.indexOf(MEDIA, at)) {
   let depth = 0, end = at;
@@ -37,8 +39,5 @@ for (let at = css.indexOf(MEDIA); at >= 0; at = css.indexOf(MEDIA, at)) {
   at += next.length;
 }
 css = css.replaceAll("/*dark*/", "@");
-// Gedeelde knoppen/badges/velden (brooks-kit.css) + eigen brug vooraan: de eigen CSS komt erna en wint bij gelijke naam.
-// De donkere stand van de kit gaat eruit: die staat in Chefs eigen CSS (systeem + data-theme).
-const kit = fs.readFileSync("brooks/brooks-kit.css", "utf8").replace(/@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.force-light\) \{[^}]*\}\s*\}/, "");
-return kit + "\n" + fs.readFileSync("kit-bridge.css", "utf8") + "\n" + css;
+return css;
 }

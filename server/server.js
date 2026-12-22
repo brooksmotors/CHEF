@@ -24,17 +24,28 @@ async function readJson(req, max) {
   try { return JSON.parse(Buffer.concat(chunks).toString() || "{}"); } catch { throw Object.assign(new Error("Ongeldig verzoek."), { status: 400 }); }
 }
 
-const ADMIN = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Chef toegang</title><body style="font:16px system-ui;max-width:520px;margin:24px auto;padding:0 16px"><h1>Toegang tot Chef</h1><div id=f></div><div id=l>Laden…</div><script>
+// The owner's page: who may in, what is used, and the feedback. Same blocks as the app (/admin.css is the stylesheet inside web/index.html).
+const ADMIN = `<!doctype html><html lang="nl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Toegang en gebruik</title><link rel="stylesheet" href="/admin.css"><body><main class="admin">
+<header class="page-top"><a class="round-btn round-nav" href="/" aria-label="Terug" title="Terug"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Toegang en gebruik</h1></header>
+<div id="l"><p class="hint">Laden…</p></div><div id="f"></div></main><script>
+const $=(id)=>document.getElementById(id);
 const call=(b)=>fetch("/api/admin",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
-const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
-async function show(b){const d=await call(b);const l=document.getElementById("l");if(d.error){l.textContent=d.error+" Log eerst in op de app.";return}
-const U=Object.values(d.usage||{});const ub=U.length?"<h2>Gebruik</h2>"+U.map(u=>"<p><b>"+esc(u.name||"?")+"</b> "+esc(u.email||"")+"<br>vandaag "+(u.n||0)+"/"+d.limits.day+" · deze maand "+(u.mn||0)+"/"+d.limits.month+" · totaal "+u.total+" · "+Object.entries(u.kinds||{}).map(([k,v])=>k+" "+v).join(", ")+"</p>").join(""):"";const e=Object.entries(d.approvals||{});l.innerHTML=ub+"<h2>Aanvragen</h2>"+(e.length?e.map(([m,a])=>"<p><b>"+esc(a.name)+"</b> "+esc(m)+" · "+a.status+"<br>"+[["approved",1,"Accepteer, deelt mijn receptenboek"],["approved",0,"Accepteer, eigen boek"],["rejected",0,"Weiger"]].map(([s,h,t])=>"<button data-m='"+esc(m)+"' data-s="+s+" data-h="+h+">"+t+"</button>").join(" ")+"</p>").join(""):"Geen aanvragen.");
-l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
-show({op:"list"});
-async function fb(){const d=await call({op:"feedback"});const f=document.getElementById("f");if(d.error){f.textContent="";return}
-const g=d.github;f.innerHTML="<h2>Feedback</h2><p><b>"+(g.ok?"Werkt":"Werkt niet")+"</b> · "+esc(g.repo)+(g.ok?"":"<br>"+esc(g.why||""))+(g.lastError?"<br><small>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what+" "+g.lastError.message)+"</small>":"")+"</p>"+(d.items.length?d.items.map(i=>"<p>#"+i.number+" "+esc(i.title.replace("[Feedback] ",""))+"<br><small>"+i.status+(i.build?" · in de bouwrij":"")+" · <a href='"+esc(i.url)+"'>GitHub</a></small> "+(i.status!="opgelost"&&!i.build?"<button data-n="+i.number+">Bouw dit</button>":"")+"</p>").join(""):"<p>Nog geen feedback.</p>");
-f.querySelectorAll("button").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
-fb();</script>`;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const row=(t,sub,btns="")=>"<div class='set-row is-plain'><div class='set-text'><span class='set-title'><strong>"+esc(t)+"</strong></span><div class='set-sub'>"+esc(sub)+"</div></div>"+btns+"</div>";
+const group=(name,rows,none)=>"<section><h2 class='group-label'>"+name+"</h2>"+(rows.length?"<div class='group'>"+rows.join("")+"</div>":"<p class='hint'>"+none+"</p>")+"</section>";
+const btn=(data,label,main)=>"<button class='btn btn-sm "+(main?"btn-primary":"btn-accent")+"' "+data+">"+label+"</button>";
+const ST={pending:"wacht op jou",approved:"heeft toegang",rejected:"geweigerd"};
+async function show(b){const d=await call(b);if(d.error){$("l").innerHTML="<p class='hint'>"+esc(d.error)+" Log eerst in op de app.</p>";return}
+const U=Object.values(d.usage||{}),e=Object.entries(d.approvals||{});
+$("l").innerHTML=group("Aanvragen",e.map(([m,a])=>row(a.name||m,m+" · "+(ST[a.status]||a.status),btn("data-m='"+esc(m)+"' data-s=approved data-h=1","Deelt mijn boek",a.status=="pending")+btn("data-m='"+esc(m)+"' data-s=approved data-h=0","Eigen boek")+btn("data-m='"+esc(m)+"' data-s=rejected data-h=0","Weiger"))),"Geen aanvragen.")
++group("Gebruik van de chef",U.map(u=>row(u.name||"?","vandaag "+(u.n||0)+" van "+d.limits.day+" · deze maand "+(u.mn||0)+" van "+d.limits.month)),"Nog niet gebruikt.");
+$("l").querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
+async function fb(){const d=await call({op:"feedback"});if(d.error)return;const g=d.github;
+$("f").innerHTML=group("Feedback",d.items.map(i=>row(i.title.replace("[Feedback] ",""),"#"+i.number+" · "+i.status+(i.build?" · in de bouwrij":""),(i.shot?btn("data-shot="+i.number,"Foto"):"")+"<a class='btn btn-sm btn-accent' href='"+esc(i.url)+"' target='_blank' rel='noopener'>GitHub</a>"+(i.status!="opgelost"&&!i.build?btn("data-n="+i.number,"Bouw dit",1):""))),g.ok?"Nog geen feedback.":"")
++(g.ok?"":"<p class='hint'>Feedback staat nu alleen hier, niet in GitHub. "+esc(g.why)+"</p>")+(g.lastError?"<p class='hint'>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what)+"</p>":"");
+$("f").querySelectorAll("[data-shot]").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"shot",number:x.dataset.shot});const m=document.createElement("img");m.src=r.shot;m.alt="Foto van het scherm";x.closest(".set-row").append(m);x.remove()});
+$("f").querySelectorAll("[data-n]").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
+show({op:"list"});fb();</script></body></html>`;
 
 export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai, store } = {}) {
   store ||= openStore(dataDir);
@@ -55,6 +66,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
     res.setHeader("cross-origin-opener-policy", "same-origin-allow-popups");
 
+    if (url.pathname === "/admin.css") { res.writeHead(200, { "content-type": TYPES[".css"], "cache-control": "no-cache" }); return res.end(/<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(WEB, "index.html"), "utf8"))?.[1] || ""); }
     if (url.pathname === "/admin") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(ADMIN); }
     if (url.pathname === "/health") return json(res, 200, { ok: true });
 
@@ -78,6 +90,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
           if (b.op === "feedback") return json(res, 200, await feedback.overview());
+          if (b.op === "shot") return json(res, 200, await feedback.shotOf(b.number));
           if (b.op === "build") return json(res, 200, await feedback.build(b.number));
           if (b.op === "decide") await auth.decide(String(b.email), String(b.status), b.share ? user.household : null);
           return json(res, 200, { approvals: auth.approvals(), usage: ai.usage(), limits: ai.limits });
@@ -113,6 +126,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
 
         // App Store rule: an account can be deleted from inside the app.
         if (url.pathname === "/api/account/delete" && req.method === "POST") {
+          await feedback.forget(user.id);
           await store.dropSpace(user.id);
           if (user.household.startsWith("h-")) await store.dropSpace(user.household);
           return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });

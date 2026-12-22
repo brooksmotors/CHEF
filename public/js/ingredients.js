@@ -8,11 +8,28 @@ export const AISLES = [
 const FRACTIONS = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
 
 export const fmtNum = (n) => {
-  const r = Math.round(n * 100) / 100;
+  const r = n >= 20 ? Math.round(n) : Math.round(n * 100) / 100; // nobody weighs 333,33 g
   const whole = Math.floor(r), rest = r - whole;
   if (r < 10) for (const [sign, v] of Object.entries(FRACTIONS)) if (Math.abs(rest - v) < 0.02) return (whole || "") + sign;
   return String(r).replace(".", ",");
 };
+
+// One stengel, two stengels: the word follows the number. Units without a pair (g, el, blik) stay as they are.
+const PAIRS = { teen: "tenen", teentje: "teentjes", stengel: "stengels", takje: "takjes", plak: "plakken", plakje: "plakjes", sneetje: "sneetjes", blaadje: "blaadjes", druppel: "druppels", eetlepel: "eetlepels", theelepel: "theelepels", blokje: "blokjes", stronk: "stronken", krop: "kroppen", bol: "bollen", schijfje: "schijfjes", snufje: "snufjes", scheutje: "scheutjes", handje: "handjes" };
+const ONE = Object.fromEntries(Object.entries(PAIRS).map(([one, many]) => [many, one]));
+export const unitOne = (u) => ONE[u] || u;
+/** The one way an amount is written, in a recipe and on the list: "½", "1 stengel", "2 tenen", "400 g". */
+export const amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
+
+/** For other numbers of people: 1,17 worst is 1¼ worst. Grams, litres and kilos are weighed, so those stay exact. */
+export const spoonable = (n, unit = "") => {
+  if (n >= 10 || /^(k?g|gr|gram|kilo|mg|[mcd]?l|liter|cm)$/i.test(unit)) return n;
+  const near = [0, 0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1].reduce((a, b) => (Math.abs(n % 1 - b) < Math.abs(n % 1 - a) ? b : a));
+  return Math.max(0.25, Math.floor(n) + near);
+};
+
+/** In the shop there is no half cucumber: a bare number, grams and millilitres go up to whole ones. "1½ el" stays. */
+export const toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
 
 const UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
 const lineRe = new RegExp(`^([\\d.,/\\s½¼¾⅓⅔]*[\\d½¼¾⅓⅔])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
@@ -29,6 +46,7 @@ export const fracVal = (s) => {
 };
 
 const AISLE_GUESS = [
+  ["Houdbaar", /kokosmelk|passata|tomatenpuree|tomatenblokjes|gepelde tomaten|bouillon|\bfond\b|pindakaas|\bblik|saus\b|olie\b|azijn/i], // before the milk, the meat and the vegetables they are named after
   ["Kruiden & specerijen", /\bzout\b|peper\b|komijn|kaneel|paprikapoeder|oregano|tijm|kerrie|curry|nootmuskaat|kurkuma|laurier|vlokken|bitters|kruidnagel|kardemom|ras el hanout|za'?atar|sumak|vanille/i],
   ["Dranken", /pisco|\bgin\b|\brum\b|wodka|vodka|tequila|mezcal|wijn|bier|tonic|whisky|whiskey|likeur|vermout|prosecco|cava|champagne|soda|spuitwater|aperol|campari|espresso|koffie|\bthee\b|\bsap\b|cola/i],
   ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|banaan|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
@@ -77,3 +95,25 @@ export const fmtClock = (s) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
 };
+
+// ---------- which ingredients does this step use? ----------
+const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
+const words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
+const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
+// "citroen" is in "citroensap", "olie" in "olijfolie"; short words (ui, ei) only match themselves.
+// "kip" is kipfilet and kippendijen too, but never the stock made of it.
+const STOCK = /bouillon|fond/;
+const same = (a, b) => a === b || ((a === "kip" || b === "kip") && a.startsWith("kip") && b.startsWith("kip") && !STOCK.test(a + b)) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
+/** One key for one thing in the shop: "limoen" and "limoenen", "banaan" and "bananen" are the same row. */
+const oneOf = (w) => {
+  if (w === "eieren") return "ei"; if (w === "uien") return "ui";
+  w = w.replace(/['’]s$/, "");
+  for (let was; was !== w;) { was = w; w = w.replace(/^(.{3,})en$/, "$1").replace(/^(.{4,})s$/, "$1"); }
+  return w.replace(/([aeou])\1/g, "$1").replace(/([^aeiou])\1$/, "$1");
+};
+export const itemKey = (name) => String(name || "").trim().toLowerCase().split(/\s+/).map(oneOf).join(" ");
+/** The ingredients named in a step, so cook mode can show their amounts right there. */
+export function ingredientsIn(step, ingredients) {
+  const said = words(step).map(stem);
+  return ingredients.filter((i) => words(i.name).map(stem).some((n) => said.some((w) => same(w, n))));
+}

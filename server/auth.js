@@ -110,7 +110,7 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
           const ap = readAp();
           if (ap[email]?.status === "rejected") throw bad("Dit account heeft geen toegang tot Chef.", 403);
           if (!ap[email]) { ap[email] = { status: "pending", name, at: new Date().toISOString() }; await writeAp(ap); }
-          throw bad("Aanvraag verstuurd. Je kunt erin zodra de eigenaar je heeft geaccepteerd.", 403);
+          throw Object.assign(bad("Aanvraag verstuurd. Je kunt erin zodra de eigenaar je heeft geaccepteerd.", 403), { code: "pending" });
         }
         return { cookie: cookie(req, { id: `g-${slug(c.sub)}`, name, email, identity: `google:${c.sub}` }) };
       }

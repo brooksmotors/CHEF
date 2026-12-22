@@ -1,17 +1,41 @@
 // Kitchen timers. They keep running while you move around the app (and survive
 // a reload), and show as a small pill above the tab bar.
-import { $, esc, icon, toast, haptic } from "./core.js";
-import { fmtClock } from "./ingredients.js";
+import { $, state, esc, icon, toast, haptic } from "./core.js";
+import { fmtClock, findTimers } from "./ingredients.js";
+import { go, currentHash, cookingNow } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
-const KEY = "rb_timers";
+const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000, KEEP = 6 * 3600_000;
 let timers = [];
-try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 60_000); } catch { timers = []; }
+try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - KEEP); } catch { timers = []; }
 const listeners = new Set();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(timers)); } catch { /* private mode */ } };
 
 export const allTimers = () => timers;
 export const onTimers = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+/** The timers of one step, on the recipe and in cook mode. Running: a clock with its own ✕, so a tap on the clock never throws it away.
+ *  Only redrawn when something starts or stops: a button that is replaced under your finger misses the tap. */
+export function stepTimers(box, r, i, { look, on, off }) {
+  const all = findTimers(r.steps[i]).map((t, k) => { const key = `${r.id}:${i}:${k}`, run = timerFor(key); return { ...t, key, run, left: run ? (run.end - Date.now()) / 1000 : 0 }; });
+  const sig = all.map((t) => !!t.run).join();
+  const clock = (t) => (t.left <= 0 ? "Klaar" : fmtClock(t.left));
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = all.map((t, k) => t.run
+      ? `<span class="${look} ${on} timer-run"${on ? "" : ' aria-pressed="true"'}>${icon("timer")}<span class="clock"></span><button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
+      : `<button class="${look} ${off}" data-k="${k}">${icon("timer")}<span>Timer ${esc(t.label)}</span></button>`).join("");
+    box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
+      const t = all[Number(b.dataset.k)];
+      if (t.run) stopTimer(t.key); else startTimer({ key: t.key, label: t.label, seconds: t.seconds, title: `${r.title}, stap ${i + 1}` });
+    }));
+  }
+  box.querySelectorAll(".clock").forEach((el, k) => { el.textContent = clock(all.filter((t) => t.run)[k]); });
+}
+// Ran out while the app was closed or you were elsewhere: it stays, and says since when, until you take it away.
+const doneText = (t, now) => { const m = Math.floor((now - t.end) / 60_000); return m < 1 ? "Klaar" : m < 60 ? `${m} min klaar` : `${Math.floor(m / 60)} uur klaar`; };
+// Cook mode shows the timers of the open step large on the page itself; the pill then only shows the others.
+let open = "";
+export const lookingAt = (step) => { open = step; draw(); };
 export const timerFor = (key) => timers.find((t) => t.key === key);
 
 export function startTimer({ key, label, seconds, title }) {
@@ -20,6 +44,8 @@ export function startTimer({ key, label, seconds, title }) {
   save(); haptic(12); unlockSound(); askNotify(); tick();
 }
 export function stopTimer(key, redraw = true) {
+  const t = timers.find((x) => x.key === key);
+  if (redraw && t && t.end > Date.now()) toast("Timer gestopt", { action: "Zet terug", run: () => { if (!timerFor(key)) { timers.push(t); save(); tick(); } } });
   timers = timers.filter((t) => t.key !== key); save();
   if (redraw) tick();
 }
@@ -27,8 +53,15 @@ export function stopTimer(key, redraw = true) {
 // A short three-note chime, made on the spot (no audio file needed).
 let audio;
 function unlockSound() { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { /* no sound */ } }
-function chime() {
+// A phone on silent mutes web sounds, and a locked screen pauses them. A kitchen timer must be heard:
+// ring as "playback" (Safari 16.4+) and wake the sound up first. After the ring the setting goes back, so music is left alone.
+const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* older browser */ } };
+let quietAgain;
+async function chime() {
+  if (!audio) unlockSound(); // the app was reloaded while the timer ran
   if (!audio) return;
+  session("playback"); clearTimeout(quietAgain); quietAgain = setTimeout(() => session("auto"), 1600);
+  if (audio.state !== "running") { try { await audio.resume(); } catch { return; } }
   [880, 1108, 1318].forEach((f, i) => {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
     o.frequency.value = f; o.type = "sine";
@@ -39,11 +72,15 @@ function chime() {
 
 function tick() {
   const now = Date.now();
+  // Keeps ringing until someone stops it, for a minute at most.
+  if (timers.some((t) => t.rang && now - t.end < RING_MS && now - (t.last || 0) >= RING_EVERY)) {
+    timers.forEach((t) => { if (t.rang) t.last = now; }); chime(); haptic([200, 100, 200]);
+  }
   for (const t of timers) {
+    if (!t.rang && now - t.end > RING_MS) { t.rang = true; save(); }
     if (!t.rang && t.end <= now) {
-      t.rang = true; save(); chime(); haptic([200, 100, 200, 100, 400]);
+      t.rang = true; t.last = now; save(); chime(); haptic([200, 100, 200, 100, 400]);
       notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
-      toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Oké", run: () => stopTimer(t.key) });
     }
   }
   draw();
@@ -54,22 +91,29 @@ let drawn = "";
 function draw() {
   const root = $("#timer-root");
   if (!root) return;
-  if (!timers.length) { root.innerHTML = ""; drawn = ""; return; }
+  const pills = open ? timers.filter((t) => !t.key.startsWith(open)) : timers;
+  if (!pills.length) { root.innerHTML = ""; drawn = ""; return; }
   const now = Date.now();
   // Same timers as last time: only update the clocks, so buttons stay tappable.
-  const sig = timers.map((t) => `${t.key}:${t.end <= now}`).join("|");
+  const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
   if (sig === drawn) {
-    root.querySelectorAll(".clock").forEach((el, i) => { const left = (timers[i].end - now) / 1000; el.textContent = left <= 0 ? "Klaar" : fmtClock(left); });
+    root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? doneText(pills[i], now) : fmtClock(left); });
     return;
   }
   drawn = sig;
-  root.innerHTML = timers.map((t) => {
+  root.innerHTML = pills.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
-    return `<div class="timer-pill ${done ? "done" : ""}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
-      <button data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
+    return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
+      ${icon("timer")}<span class="clock">${done ? doneText(t, now) : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
-  root.querySelectorAll("button").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
+  root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
+  // The pill opens the step it names. Only a look: the step you were at is kept. Not cooking: the recipe.
+  root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {
+    const hash = `#/recept/${p.dataset.of}`;
+    if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
+    if (cookingNow(hash)) go(hash, Number(p.dataset.step), true); else if (currentHash() !== hash) go(hash);
+  }));
 }
 
 setInterval(tick, 500);

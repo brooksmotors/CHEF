@@ -1,0 +1,60 @@
+// Cook mode shows the amounts a step needs: the match must find what is named and nothing else.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ingredientsIn, amountText, toBuy, itemKey, guessAisle, spoonable } from "../public/js/ingredients.js";
+
+globalThis.addEventListener ||= () => {}; // backend.js listens for "online"; Node has no window
+const { mergeAmounts, stillToGet } = await import("../public/js/backend.js");
+
+const list = ["rode paprika", "ui", "eieren", "tomatenblokjes", "komijn", "extra vierge olijfolie", "citroenen", "zout"].map((name) => ({ name }));
+const names = (s) => ingredientsIn(s, list).map((i) => i.name);
+
+test("a step names its own ingredients", () => {
+  assert.deepEqual(names("Fruit de ui en paprika 5 minuten in olie."), ["rode paprika", "ui", "extra vierge olijfolie"]);
+  assert.deepEqual(names("Voeg tomaten en komijn toe en laat 10 minuten pruttelen."), ["tomatenblokjes", "komijn"]);
+  assert.deepEqual(names("Breek de eieren erin."), ["eieren"]);
+  assert.deepEqual(names("Knijp er citroensap over."), ["citroenen"]);
+});
+test("kip is kipfilet, not the stock", () => {
+  const l = [{ name: "kipfilet" }, { name: "kippenbouillon" }, { name: "champignons" }];
+  assert.deepEqual(ingredientsIn("Voeg kip en champignons toe.", l).map((i) => i.name), ["kipfilet", "champignons"]);
+  assert.deepEqual(ingredientsIn("Giet de kippenbouillon erbij.", l).map((i) => i.name), ["kippenbouillon"]);
+});
+test("nothing named means nothing shown, and short words do not match inside others", () => {
+  assert.deepEqual(names("Laat rusten en geniet buiten van een rode avond."), []);
+});
+
+test("an amount is written one way: fractions, and the unit follows the number", () => {
+  assert.equal(amountText(0.5), "½");
+  assert.equal(amountText(1, "stengels"), "1 stengel");
+  assert.equal(amountText(2, "teen"), "2 tenen");
+  assert.equal(amountText(400, "g"), "400 g");
+  assert.deepEqual(["1½", "½", "4", "1½ el", "", "1½ + 100 g", "37,5 g"].map(toBuy), ["2", "1", "4", "1½ el", "", "1½ + 100 g", "38 g"]);
+  assert.equal(mergeAmounts("½", "½"), "1");
+  assert.equal(mergeAmounts("1 stengel", "2 stengels"), "3 stengels");
+  assert.equal(mergeAmounts("1½ el", "0,5 el"), "2 el");
+  assert.equal(mergeAmounts("1 el", "100 g"), "1 el + 100 g");
+});
+
+test("what is in the basket stays, more people only ask for the rest", () => {
+  assert.equal(stillToGet("450 g", "300 g"), "150 g");
+  assert.equal(stillToGet("300 g", "450 g"), "");
+  assert.equal(stillToGet("3 tenen", "1 teen"), "2 tenen");
+  assert.equal(stillToGet("1", "½"), "");
+  assert.equal(stillToGet("2½", "1"), "2");
+  assert.equal(stillToGet("", ""), "");
+});
+
+test("one thing is one row, in the right aisle, in amounts you can weigh", () => {
+  for (const [a, b] of [["limoen", "Limoenen"], ["ui", "uien"], ["tomaat", "tomaten"], ["ei", "eieren"], ["rode paprika", "rode paprika's"], ["citroen", "citroenen"], ["wortel", "wortels"], ["aardappel", "aardappelen"]]) assert.equal(itemKey(a), itemKey(b), a);
+  for (const [a, b] of [["ui", "prei"], ["melk", "kokosmelk"], ["rode ui", "ui"], ["bes", "bessensap"]]) assert.notEqual(itemKey(a), itemKey(b));
+  assert.deepEqual(["tomatenblokjes", "kokosmelk", "kippenbouillon", "tomaten", "melk"].map(guessAisle), ["Houdbaar", "Houdbaar", "Houdbaar", "Groente & fruit", "Zuivel & eieren"]);
+  assert.equal(amountText(333.333, "g"), "333 g");
+});
+
+test("another number of people gives amounts you can measure", () => {
+  assert.equal(amountText(spoonable(7 / 6)), "1¼");
+  assert.equal(amountText(spoonable(0.1, "tl"), "tl"), "¼ tl");
+  assert.equal(amountText(spoonable(2.96)), "3");
+  assert.equal(spoonable(1.17, "kg"), 1.17);
+});
