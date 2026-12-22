@@ -313,9 +313,13 @@ h1, h2, h3, p { margin: 0; }
 .cook-step.is-now { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .cook-step.is-now > * { flex: none; }
 .cook-say { transform-origin: 0 0; font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
-.cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.72); line-height: 1.25; }
-.cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.56); line-height: 1.35; }
-.cook-step.has-more { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
+.cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.86); line-height: 1.22; }
+.cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.78); line-height: 1.26; }
+/* A long step is read by scrolling, never by making it small: the steps around it give it room and its timers stay in sight. */
+.cook-track:has(.is-now > .is-long) { gap: var(--sp-16); }
+.cook-track:has(.is-now > .is-long) .cook-step:is(.is-before, .is-after) .cook-say { -webkit-line-clamp: 1; font-size: var(--text-body); }
+.cook-say.is-long ~ .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-32); background: linear-gradient(transparent, var(--paper) var(--sp-32)); }
+.cook-step.has-more:not(:has(.is-long ~ .cook-timers:not(:empty))) { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end.is-now { align-items: center; text-align: center; }
@@ -326,9 +330,14 @@ h1, h2, h3, p { margin: 0; }
 @media (width >= 48rem) and (height >= 500px) {
   .cook-step { padding-inline: max(var(--sp-48), 10vw); }
   .cook-step.is-now { gap: var(--sp-32); }
+  .cook-title span { font-size: var(--text-title); }
   .cook-track { gap: var(--sp-48); }
 }
 .timer-run { padding-right: var(--sp-6); cursor: default; }
+.timer-hold { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+span.timer-hold { cursor: default; }
+.is-held .clock { opacity: 0.75; }
+.cook-ings > .label-row { margin-top: 0; align-items: center; }
 .cook-timers .timer-run { display: inline-flex; align-items: center; }
 /* Wet or floury hands: these are the only buttons in the app that are taller than the kit's. */
 .cook-go { min-height: var(--sp-56); padding-inline: var(--sp-20); font-size: var(--text-body); }
@@ -474,7 +483,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
 @media (hover: hover) {
   .plain-btn:hover, .dish:hover .dish-name, .list-for:hover { color: var(--brick); }
 }
-:is(.moment, .dish, .discover, .link, .plain-btn, .timer-stop, .mark-tab, .star-pick):focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
+:is(.moment, .dish, .discover, .link, .plain-btn, .timer-stop, .timer-hold, .mark-tab, .star-pick):focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
 
 /* ---------- /admin: the owner's page ---------- */
 .admin { max-width: var(--container-wide, 47.5rem); margin-inline: auto; padding: 0 var(--gutter) var(--sp-40); }

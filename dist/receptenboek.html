@@ -1890,9 +1890,13 @@ h1, h2, h3, p { margin: 0; }
 .cook-step.is-now { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .cook-step.is-now > * { flex: none; }
 .cook-say { transform-origin: 0 0; font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
-.cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.72); line-height: 1.25; }
-.cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.56); line-height: 1.35; }
-.cook-step.has-more { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
+.cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.86); line-height: 1.22; }
+.cook-step.is-now .cook-say.is-longer { font-size: calc(var(--cook-text) * 0.78); line-height: 1.26; }
+/* A long step is read by scrolling, never by making it small: the steps around it give it room and its timers stay in sight. */
+.cook-track:has(.is-now > .is-long) { gap: var(--sp-16); }
+.cook-track:has(.is-now > .is-long) .cook-step:is(.is-before, .is-after) .cook-say { -webkit-line-clamp: 1; font-size: var(--text-body); }
+.cook-say.is-long ~ .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-32); background: linear-gradient(transparent, var(--paper) var(--sp-32)); }
+.cook-step.has-more:not(:has(.is-long ~ .cook-timers:not(:empty))) { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end.is-now { align-items: center; text-align: center; }
@@ -1903,9 +1907,14 @@ h1, h2, h3, p { margin: 0; }
 @media (width >= 48rem) and (height >= 500px) {
   .cook-step { padding-inline: max(var(--sp-48), 10vw); }
   .cook-step.is-now { gap: var(--sp-32); }
+  .cook-title span { font-size: var(--text-title); }
   .cook-track { gap: var(--sp-48); }
 }
 .timer-run { padding-right: var(--sp-6); cursor: default; }
+.timer-hold { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+span.timer-hold { cursor: default; }
+.is-held .clock { opacity: 0.75; }
+.cook-ings > .label-row { margin-top: 0; align-items: center; }
 .cook-timers .timer-run { display: inline-flex; align-items: center; }
 /* Wet or floury hands: these are the only buttons in the app that are taller than the kit's. */
 .cook-go { min-height: var(--sp-56); padding-inline: var(--sp-20); font-size: var(--text-body); }
@@ -2054,7 +2063,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
 @media (hover: hover) {
   .plain-btn:hover, .dish:hover .dish-name, .list-for:hover { color: var(--brick); }
 }
-:is(.moment, .dish, .discover, .link, .plain-btn, .timer-stop, .mark-tab, .star-pick):focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
+:is(.moment, .dish, .discover, .link, .plain-btn, .timer-stop, .timer-hold, .mark-tab, .star-pick):focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
 
 /* ---------- /admin: the owner's page ---------- */
 .admin { max-width: var(--container-wide, 47.5rem); margin-inline: auto; padding: 0 var(--gutter) var(--sp-40); }
@@ -2456,7 +2465,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     // before the milk, the meat and the vegetables they are named after
     ["Kruiden & specerijen", /\bzout\b|peper\b|komijn|kaneel|paprikapoeder|oregano|tijm|kerrie|curry|nootmuskaat|kurkuma|laurier|vlokken|bitters|kruidnagel|kardemom|ras el hanout|za'?atar|sumak|vanille/i],
     ["Dranken", /pisco|\bgin\b|\brum\b|wodka|vodka|tequila|mezcal|wijn|bier|tonic|whisky|whiskey|likeur|vermout|prosecco|cava|champagne|soda|spuitwater|aperol|campari|espresso|koffie|\bthee\b|\bsap\b|cola/i],
-    ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|banaan|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
+    ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|bana(?:an|nen)|kiwi|druif|druiven|framboos|frambozen|meloen|pruim|abrikoos|abrikozen|nectarine|mandarijn|asperge|andijvie|witlof|pastinaak|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
     ["Vlees & vis", /kip|gehakt|rund|biefstuk|varken|spek|bacon|\bham\b|worst|zalm|\bvis\b|garnaal|garnalen|tonijn|\blam|chorizo|kabeljauw|mossel|inktvis|ansjovis|kalkoen|eend/i],
     ["Zuivel & eieren", /melk|room|boter|kaas|yoghurt|\bei\b|eieren|eiwit|eidooier|eigeel|kwark|feta|mozzarella|parmez|parmigiano|pecorino|ricotta|mascarpone|crème|burrata|halloumi/i],
     ["Brood & bakkerij", /brood|wrap|pita|tortilla|\bbol\b|bollen|stokbrood|croissant|toast|naan|focaccia|baguette|bagel/i],
@@ -2482,6 +2491,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     };
   }
   var SAID = { kwartier: 900, "drie kwartier": 2700, "half uur": 1800, "anderhalf uur": 5400 };
+  var WORDS = Object.fromEntries("een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien zeventien achttien negentien twintig".split(" ").map((w, i) => [w, i + 1]).concat([["vijfentwintig", 25], ["dertig", 30], ["veertig", 40], ["vijfenveertig", 45], ["vijftig", 50], ["zestig", 60], ["negentig", 90]]));
+  var WORD_TIME = new RegExp(`(?<![a-z\xE0-\xFF])(${Object.keys(WORDS).join("|")})\\s+(minuten|minuut|uur)(?![a-z\xE0-\xFF])`, "gi");
   function findTimers(text) {
     const out = [];
     const re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|tot|à|a)\s*(\d+(?:[.,]\d+)?))?\s*(seconden|seconde|sec|minuten|minuut|min|uur|uren|u)(?![a-zà-ÿ])/gi;
@@ -2493,6 +2504,10 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length, hours: mult === 3600 });
     }
     for (const m of String(text).matchAll(/(?<![a-zà-ÿ])(drie kwartier|kwartier|anderhalf uur|half uur)(?![a-zà-ÿ])/gi)) out.push({ label: m[0], seconds: SAID[m[0].toLowerCase()], index: m.index, length: m[0].length });
+    for (const m of String(text).matchAll(WORD_TIME)) {
+      const h = /uur/i.test(m[2]);
+      out.push({ label: m[0], seconds: WORDS[m[1].toLowerCase()] * (h ? 3600 : 60), index: m.index, length: m[0].length, hours: h });
+    }
     out.sort((a, b) => a.index - b.index);
     return out.reduce((all, { hours, ...t }) => {
       const p = all.at(-1), gap = p ? String(text).slice(p.index + p.length, t.index) : "";
@@ -3158,9 +3173,13 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     for (const i of a.ingredients) if (!now.has(key(i))) out.push({ what: i.name, from: amt(i), to: "" });
     const gone = a.steps.map((s, i) => [s, i]).filter(([s]) => !b.steps.includes(s)), fresh = b.steps.map((s, i) => [s, i]).filter(([s]) => !a.steps.includes(s));
     const swap = a.steps.length === b.steps.length;
-    for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Nieuwe stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
+    for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Erbij, als stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
     if (b.steps.length < a.steps.length) for (const [, i] of gone.slice(fresh.length)) out.push({ what: `Stap ${i + 1}`, from: a.steps[i], to: "", step: true });
-    if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) out.push({ what: "Stappen", from: "", to: "in een andere volgorde", step: true });
+    if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) {
+      const { steps: x } = a, { steps: y } = b, without = (l, s) => l.filter((q) => q !== s).join("\n");
+      const one = x.filter((s, i) => y.indexOf(s) !== i).sort((p, q) => Math.abs(y.indexOf(q) - x.indexOf(q)) - Math.abs(y.indexOf(p) - x.indexOf(p))).find((s) => without(x, s) === without(y, s));
+      for (const [i, s] of x.entries()) if (one ? s === one : y.indexOf(s) !== i) out.push({ what: `Stap ${i + 1} wordt stap ${y.indexOf(s) + 1}`, from: "", to: s, step: true });
+    }
     if (b.minutes && a.minutes !== b.minutes) out.push({ what: "Tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min` });
     if (a.servings !== b.servings) out.push({ what: "Voor", from: String(a.servings), to: String(b.servings) });
     if (a.title !== b.title) out.push({ what: "Naam", from: a.title, to: b.title });
@@ -3593,6 +3612,7 @@ ${fullRecipe(r)}`,
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
     link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1"/>',
     play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    pause: '<path d="M9 6v12M15 6v12"/>',
     list: '<path d="M9 7h11M9 12h11M9 17h11"/><circle cx="4.5" cy="7" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="17" r="1" fill="currentColor"/>',
     person: '<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c.9-3.8 3.9-5.5 7.5-5.5s6.6 1.7 7.5 5.5"/>',
     logout: '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14M10.5 12H21M17.5 8.5 21 12l-3.5 3.5"/>',
@@ -4117,7 +4137,7 @@ ${fullRecipe(r)}`,
   var KEEP = 6 * 36e5;
   var timers = [];
   try {
-    timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - KEEP);
+    timers = JSON.parse(localStorage.getItem(KEY) || "[]").map((t) => t.hold ? { ...t, end: Date.now() + t.hold } : t).filter((t) => t.end > Date.now() - KEEP);
   } catch {
     timers = [];
   }
@@ -4138,11 +4158,12 @@ ${fullRecipe(r)}`,
       const key = `${r.id}:${i}:${k}`, run = timerFor(key);
       return { ...t, key, run, left: run ? (run.end - Date.now()) / 1e3 : 0 };
     });
-    const sig = all.map((t) => !!t.run).join();
+    const sig = all.map((t) => t.run ? `${!!t.run.hold}${t.left <= 0}` : "").join();
     const clock = (t) => t.left <= 0 ? "Klaar" : fmtClock(t.left);
     if (box.dataset.sig !== sig) {
       box.dataset.sig = sig;
-      box.innerHTML = all.map((t, k) => t.run ? `<span class="${look} ${on} timer-run"${on ? "" : ' aria-pressed="true"'}>${icon("timer")}<span class="clock"></span><button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>` : `<button class="${look} ${off}" data-k="${k}">${icon("timer")}<span>Timer ${esc(t.label)}</span></button>`).join("");
+      box.innerHTML = all.map((t, k) => t.run ? `<span class="${look} ${on} timer-run${t.run.hold ? " is-held" : ""}"${on ? "" : ' aria-pressed="true"'}>${holdButton(t.run, `data-hold="${k}"`)}<button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>` : `<button class="${look} ${off}" data-k="${k}" aria-label="Timer ${esc(t.label)}">${icon("timer")}<span>${all.length > 2 ? "" : "Timer "}${esc(t.label)}</span></button>`).join("");
+      box.querySelectorAll("[data-hold]").forEach((b) => b.onclick = () => holdTimer(all[Number(b.dataset.hold)].key));
       box.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
         const t = all[Number(b.dataset.k)];
         if (t.run) stopTimer(t.key);
@@ -4162,6 +4183,18 @@ ${fullRecipe(r)}`,
     open = step;
     draw();
   };
+  var holdButton = (t, attr) => t.end <= Date.now() ? `<span class="timer-hold">${icon("timer")}<span class="clock"></span></span>` : `<button class="timer-hold hit" ${attr} aria-label="${t.hold ? "Laat timer verder lopen" : "Zet timer op pauze"}" title="${t.hold ? "Verder" : "Pauze"}">${icon(t.hold ? "play" : "pause")}<span class="clock"></span></button>`;
+  function holdTimer(key) {
+    const t = timerFor(key), now = Date.now();
+    if (!t || t.end <= now) return;
+    if (t.hold) {
+      t.end = now + t.hold;
+      delete t.hold;
+    } else t.hold = t.end - now;
+    save();
+    haptic();
+    tick();
+  }
   var timerFor = (key) => timers.find((t) => t.key === key);
   function startTimer({ key, label, seconds, title }) {
     stopTimer(key, false);
@@ -4239,6 +4272,7 @@ ${fullRecipe(r)}`,
   }
   function tick() {
     const now = Date.now();
+    for (const t of timers) if (t.hold) t.end = now + t.hold;
     if (timers.some((t) => t.rang && now - t.end < RING_MS && now - (t.last || 0) >= RING_EVERY)) {
       timers.forEach((t) => {
         if (t.rang) t.last = now;
@@ -4274,7 +4308,7 @@ ${fullRecipe(r)}`,
       return;
     }
     const now = Date.now();
-    const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
+    const sig = pills.map((t) => `${t.key}:${t.end <= now}:${!!t.hold}`).join("|");
     if (sig === drawn) {
       root.querySelectorAll(".clock").forEach((el, i) => {
         const left = (pills[i].end - now) / 1e3;
@@ -4285,10 +4319,11 @@ ${fullRecipe(r)}`,
     drawn = sig;
     root.innerHTML = pills.map((t) => {
       const left = (t.end - now) / 1e3, done = left <= 0;
-      return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${icon("timer")}<span class="clock">${done ? doneText(t, now) : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+      return `<div class="timer-pill${done ? " done" : t.hold ? " is-held" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
+      ${holdButton(t, `data-hold="${esc(t.key)}"`).replace('"clock">', `"clock">${done ? doneText(t, now) : fmtClock(left)}`)}${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
     }).join("");
+    root.querySelectorAll("[data-hold]").forEach((b) => b.onclick = () => holdTimer(b.dataset.hold));
     root.querySelectorAll(".timer-stop").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
     root.querySelectorAll(".timer-pill").forEach((p) => p.onclick = (e) => {
       const hash = `#/recept/${p.dataset.of}`;
@@ -4626,7 +4661,11 @@ ${fullRecipe(r)}`,
       track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 320 ? " is-long is-longer" : s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
-      $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
+      $(".cook-ings", root).innerHTML = `<div class="label-row"><h3 class="group-label">Ingredi\xEBnten</h3><button class="round-btn round-plain hit" data-shut aria-label="Sluit ingredi\xEBnten" title="Sluit">${icon("x")}</button></div><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
+      $("[data-shut]", root).onclick = () => {
+        ingBtn.click();
+        ingBtn.focus({ preventScroll: true });
+      };
       $("[data-log]", root).onclick = () => {
         leave();
         onFinished?.();
@@ -4678,6 +4717,7 @@ ${fullRecipe(r)}`,
     const vt = velocityTracker();
     let start2 = null, axis = "";
     view.addEventListener("pointerdown", (e) => {
+      if (!ings.hidden && ings.getBoundingClientRect().left < view.getBoundingClientRect().right) return void ingBtn.click();
       if (e.target.closest("button") || e.pointerType === "mouse" && e.button !== 0) return;
       start2 = { x: e.clientX, y: e.clientY, id: e.pointerId, base: pos.value };
       axis = "";

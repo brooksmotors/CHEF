@@ -49,7 +49,7 @@ const AISLE_GUESS = [
   ["Houdbaar", /kokosmelk|passata|tomatenpuree|tomatenblokjes|gepelde tomaten|bouillon|\bfond\b|pindakaas|\bblik|saus\b|olie\b|azijn/i], // before the milk, the meat and the vegetables they are named after
   ["Kruiden & specerijen", /\bzout\b|peper\b|komijn|kaneel|paprikapoeder|oregano|tijm|kerrie|curry|nootmuskaat|kurkuma|laurier|vlokken|bitters|kruidnagel|kardemom|ras el hanout|za'?atar|sumak|vanille/i],
   ["Dranken", /pisco|\bgin\b|\brum\b|wodka|vodka|tequila|mezcal|wijn|bier|tonic|whisky|whiskey|likeur|vermout|prosecco|cava|champagne|soda|spuitwater|aperol|campari|espresso|koffie|\bthee\b|\bsap\b|cola/i],
-  ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|banaan|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
+  ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|bana(?:an|nen)|kiwi|druif|druiven|framboos|frambozen|meloen|pruim|abrikoos|abrikozen|nectarine|mandarijn|asperge|andijvie|witlof|pastinaak|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
   ["Vlees & vis", /kip|gehakt|rund|biefstuk|varken|spek|bacon|\bham\b|worst|zalm|\bvis\b|garnaal|garnalen|tonijn|\blam|chorizo|kabeljauw|mossel|inktvis|ansjovis|kalkoen|eend/i],
   ["Zuivel & eieren", /melk|room|boter|kaas|yoghurt|\bei\b|eieren|eiwit|eidooier|eigeel|kwark|feta|mozzarella|parmez|parmigiano|pecorino|ricotta|mascarpone|crème|burrata|halloumi/i],
   ["Brood & bakkerij", /brood|wrap|pita|tortilla|\bbol\b|bollen|stokbrood|croissant|toast|naan|focaccia|baguette|bagel/i],
@@ -77,6 +77,8 @@ export function lineToIng(line, old = []) {
 }
 
 const SAID = { kwartier: 900, "drie kwartier": 2700, "half uur": 1800, "anderhalf uur": 5400 };
+const WORDS = Object.fromEntries("een twee drie vier vijf zes zeven acht negen tien elf twaalf dertien veertien vijftien zestien zeventien achttien negentien twintig".split(" ").map((w, i) => [w, i + 1]).concat([["vijfentwintig", 25], ["dertig", 30], ["veertig", 40], ["vijfenveertig", 45], ["vijftig", 50], ["zestig", 60], ["negentig", 90]]));
+const WORD_TIME = new RegExp(`(?<![a-zà-ÿ])(${Object.keys(WORDS).join("|")})\\s+(minuten|minuut|uur)(?![a-zà-ÿ])`, "gi");
 /** Times named in a step ("kook 8 minuten", "1,5 uur", "2 uur en 30 minuten", "een half uur") -> [{ label, seconds }]. */
 export function findTimers(text) {
   const out = [];
@@ -89,6 +91,7 @@ export function findTimers(text) {
     if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length, hours: mult === 3600 });
   }
   for (const m of String(text).matchAll(/(?<![a-zà-ÿ])(drie kwartier|kwartier|anderhalf uur|half uur)(?![a-zà-ÿ])/gi)) out.push({ label: m[0], seconds: SAID[m[0].toLowerCase()], index: m.index, length: m[0].length });
+  for (const m of String(text).matchAll(WORD_TIME)) { const h = /uur/i.test(m[2]); out.push({ label: m[0], seconds: WORDS[m[1].toLowerCase()] * (h ? 3600 : 60), index: m.index, length: m[0].length, hours: h }); }
   out.sort((a, b) => a.index - b.index);
   // "2 uur en 30 minuten" is one time, not two.
   return out.reduce((all, { hours, ...t }) => {

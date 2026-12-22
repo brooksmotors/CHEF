@@ -7,7 +7,7 @@ import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000, KEEP = 6 * 3600_000;
 let timers = [];
-try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - KEEP); } catch { timers = []; }
+try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").map((t) => (t.hold ? { ...t, end: Date.now() + t.hold } : t)).filter((t) => t.end > Date.now() - KEEP); } catch { timers = []; }
 const listeners = new Set();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(timers)); } catch { /* private mode */ } };
 
@@ -17,13 +17,14 @@ export const onTimers = (fn) => { listeners.add(fn); return () => listeners.dele
  *  Only redrawn when something starts or stops: a button that is replaced under your finger misses the tap. */
 export function stepTimers(box, r, i, { look, on, off }) {
   const all = findTimers(r.steps[i]).map((t, k) => { const key = `${r.id}:${i}:${k}`, run = timerFor(key); return { ...t, key, run, left: run ? (run.end - Date.now()) / 1000 : 0 }; });
-  const sig = all.map((t) => !!t.run).join();
+  const sig = all.map((t) => (t.run ? `${!!t.run.hold}${t.left <= 0}` : "")).join();
   const clock = (t) => (t.left <= 0 ? "Klaar" : fmtClock(t.left));
   if (box.dataset.sig !== sig) {
     box.dataset.sig = sig;
     box.innerHTML = all.map((t, k) => t.run
-      ? `<span class="${look} ${on} timer-run"${on ? "" : ' aria-pressed="true"'}>${icon("timer")}<span class="clock"></span><button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
-      : `<button class="${look} ${off}" data-k="${k}">${icon("timer")}<span>Timer ${esc(t.label)}</span></button>`).join("");
+      ? `<span class="${look} ${on} timer-run${t.run.hold ? " is-held" : ""}"${on ? "" : ' aria-pressed="true"'}>${holdButton(t.run, `data-hold="${k}"`)}<button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
+      : `<button class="${look} ${off}" data-k="${k}" aria-label="Timer ${esc(t.label)}">${icon("timer")}<span>${all.length > 2 ? "" : "Timer "}${esc(t.label)}</span></button>`).join("");
+    box.querySelectorAll("[data-hold]").forEach((b) => (b.onclick = () => holdTimer(all[Number(b.dataset.hold)].key)));
     box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
       const t = all[Number(b.dataset.k)];
       if (t.run) stopTimer(t.key); else startTimer({ key: t.key, label: t.label, seconds: t.seconds, title: `${r.title}, stap ${i + 1}` });
@@ -36,6 +37,14 @@ const doneText = (t, now) => { const m = Math.floor((now - t.end) / 60_000); ret
 // Cook mode shows the timers of the open step large on the page itself; the pill then only shows the others.
 let open = "";
 export const lookingAt = (step) => { open = step; draw(); };
+/** The clock itself pauses the timer and lets it run on. */
+const holdButton = (t, attr) => (t.end <= Date.now() ? `<span class="timer-hold">${icon("timer")}<span class="clock"></span></span>`
+  : `<button class="timer-hold hit" ${attr} aria-label="${t.hold ? "Laat timer verder lopen" : "Zet timer op pauze"}" title="${t.hold ? "Verder" : "Pauze"}">${icon(t.hold ? "play" : "pause")}<span class="clock"></span></button>`);
+export function holdTimer(key) {
+  const t = timerFor(key), now = Date.now(); if (!t || t.end <= now) return;
+  if (t.hold) { t.end = now + t.hold; delete t.hold; } else t.hold = t.end - now;
+  save(); haptic(); tick();
+}
 export const timerFor = (key) => timers.find((t) => t.key === key);
 
 export function startTimer({ key, label, seconds, title }) {
@@ -81,6 +90,7 @@ async function chime() {
 
 function tick() {
   const now = Date.now();
+  for (const t of timers) if (t.hold) t.end = now + t.hold; // on pause: always as much left as when you stopped it
   // Keeps ringing until someone stops it, for a minute at most.
   if (timers.some((t) => t.rang && now - t.end < RING_MS && now - (t.last || 0) >= RING_EVERY)) {
     timers.forEach((t) => { if (t.rang) t.last = now; }); chime(); haptic([200, 100, 200]);
@@ -104,7 +114,7 @@ function draw() {
   if (!pills.length) { root.innerHTML = ""; drawn = ""; return; }
   const now = Date.now();
   // Same timers as last time: only update the clocks, so buttons stay tappable.
-  const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
+  const sig = pills.map((t) => `${t.key}:${t.end <= now}:${!!t.hold}`).join("|");
   if (sig === drawn) {
     root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? doneText(pills[i], now) : fmtClock(left); });
     return;
@@ -112,10 +122,11 @@ function draw() {
   drawn = sig;
   root.innerHTML = pills.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
-    return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
-      ${icon("timer")}<span class="clock">${done ? doneText(t, now) : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
+    return `<div class="timer-pill${done ? " done" : t.hold ? " is-held" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
+      ${holdButton(t, `data-hold="${esc(t.key)}"`).replace('"clock">', `"clock">${done ? doneText(t, now) : fmtClock(left)}`)}${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
+  root.querySelectorAll("[data-hold]").forEach((b) => (b.onclick = () => holdTimer(b.dataset.hold)));
   root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
   // The pill opens the step it names. Only a look: the step you were at is kept. Not cooking: the recipe.
   root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {

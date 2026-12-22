@@ -50,7 +50,8 @@ export function openCook(r, servings, onFinished, onClosed) {
     track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 320 ? " is-long is-longer" : s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
-    $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
+    $(".cook-ings", root).innerHTML = `<div class="label-row"><h3 class="group-label">Ingrediënten</h3><button class="round-btn round-plain hit" data-shut aria-label="Sluit ingrediënten" title="Sluit">${icon("x")}</button></div><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
+    $("[data-shut]", root).onclick = () => { ingBtn.click(); ingBtn.focus({ preventScroll: true }); };
     $("[data-log]", root).onclick = () => { leave(); onFinished?.(); };
   };
 
@@ -89,6 +90,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   const vt = velocityTracker();
   let start = null, axis = "";
   view.addEventListener("pointerdown", (e) => {
+    if (!ings.hidden && ings.getBoundingClientRect().left < view.getBoundingClientRect().right) return void ingBtn.click(); // it lies over the step: a tap beside it puts it away
     if (e.target.closest("button") || (e.pointerType === "mouse" && e.button !== 0)) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId, base: pos.value }; axis = ""; vt.reset(); vt.add(e.clientX, e.clientY, e.timeStamp);
   });

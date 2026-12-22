@@ -428,9 +428,13 @@ export function recipeChanges(a, b) {
   // Steps by their words, so one step added in front does not read as "every step changed".
   const gone = a.steps.map((s, i) => [s, i]).filter(([s]) => !b.steps.includes(s)), fresh = b.steps.map((s, i) => [s, i]).filter(([s]) => !a.steps.includes(s));
   const swap = a.steps.length === b.steps.length;
-  for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Nieuwe stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
+  for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Erbij, als stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
   if (b.steps.length < a.steps.length) for (const [, i] of gone.slice(fresh.length)) out.push({ what: `Stap ${i + 1}`, from: a.steps[i], to: "", step: true });
-  if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) out.push({ what: "Stappen", from: "", to: "in een andere volgorde", step: true });
+  if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) {
+    const { steps: x } = a, { steps: y } = b, without = (l, s) => l.filter((q) => q !== s).join("\n");
+    const one = x.filter((s, i) => y.indexOf(s) !== i).sort((p, q) => Math.abs(y.indexOf(q) - x.indexOf(q)) - Math.abs(y.indexOf(p) - x.indexOf(p))).find((s) => without(x, s) === without(y, s)); // one step moved: name only that one
+    for (const [i, s] of x.entries()) if (one ? s === one : y.indexOf(s) !== i) out.push({ what: `Stap ${i + 1} wordt stap ${y.indexOf(s) + 1}`, from: "", to: s, step: true });
+  }
   if (b.minutes && a.minutes !== b.minutes) out.push({ what: "Tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min` });
   if (a.servings !== b.servings) out.push({ what: "Voor", from: String(a.servings), to: String(b.servings) });
   if (a.title !== b.title) out.push({ what: "Naam", from: a.title, to: b.title });
