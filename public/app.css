@@ -272,7 +272,6 @@ h1, h2, h3, p { margin: 0; }
 .cook-track { display: flex; height: 100%; will-change: transform; }
 .cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-24) max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
 .cook-step::before, .cook-step::after { content: ""; margin: auto; }
-.cook-num { color: var(--brick-text); font-weight: 700; }
 .cook-say { font-size: var(--cook-text); line-height: 1.22; font-weight: 600; text-wrap: pretty; }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); color: var(--stone); font-size: var(--text-body); }
 .cook-need strong { color: var(--ink); }

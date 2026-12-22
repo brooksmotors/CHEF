@@ -2,7 +2,7 @@
 // a reload), and show as a small pill above the tab bar.
 import { $, state, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock, findTimers } from "./ingredients.js";
-import { go, currentHash } from "./shell.js";
+import { go, currentHash, cookPlace } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000;
@@ -31,6 +31,9 @@ export function stepTimers(box, r, i, { look, on, off }) {
   }
   box.querySelectorAll(".clock").forEach((el, k) => { el.textContent = clock(all.filter((t) => t.run)[k]); });
 }
+// Cook mode shows the timers of the open step large on the page itself; the pill then only shows the others.
+let open = "";
+export const lookingAt = (step) => { open = step; draw(); };
 export const timerFor = (key) => timers.find((t) => t.key === key);
 
 export function startTimer({ key, label, seconds, title }) {
@@ -84,24 +87,29 @@ let drawn = "";
 function draw() {
   const root = $("#timer-root");
   if (!root) return;
-  if (!timers.length) { root.innerHTML = ""; drawn = ""; return; }
+  const pills = open ? timers.filter((t) => !t.key.startsWith(open)) : timers;
+  if (!pills.length) { root.innerHTML = ""; drawn = ""; return; }
   const now = Date.now();
   // Same timers as last time: only update the clocks, so buttons stay tappable.
-  const sig = timers.map((t) => `${t.key}:${t.end <= now}`).join("|");
+  const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
   if (sig === drawn) {
-    root.querySelectorAll(".clock").forEach((el, i) => { const left = (timers[i].end - now) / 1000; el.textContent = left <= 0 ? "Klaar" : fmtClock(left); });
+    root.querySelectorAll(".clock").forEach((el, i) => { const left = (pills[i].end - now) / 1000; el.textContent = left <= 0 ? "Klaar" : fmtClock(left); });
     return;
   }
   drawn = sig;
-  root.innerHTML = timers.map((t) => {
+  root.innerHTML = pills.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
-    return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" role="timer" aria-label="Timer ${esc(t.label)}">
+    return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
       ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
   root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
-  // The pill brings you back to the dish it belongs to.
-  root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => { if (!e.target.closest("button") && state.recipes.some((r) => r.id === p.dataset.of) && currentHash() !== `#/recept/${p.dataset.of}`) go(`#/recept/${p.dataset.of}`); }));
+  // The pill brings you back to where you were: its cooking step, or the recipe if you were not in cook mode.
+  root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {
+    const hash = `#/recept/${p.dataset.of}`;
+    if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
+    if (cookPlace(hash)) go(hash, Number(p.dataset.step)); else if (currentHash() !== hash) go(hash);
+  }));
 }
 
 setInterval(tick, 500);

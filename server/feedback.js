@@ -30,7 +30,7 @@ export function makeFeedback(env, store) {
   /** Mag het token bij de repo, en mag het schrijven? Hooguit eens per 10 minuten. */
   let probe = null;
   async function check(force = false) {
-    if (!enabled()) return { ok: false, status: 0, why: "GITHUB_FEEDBACK_TOKEN ontbreekt in Railway (of de service is na het zetten niet opnieuw gedeployed)." };
+    if (!enabled()) return { ok: false, status: 0, why: "GITHUB_FEEDBACK_TOKEN ontbreekt in Railway." };
     if (!force && probe && Date.now() - probe.at < 600000) return probe.result;
     const r = await gh("GET", "").catch((e) => ({ status: 0, json: {}, err: e.message }));
     const push = !!r.json.permissions?.push;

@@ -1,7 +1,7 @@
 // One recipe: photo, ingredients that scale, steps with timers, and the cooking log.
 import { $, $$, app, state, api, esc, icon, niceDate, plural, toast, haptic, shrinkPhoto, pickFile, replaceRecipe, cheffing } from "../core.js";
 import { amountText, ingToLine, lineToIng } from "../ingredients.js";
-import { shell, go, back, currentHash, cookStep, refreshBadge, onAct } from "../shell.js";
+import { shell, go, back, currentHash, cookStep, cookPlace, refreshBadge, onAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { stepTimers, onTimers } from "../timers.js";
 import { placeholder } from "./list.js";
@@ -45,7 +45,7 @@ export async function renderRecipe(id) {
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="go-row">
-        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
+        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}<span></span></button>
         <button class="btn btn-accent" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
       ${state.me.ai ? `<div class="go-row">
@@ -91,7 +91,7 @@ export async function renderRecipe(id) {
     $("#log").innerHTML = log.length
       ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
           <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>`
-      : `<p class="hint">Nog niet gemaakt.</p>`;
+      : "";
     $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
     $$("[data-dellog]").forEach((b) => (b.onclick = () => confirmDanger({ title: "Uit het kooklog halen?", text: "De sterren, notitie en foto van deze keer verdwijnen.", action: "Haal weg",
       onConfirm: async () => { try { update(await api(`/api/cooked/${b.dataset.dellog}`, { method: "DELETE" })); } catch (ex) { toast(ex.message); } } })));
@@ -117,9 +117,10 @@ export async function renderRecipe(id) {
     }, 500);
   };
   bindStepper($("#serv"), (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); follow(); });
-  $("[data-shop]").onclick = () => shopSheet(r, m);
-  const cook = () => openCook(r, m.n, () => cookedSheet(r, update));
-  $("[data-cook]").onclick = cook;
+  $("[data-shop]").onclick = () => shopSheet(r, () => drawIngs());
+  const goOn = () => { const b = $("[data-cook] span"), at = cookPlace(`#/recept/${r.id}`); if (b) b.textContent = at ? `Verder bij stap ${at + 1}` : r.kind === "drinken" ? "Start met maken" : "Start met koken"; };
+  const cook = () => openCook(r, m.n, () => cookedSheet(r, update), goOn);
+  $("[data-cook]").onclick = cook; goOn();
   if (cookStep() != null && r.steps.length) cook();
   $("[data-cooked]").onclick = () => cookedSheet(r, update);
   onAct("fav", async () => {
@@ -176,45 +177,28 @@ async function toList(r, json, btn) {
     return res;
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
 }
-function shopSheet(r, m) {
-  const f = m.n / (r.servings || 1);
+/** The one way onto the list, from a recipe and from the chef's answer: how many people, and leave out what you have. */
+export function shopSheet(r, onDone) {
+  const m = mem(r);
+  let people = m.n;
   const skip = new Set(m.have);
   const body = document.createElement("div");
   let s;
   const draw = () => {
-    const n = r.ingredients.length - skip.size;
-    body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al hebt.</p>
+    const n = r.ingredients.length - skip.size, f = people / (r.servings || 1);
+    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink uit wat je al hebt.</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${!skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
+    bindStepper(body, (d) => { people = Math.max(1, Math.min(100, people + d)); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; });
     $$(".pick", body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); skip.has(i) ? skip.delete(i) : skip.add(i); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; }));
     $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
-      const res = await toList(r, { servings: m.n, skip: [...skip] }, b); if (!res) return;
-      s.close(); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
+      const res = await toList(r, { servings: people, skip: [...skip] }, b); if (!res) return;
+      m.n = people; s.close(); onDone?.(); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
     }));
   };
   draw();
   s = openSheet({ title: "Op de lijst", body });
-}
-
-// ---------- right after an import: for how many people? straight to the list ----------
-export function servingsSheet(r) {
-  const m = mem(r);
-  const body = document.createElement("div");
-  let s;
-  const draw = () => {
-    const f = m.n / (r.servings || 1);
-    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
-      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="set-row is-plain"><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="set-row is-plain"><span class="set-text set-sub">en ${r.ingredients.length - 5} meer</span></div>` : ""}</div>
-      <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
-    bindStepper(body, (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); haptic(); draw(); });
-    $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
-      const res = await toList(r, { servings: m.n, skip: [] }, b); if (!res) return;
-      s.close(); go("#/boodschappen");
-    }));
-  };
-  draw();
-  s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
 }
 
 // ---------- the same dish, done differently: as a new recipe beside it, or in this recipe ----------

@@ -21,6 +21,9 @@ export const unitOne = (u) => ONE[u] || u;
 /** The one way an amount is written, in a recipe and on the list: "½", "1 stengel", "2 tenen", "400 g". */
 export const amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
 
+/** In the shop there is no half cucumber: a bare number goes up to whole ones. "1½ el" stays. */
+export const toBuy = (amount) => (/^\d*[½¼¾⅓⅔]$|^\d+[.,]\d+$/.test(amount || "") ? String(Math.ceil(fracVal(amount))) : amount);
+
 const UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
 const lineRe = new RegExp(`^([\\d.,/\\s½¼¾⅓⅔]*[\\d½¼¾⅓⅔])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
 
@@ -90,7 +93,9 @@ const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde
 const words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
 const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
 // "citroen" is in "citroensap", "olie" in "olijfolie"; short words (ui, ei) only match themselves.
-const same = (a, b) => a === b || (b === "kip" && a.startsWith(b)) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
+// "kip" is kipfilet and kippendijen too, but never the stock made of it.
+const STOCK = /bouillon|fond/;
+const same = (a, b) => a === b || ((a === "kip" || b === "kip") && a.startsWith("kip") && b.startsWith("kip") && !STOCK.test(a + b)) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
 /** The ingredients named in a step, so cook mode can show their amounts right there. */
 export function ingredientsIn(step, ingredients) {
   const said = words(step).map(stem);

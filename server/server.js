@@ -42,7 +42,7 @@ $("l").innerHTML=group("Aanvragen",e.map(([m,a])=>row(a.name||m,m+" · "+(ST[a.s
 $("l").querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
 async function fb(){const d=await call({op:"feedback"});if(d.error)return;const g=d.github;
 $("f").innerHTML=group("Feedback",d.items.map(i=>row(i.title.replace("[Feedback] ",""),"#"+i.number+" · "+i.status+(i.build?" · in de bouwrij":""),(i.shot?btn("data-shot="+i.number,"Foto"):"")+"<a class='btn btn-sm btn-accent' href='"+esc(i.url)+"' target='_blank' rel='noopener'>GitHub</a>"+(i.status!="opgelost"&&!i.build?btn("data-n="+i.number,"Bouw dit",1):""))),g.ok?"Nog geen feedback.":"")
-+(g.ok?"":"<p class='hint'>De koppeling met GitHub werkt niet. "+esc(g.why)+"</p>")+(g.lastError?"<p class='hint'>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what)+"</p>":"");
++(g.ok?"":"<p class='hint'>Feedback staat nu alleen hier, niet in GitHub. "+esc(g.why)+"</p>")+(g.lastError?"<p class='hint'>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what)+"</p>":"");
 $("f").querySelectorAll("[data-shot]").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"shot",number:x.dataset.shot});const m=document.createElement("img");m.src=r.shot;m.alt="Foto van het scherm";x.closest(".set-row").append(m);x.remove()});
 $("f").querySelectorAll("[data-n]").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
 show({op:"list"});fb();</script></body></html>`;

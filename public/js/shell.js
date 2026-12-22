@@ -18,12 +18,28 @@ try { history.scrollRestoration = "manual"; } catch { /* the page keeps its own 
 if (!here()) put("replaceState", { chef: current, depth });
 const paint = () => dispatchEvent(new Event("rb-route"));
 export const currentHash = () => current;
-export const go = (hash) => { if (hash !== current) put("pushState", { chef: hash, depth: ++depth }); current = hash; paint(); };
+/** `cook`: open cook mode on that recipe right away, at that step. */
+export const go = (hash, cook = null) => {
+  if (hash !== current) put("pushState", { chef: hash, depth: ++depth });
+  current = hash;
+  if (cook != null) setCookStep(cook);
+  paint();
+};
 export const back = () => { if (depth > 0 && here()) return history.back(); current = HOME; depth = 0; put("replaceState", { chef: HOME, depth }); paint(); };
+
+// Where you were in each recipe, for as long as this window is open: a look at the ingredients never costs you your step.
+// After half a day it is another meal, and you start at the beginning.
+const PLACE = "rb_cook", STILL_COOKING = 6 * 3600_000;
+let places = {};
+try { places = JSON.parse(sessionStorage.getItem(PLACE) || "{}"); } catch { /* start clean */ }
+const keepPlace = (hash, step) => { places[hash] = { step, at: Date.now() }; try { sessionStorage.setItem(PLACE, JSON.stringify(places)); } catch { /* private mode */ } };
+/** The step you left this recipe at; 0 = from the start. */
+export const cookPlace = (hash = current) => { const p = places[hash]; return p && Date.now() - p.at < STILL_COOKING ? p.step : 0; };
 
 /** Cook mode lies on top of a recipe: Back closes it, and a reload opens it again at the same step. */
 export const cookStep = () => here()?.cook ?? null;
-export function setCookStep(step) {
+export function setCookStep(step, done = false) {
+  keepPlace(current, done ? 0 : step);
   if (cookStep() == null) put("pushState", { chef: current, depth: ++depth, cook: step });
   else put("replaceState", { ...here(), cook: step });
 }

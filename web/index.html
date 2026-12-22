@@ -1860,7 +1860,6 @@ h1, h2, h3, p { margin: 0; }
 .cook-track { display: flex; height: 100%; will-change: transform; }
 .cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-24) max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
 .cook-step::before, .cook-step::after { content: ""; margin: auto; }
-.cook-num { color: var(--brick-text); font-weight: 700; }
 .cook-say { font-size: var(--cook-text); line-height: 1.22; font-weight: 600; text-wrap: pretty; }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); color: var(--stone); font-size: var(--text-body); }
 .cook-need strong { color: var(--ink); }
@@ -2277,7 +2276,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
               if (i === at2) b.scrollIntoView({ block: "nearest" });
             });
           }
-          function open() {
+          function open2() {
             list.hidden = false;
             at2 = -1;
             place();
@@ -2293,7 +2292,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
             var n = rows().length;
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              if (list.hidden) open();
+              if (list.hidden) open2();
               if (n) {
                 at2 = (at2 + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
                 mark();
@@ -2309,7 +2308,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
           window.addEventListener("resize", function() {
             if (!list.hidden) place();
           });
-          return { open, close: shut, place };
+          return { open: open2, close: shut, place };
         }
         g.brooksSheet = sheet;
         g.brooksBusy = busy;
@@ -2388,7 +2387,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const said = words(step).map(stem);
     return ingredients.filter((i) => words(i.name).map(stem).some((n) => said.some((w) => same(w, n))));
   }
-  var AISLES, FRACTIONS, fmtNum, PAIRS, ONE, unitOne, amountText, UNITS, lineRe, fracVal, AISLE_GUESS, guessAisle, ingToLine, fmtClock, PLAIN, words, stem, same;
+  var AISLES, FRACTIONS, fmtNum, PAIRS, ONE, unitOne, amountText, toBuy, UNITS, lineRe, fracVal, AISLE_GUESS, guessAisle, ingToLine, fmtClock, PLAIN, words, stem, STOCK, same;
   var init_ingredients = __esm({
     "public/js/ingredients.js"() {
       AISLES = [
@@ -2415,6 +2414,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       ONE = Object.fromEntries(Object.entries(PAIRS).map(([one, many]) => [many, one]));
       unitOne = (u) => ONE[u] || u;
       amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
+      toBuy = (amount) => /^\d*[½¼¾⅓⅔]$|^\d+[.,]\d+$/.test(amount || "") ? String(Math.ceil(fracVal(amount))) : amount;
       UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
       lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
       fracVal = (s) => {
@@ -2452,7 +2452,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
       words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
       stem = (w) => w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w;
-      same = (a, b) => a === b || b === "kip" && a.startsWith(b) || Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a));
+      STOCK = /bouillon|fond/;
+      same = (a, b) => a === b || (a === "kip" || b === "kip") && a.startsWith("kip") && b.startsWith("kip") && !STOCK.test(a + b) || Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a));
     }
   });
 
@@ -3629,7 +3630,8 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/shell.js
-  function setCookStep(step) {
+  function setCookStep(step, done = false) {
+    keepPlace(current2, done ? 0 : step);
     if (cookStep() == null) put("pushState", { chef: current2, depth: ++depth, cook: step });
     else put("replaceState", { ...here(), cook: step });
   }
@@ -3664,7 +3666,7 @@ Verhaal: ${r.story}` : "");
       window.onscroll = on;
     }
   }
-  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
+  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookPlace, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
   var init_shell = __esm({
     "public/js/shell.js"() {
       init_core();
@@ -3698,9 +3700,10 @@ Verhaal: ${r.story}` : "");
       if (!here()) put("replaceState", { chef: current2, depth });
       paint = () => dispatchEvent(new Event("rb-route"));
       currentHash = () => current2;
-      go = (hash) => {
+      go = (hash, cook = null) => {
         if (hash !== current2) put("pushState", { chef: hash, depth: ++depth });
         current2 = hash;
+        if (cook != null) setCookStep(cook);
         paint();
       };
       back = () => {
@@ -3709,6 +3712,24 @@ Verhaal: ${r.story}` : "");
         depth = 0;
         put("replaceState", { chef: HOME, depth });
         paint();
+      };
+      PLACE = "rb_cook";
+      STILL_COOKING = 6 * 36e5;
+      places = {};
+      try {
+        places = JSON.parse(sessionStorage.getItem(PLACE) || "{}");
+      } catch {
+      }
+      keepPlace = (hash, step) => {
+        places[hash] = { step, at: Date.now() };
+        try {
+          sessionStorage.setItem(PLACE, JSON.stringify(places));
+        } catch {
+        }
+      };
+      cookPlace = (hash = current2) => {
+        const p = places[hash];
+        return p && Date.now() - p.at < STILL_COOKING ? p.step : 0;
       };
       cookStep = () => here()?.cook ?? null;
       leaveCook = () => {
@@ -3919,33 +3940,37 @@ Verhaal: ${r.story}` : "");
   function draw() {
     const root = $("#timer-root");
     if (!root) return;
-    if (!timers.length) {
+    const pills = open ? timers.filter((t) => !t.key.startsWith(open)) : timers;
+    if (!pills.length) {
       root.innerHTML = "";
       drawn = "";
       return;
     }
     const now = Date.now();
-    const sig = timers.map((t) => `${t.key}:${t.end <= now}`).join("|");
+    const sig = pills.map((t) => `${t.key}:${t.end <= now}`).join("|");
     if (sig === drawn) {
       root.querySelectorAll(".clock").forEach((el, i) => {
-        const left = (timers[i].end - now) / 1e3;
+        const left = (pills[i].end - now) / 1e3;
         el.textContent = left <= 0 ? "Klaar" : fmtClock(left);
       });
       return;
     }
     drawn = sig;
-    root.innerHTML = timers.map((t) => {
+    root.innerHTML = pills.map((t) => {
       const left = (t.end - now) / 1e3, done = left <= 0;
-      return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" role="timer" aria-label="Timer ${esc(t.label)}">
+      return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" data-step="${esc(t.key.split(":")[1])}" role="timer" aria-label="Timer ${esc(t.label)}">
       ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
     }).join("");
     root.querySelectorAll(".timer-stop").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
     root.querySelectorAll(".timer-pill").forEach((p) => p.onclick = (e) => {
-      if (!e.target.closest("button") && state.recipes.some((r) => r.id === p.dataset.of) && currentHash() !== `#/recept/${p.dataset.of}`) go(`#/recept/${p.dataset.of}`);
+      const hash = `#/recept/${p.dataset.of}`;
+      if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
+      if (cookPlace(hash)) go(hash, Number(p.dataset.step));
+      else if (currentHash() !== hash) go(hash);
     });
   }
-  var KEY, RING_EVERY, RING_MS, timers, listeners2, save, onTimers, timerFor, audio, session, quietAgain, drawn;
+  var KEY, RING_EVERY, RING_MS, timers, listeners2, save, onTimers, open, lookingAt, timerFor, audio, session, quietAgain, drawn;
   var init_timers = __esm({
     "public/js/timers.js"() {
       init_core();
@@ -3971,6 +3996,11 @@ Verhaal: ${r.story}` : "");
       onTimers = (fn) => {
         listeners2.add(fn);
         return () => listeners2.delete(fn);
+      };
+      open = "";
+      lookingAt = (step) => {
+        open = step;
+        draw();
       };
       timerFor = (key) => timers.find((t) => t.key === key);
       session = (type) => {
@@ -4082,7 +4112,7 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/views/cook.js
-  function openCook(r, servings, onFinished) {
+  function openCook(r, servings, onFinished, onClosed) {
     active?.close(true);
     const f = servings / (r.servings || 1);
     const steps = r.steps;
@@ -4103,9 +4133,9 @@ Verhaal: ${r.story}` : "");
     </header>
     <ol class="steps-segments cook-progress" aria-hidden="true">${steps.map(() => `<li><span class="step-bar"></span></li>`).join("")}<li><span class="step-bar"></span></li></ol>
     <div class="cook-view"><div class="cook-track">
-      ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><div class="cook-num">Stap ${i + 1}</div><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
-      <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p><span class="hint">${esc(r.title)} is klaar.</span>
-        <button class="btn btn-primary cook-go" data-log>${icon("star")}Zet in kooklog</button></section>
+      ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+      <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
+        <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>
     </div></div>
     <aside class="cook-ings" hidden><h3 class="group-label">Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, f))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
@@ -4116,8 +4146,8 @@ Verhaal: ${r.story}` : "");
     document.body.classList.add("cooking");
     const view = $(".cook-view", root), track = $(".cook-track", root);
     const last = steps.length;
-    let index = Math.max(0, Math.min(last, Number(cookStep()) || 0));
-    setCookStep(index);
+    let index = Math.max(0, Math.min(last, Number(cookStep() ?? cookPlace()) || 0));
+    setCookStep(index, index === last);
     const width = () => view.clientWidth;
     const pos = spring((x) => {
       track.style.transform = `translate3d(${x}px,0,0)`;
@@ -4132,12 +4162,13 @@ Verhaal: ${r.story}` : "");
       $$(".cook-step", root).forEach((el, i) => {
         el.inert = i !== index;
       });
+      lookingAt(`${r.id}:${index}:`);
     };
     const goTo = (i, velocity = 0) => {
       const n = Math.max(0, Math.min(last, i));
       if (n !== index) haptic();
       index = n;
-      setCookStep(n);
+      setCookStep(n, n === last);
       paint2();
       pos.to(-index * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.36 });
     };
@@ -4230,6 +4261,8 @@ Verhaal: ${r.story}` : "");
       closed = true;
       active = null;
       unwatch();
+      lookingAt("");
+      onClosed?.();
       lock?.release?.().catch(() => {
       });
       document.removeEventListener("visibilitychange", onVisible);
@@ -4311,7 +4344,7 @@ Verhaal: ${r.story}` : "");
       <div id="stats"></div>
       ${r.story ? `<p class="story">${esc(r.story)}</p>` : ""}
       <div class="go-row">
-        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}${r.kind === "drinken" ? "Start met maken" : "Start met koken"}</button>
+        <button class="btn btn-primary" data-cook ${r.steps.length ? "" : "disabled"}>${icon("play", "", true)}<span></span></button>
         <button class="btn btn-accent" data-shop ${r.ingredients.length ? "" : "disabled"}>${icon("cart")}Op de lijst</button>
       </div>
       ${state.me.ai ? `<div class="go-row">
@@ -4357,7 +4390,7 @@ Verhaal: ${r.story}` : "");
     const drawLog = () => {
       const log = r.log || [];
       $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
-          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : `<p class="hint">Nog niet gemaakt.</p>`;
+          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : "";
       $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
         if (url) {
           img.src = url;
@@ -4417,9 +4450,14 @@ Verhaal: ${r.story}` : "");
       m.n = Math.max(1, Math.min(100, m.n + d));
       follow();
     });
-    $("[data-shop]").onclick = () => shopSheet(r, m);
-    const cook = () => openCook(r, m.n, () => cookedSheet(r, update));
+    $("[data-shop]").onclick = () => shopSheet(r, () => drawIngs());
+    const goOn = () => {
+      const b = $("[data-cook] span"), at2 = cookPlace(`#/recept/${r.id}`);
+      if (b) b.textContent = at2 ? `Verder bij stap ${at2 + 1}` : r.kind === "drinken" ? "Start met maken" : "Start met koken";
+    };
+    const cook = () => openCook(r, m.n, () => cookedSheet(r, update), goOn);
     $("[data-cook]").onclick = cook;
+    goOn();
     if (cookStep() != null && r.steps.length) cook();
     $("[data-cooked]").onclick = () => cookedSheet(r, update);
     onAct("fav", async () => {
@@ -4514,17 +4552,25 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       return null;
     }
   }
-  function shopSheet(r, m) {
-    const f = m.n / (r.servings || 1);
+  function shopSheet(r, onDone) {
+    const m = mem(r);
+    let people = m.n;
     const skip = new Set(m.have);
     const body = document.createElement("div");
     let s;
     const draw2 = () => {
-      const n = r.ingredients.length - skip.size;
-      body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al hebt.</p>
+      const n = r.ingredients.length - skip.size, f = people / (r.servings || 1);
+      body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink uit wat je al hebt.</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${!skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
+      bindStepper(body, (d) => {
+        people = Math.max(1, Math.min(100, people + d));
+        haptic();
+        const top = s.scroller.scrollTop;
+        draw2();
+        s.scroller.scrollTop = top;
+      });
       $$(".pick", body).forEach((b) => b.onclick = () => {
         const i = Number(b.dataset.i);
         skip.has(i) ? skip.delete(i) : skip.add(i);
@@ -4534,38 +4580,16 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         s.scroller.scrollTop = top;
       });
       $$("[data-to]", body).forEach((b) => b.onclick = async () => {
-        const res = await toList(r, { servings: m.n, skip: [...skip] }, b);
+        const res = await toList(r, { servings: people, skip: [...skip] }, b);
         if (!res) return;
+        m.n = people;
         s.close();
+        onDone?.();
         toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`, { action: "Bekijk", run: () => go("#/boodschappen") });
       });
     };
     draw2();
     s = openSheet({ title: "Op de lijst", body });
-  }
-  function servingsSheet(r) {
-    const m = mem(r);
-    const body = document.createElement("div");
-    let s;
-    const draw2 = () => {
-      const f = m.n / (r.servings || 1);
-      body.innerHTML = `<div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
-      <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="set-row is-plain"><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="set-row is-plain"><span class="set-text set-sub">en ${r.ingredients.length - 5} meer</span></div>` : ""}</div>
-      <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
-      bindStepper(body, (d) => {
-        m.n = Math.max(1, Math.min(100, m.n + d));
-        haptic();
-        draw2();
-      });
-      $$("[data-to]", body).forEach((b) => b.onclick = async () => {
-        const res = await toList(r, { servings: m.n, skip: [] }, b);
-        if (!res) return;
-        s.close();
-        go("#/boodschappen");
-      });
-    };
-    draw2();
-    s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
   }
   async function swapVersion(r) {
     try {
@@ -4814,18 +4838,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     return pool.sort((a, b) => score(b) - score(a));
   }
   function readyRows() {
-    const all = state.recipes, rows = [], open = state.shopping.filter((s) => !s.checked);
+    const all = state.recipes, rows = [], open2 = state.shopping.filter((s) => !s.checked);
     if (!all.length) return rows;
     const pic = (r) => r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r);
-    const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
+    const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open2.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
     if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
     else {
       const ideas = dinnerIdeas(), r = ideas[ideaTurn % (ideas.length || 1)], h = (/* @__PURE__ */ new Date()).getHours();
       const sub = r && [cookedLine(r), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" \xB7 ");
       if (r) rows.push({ sign: pic(r), title: `${h >= 5 && h < 21 ? "Vanavond" : "Morgen"} ${r.title}?`, sub: sub[0].toUpperCase() + sub.slice(1), other: ideas.length > 1, run: () => go(`#/recept/${r.id}`) });
     }
-    const n = new Set(open.map((s) => `${s.aisle}|${s.name.toLowerCase()}`)).size;
-    if (n) rows.push({ sign: icon("cart"), title: `Nog ${plural(n, "ding", "dingen")} te halen`, sub: [...new Set(open.map((s) => s.source).filter(Boolean))].join(", ") || "Op jullie boodschappenlijst", run: () => go("#/boodschappen") });
+    const n = new Set(open2.map((s) => `${s.aisle}|${s.name.toLowerCase()}`)).size;
+    if (n) rows.push({ sign: icon("cart"), title: `Nog ${plural(n, "ding", "dingen")} te halen`, sub: [...new Set(open2.map((s) => s.source).filter(Boolean))].join(", ") || "Op jullie boodschappenlijst", run: () => go("#/boodschappen") });
     const half = all.find((r) => !r.steps.length || !r.ingredients.length);
     if (half) rows.push({ sign: icon("pencil"), title: `${half.title} is nog niet af`, sub: half.ingredients.length ? "Er staan nog geen stappen in" : "Er staan nog geen ingredi\xEBnten in", run: () => {
       go(`#/recept/${half.id}`);
@@ -5256,7 +5280,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       });
     };
     const drawAll = () => {
-      chat2.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast.</p></div>
+      chat2.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2></div>
       <div class="group suggest">${suggestions().map((t) => `<button class="set-row is-plain plain-btn" data-say><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div>`;
       state.chat.forEach((m) => chat2.append(bubble(m)));
       $$("[data-say]", chat2).forEach((b) => b.onclick = () => {
@@ -5481,7 +5505,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         b.onclick = async () => {
           b.disabled = true;
           try {
-            servingsSheet(await save2());
+            shopSheet(await save2());
           } catch (ex) {
             toast(ex.message);
           }
@@ -5601,17 +5625,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     let groups = /* @__PURE__ */ new Map();
     const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
-      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(s.amount)}</span>
+      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
       <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
     const syncT = {};
     const draw2 = () => {
       const all = groupItems(state.shopping);
       groups = new Map(all.map((g) => [g.key, g]));
-      const open = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
+      const open2 = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
       const total = all.length;
       const byAisle = {};
-      for (const s of open) (byAisle[s.aisle] ||= []).push(s);
+      for (const s of open2) (byAisle[s.aisle] ||= []).push(s);
       const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
       const nOf = (rec) => rec.list?.servings || rec.servings;
       const word = (rec, n) => rec.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
@@ -5639,7 +5663,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         };
         bindStepper(el, step);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") + (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
@@ -5781,9 +5805,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       input.focus();
     };
     const listText = () => {
-      const open = groupItems(state.shopping).filter((s) => !s.checked);
-      return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length).map(([a, l]) => `${a}
-${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
+      const open2 = groupItems(state.shopping).filter((s) => !s.checked);
+      return "Boodschappen\n\n" + order.map((a) => [a, open2.filter((s) => s.aisle === a)]).filter(([, l]) => l.length).map(([a, l]) => `${a}
+${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n")}`).join("\n\n");
     };
     onAct("more", (b) => openMenu(b, [
       { label: "Boodschappen gedaan", icon: "check", run: finish },

@@ -4,7 +4,7 @@ import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFi
 import { chefTurn, dictation } from "../backend.js";
 import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
 import { logoImg } from "../logo.js";
-import { servingsSheet } from "./recipe.js";
+import { shopSheet } from "./recipe.js";
 
 const scrollToEnd = (smooth = true) => requestAnimationFrame(() =>
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
@@ -65,7 +65,7 @@ export async function renderChef() {
     $("[data-nophoto]", extra)?.addEventListener("click", () => { photo = null; drawExtra(); sizeTa(); });
   };
   const drawAll = () => {
-    chat.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast.</p></div>
+    chat.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2></div>
       <div class="group suggest">${suggestions().map((t) => `<button class="set-row is-plain plain-btn" data-say><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div>`;
     state.chat.forEach((m) => chat.append(bubble(m)));
     $$("[data-say]", chat).forEach((b) => (b.onclick = () => { ta.value = b.textContent.trim(); submit(); }));
@@ -171,7 +171,7 @@ function bubble(m, animate = true) {
     const card = document.createElement("div"); card.className = "answer-card";
     if (d.recipe) card.innerHTML = `<div class="answer-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "glazen" : "personen"}`, plural(d.recipe.ingredients.length, "ingrediënt", "ingrediënten")].filter(Boolean).join(" · ")}</span></div>`;
     const acts = document.createElement("div"); acts.className = "answer-acts";
-    // A recipe (also from a photo): save it, ask for how many, and its ingredients replace the list.
+    // A recipe (also from a photo): save it, then the same sheet as on the recipe itself.
     let saved = state.recipes.find((r) => r.id === d.saved) || null; // also after a reload: never a second copy
     const save = async () => {
       if (saved) return saved;
@@ -183,7 +183,7 @@ function bubble(m, animate = true) {
       const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
       b.onclick = async () => {
         b.disabled = true;
-        try { servingsSheet(await save()); } catch (ex) { toast(ex.message); }
+        try { shopSheet(await save()); } catch (ex) { toast(ex.message); }
         b.disabled = false;
       };
       acts.append(b);

@@ -3,15 +3,15 @@
 import { $, $$, esc, icon, haptic } from "../core.js";
 import { ingredientsIn } from "../ingredients.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
-import { stepTimers, onTimers } from "../timers.js";
-import { cookStep, setCookStep, leaveCook } from "../shell.js";
+import { stepTimers, onTimers, lookingAt } from "../timers.js";
+import { cookStep, cookPlace, setCookStep, leaveCook } from "../shell.js";
 import { qtyText } from "./recipe.js";
 
 let active = null;
 export const closeCook = () => active?.close(true);
 addEventListener("rb-cook-closed", () => active?.close());
 
-export function openCook(r, servings, onFinished) {
+export function openCook(r, servings, onFinished, onClosed) {
   active?.close(true);
   const f = servings / (r.servings || 1);
   const steps = r.steps;
@@ -27,9 +27,9 @@ export function openCook(r, servings, onFinished) {
     </header>
     <ol class="steps-segments cook-progress" aria-hidden="true">${steps.map(() => `<li><span class="step-bar"></span></li>`).join("")}<li><span class="step-bar"></span></li></ol>
     <div class="cook-view"><div class="cook-track">
-      ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><div class="cook-num">Stap ${i + 1}</div><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
-      <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p><span class="hint">${esc(r.title)} is klaar.</span>
-        <button class="btn btn-primary cook-go" data-log>${icon("star")}Zet in kooklog</button></section>
+      ${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+      <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
+        <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>
     </div></div>
     <aside class="cook-ings" hidden><h3 class="group-label">Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, f))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div></aside>
     <footer class="cook-nav">
@@ -41,8 +41,8 @@ export function openCook(r, servings, onFinished) {
 
   const view = $(".cook-view", root), track = $(".cook-track", root);
   const last = steps.length; // index of the "done" page
-  let index = Math.max(0, Math.min(last, Number(cookStep()) || 0)); // after a reload: the step you were on
-  setCookStep(index);
+  let index = Math.max(0, Math.min(last, Number(cookStep() ?? cookPlace()) || 0)); // the step you were on, also after a reload
+  setCookStep(index, index === last);
   const width = () => view.clientWidth;
   const pos = spring((x) => { track.style.transform = `translate3d(${x}px,0,0)`; }, { damping: 1, response: 0.4 });
 
@@ -54,11 +54,12 @@ export function openCook(r, servings, onFinished) {
     next.hidden = index === last;
     next.innerHTML = index === last - 1 ? `Klaar${icon("check")}` : `Volgende${icon("next")}`;
     $$(".cook-step", root).forEach((el, i) => { el.inert = i !== index; });
+    lookingAt(`${r.id}:${index}:`);
   };
   const goTo = (i, velocity = 0) => {
     const n = Math.max(0, Math.min(last, i));
     if (n !== index) haptic();
-    index = n; setCookStep(n); paint();
+    index = n; setCookStep(n, n === last); paint();
     pos.to(-index * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.36 });
   };
 
@@ -119,7 +120,7 @@ export function openCook(r, servings, onFinished) {
   let closed = false;
   function close(instant = false) {
     if (closed) return; closed = true; active = null;
-    unwatch(); lock?.release?.().catch(() => {});
+    unwatch(); lookingAt(""); onClosed?.(); lock?.release?.().catch(() => {});
     document.removeEventListener("visibilitychange", onVisible); document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize);
     document.body.classList.remove("cooking");
     if (instant === true) root.remove(); else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());

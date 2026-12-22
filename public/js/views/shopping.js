@@ -1,6 +1,6 @@
 // The shopping list: grouped by aisle, tick off in the shop, swipe to remove.
 import { $, $$, app, state, api, esc, icon, toast, haptic, plural, replaceRecipe } from "../core.js";
-import { guessAisle } from "../ingredients.js";
+import { guessAisle, toBuy } from "../ingredients.js";
 import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
@@ -40,7 +40,7 @@ export function renderShopping() {
   let groups = new Map();
   const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
-      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(s.amount)}</span>
+      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
       <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
 
@@ -158,7 +158,7 @@ export function renderShopping() {
   const listText = () => {
     const open = groupItems(state.shopping).filter((s) => !s.checked);
     return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
-      .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
+      .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n")}`).join("\n\n");
   };
   onAct("more", (b) => openMenu(b, [
     { label: "Boodschappen gedaan", icon: "check", run: finish },
