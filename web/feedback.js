@@ -24,6 +24,29 @@
   var btn, unseen = 0;
   function setDot() { btn.innerHTML = IC.msg + (unseen ? '<i aria-hidden="true"></i>' : ''); btn.setAttribute('aria-label', 'Feedback geven' + (unseen ? ' (' + unseen + ' update' + (unseen > 1 ? 's' : '') + ')' : '')); }
 
+  // Nooit over een knop: het lipje schuift naar de vrije plek die het dichtst bij het midden ligt. Op de telefoon is het een
+  // smalle greep in de marge; het tikvlak is 24 px breed waar dat vrij is, anders precies de marge (16 px).
+  var later;
+  function dodge() {
+    if (!btn.offsetWidth) return;
+    var w = btn.offsetWidth, h = btn.offsetHeight + 12, vw = W.innerWidth, vh = W.innerHeight, mid = (vh - h) / 2, all = [];
+    Array.prototype.forEach.call(D.querySelectorAll('button,a[href],input,textarea,select,label,[role=button]'), function (e) {
+      var q = e.getBoundingClientRect();
+      if (e !== btn && q.width && q.height && q.left < vw && q.right > vw - 24 && q.bottom > 0 && q.top < vh) all.push(q);
+    });
+    var free = function (reach) {
+      var hit = all.filter(function (q) { return q.right > vw - reach + 0.5; }), spots = [mid];
+      hit.forEach(function (q) { spots.push(q.bottom + 1, q.top - h - 1); });
+      return spots.filter(function (t) { return t >= vh * 0.12 && t + h <= vh * 0.86 && hit.every(function (q) { return t + h <= q.top || t >= q.bottom; }); })
+        .sort(function (x, y) { return Math.abs(x - mid) - Math.abs(y - mid); })[0];
+    };
+    var reach = Math.max(24, w), top = free(reach);
+    if (top === undefined && w < 16) top = free(reach = 16);
+    if (top === undefined) { reach = w; top = mid; }
+    btn.style.setProperty('--reach', w - reach + 'px'); btn.style.top = Math.round(top + 6) + 'px'; btn.style.marginTop = '0';
+  }
+  function soon() { clearTimeout(later); later = setTimeout(dodge, 120); }
+
   // Screenshot via modern-screenshot (tekent de pagina met de browser zelf, dus alle CSS klopt). Alleen het zichtbare deel:
   // de body schuift omhoog met de scrollpositie, vaste balken (tabbalk, kopbalk) blijven waar ze staan.
   function loadLib() {
@@ -162,6 +185,8 @@
       unseen = r.unseen || 0;
       btn = D.createElement('button'); btn.className = 'mark-tab'; btn.type = 'button'; btn.title = 'Feedback';
       setDot(); btn.onclick = open; D.body.appendChild(btn);
+      dodge(); W.addEventListener('resize', soon); D.addEventListener('scroll', soon, { capture: true, passive: true });
+      new MutationObserver(soon).observe(D.body, { childList: true, subtree: true });
       W.chFeedback = { open: open, mine: mineSheet };
       if (/[?&]feedback=1/.test(location.search)) mineSheet();
     }).catch(function () { /* niet ingelogd: geen knop */ });
