@@ -3,9 +3,12 @@
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
 const CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+/** In the basket or not: who tapped last is right, whatever else changed on the row. */
+const lastTick = (mine, now) => (Number(mine.tick || 0) === Number(now.tick || 0) ? null : Number(mine.tick || 0) > Number(now.tick || 0) ? mine : now);
 /** A row of your own that one of you ticked while the other wrote another amount: that amount is still wanted. Of a dish the list works it out itself. */
 const alsoWanted = (base, mine, now) => {
   if (!base || base.checked || !mine.checked === !now.checked || (now.recipe && !now.own && !mine.own)) return "";
+  if (lastTick(mine, now)?.checked === false) return ""; // out of the basket again
   const other = mine.checked ? now : mine; return !other.off && other.amount !== base.amount ? other.amount : "";
 };
 /** For how many people a dish is on the list: the newest number, and what either of you took off stays off. */
@@ -17,7 +20,8 @@ function mergeFor(base, mine, now) {
 /** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
 export function mergeLate(base, mine, now, touched = []) {
   const later = Number(now.at) > Number(mine.at); // changed after you did, while yours was still waiting
-  if (!base && later) return now; // you both put the same thing on: the newest stands
+  const tick = lastTick(mine, now), basket = tick ? { checked: !!tick.checked, tick: tick.tick } : {};
+  if (!base && later) return { ...now, ...basket }; // you both put the same thing on: the newest stands
   const out = { ...now };
   for (const k of Object.keys(mine)) {
     const b = base?.[k], m = mine[k], n = now[k];
@@ -30,6 +34,7 @@ export function mergeLate(base, mine, now, touched = []) {
   }
   // One of you took it off, the other changed it: whoever did so last is right.
   if (mine.off || now.off) { const last = later ? now : mine; out.off = !!last.off; out.gone = !!last.gone; }
+  Object.assign(out, basket);
   // What lies in the basket keeps the amount it was ticked with, whoever asked for more meanwhile. More is asked in a row of its own.
   if (!("steps" in now) && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
   // You both rewrote the same part of a recipe: yours shows, theirs is the previous version, one tap away.

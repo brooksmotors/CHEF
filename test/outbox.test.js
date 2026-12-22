@@ -101,3 +101,12 @@ test("ticked by mistake and unticked again without a line: your last touch stand
   w.db.shopping.a = { ...row, checked: true, at: 5 }; w.up = true; await o.flush();
   assert.equal(w.db.shopping.a.checked, false);
 });
+test("in the basket or not: the last tap is right, in both orders", async () => {
+  const tapped = (checked, t) => ({ ...row, checked, tick: t, at: t });
+  for (const [mine, now, checked] of [[tapped(true, 5), tapped(false, 9), false], [tapped(false, 9), tapped(true, 5), false], [tapped(true, 9), tapped(false, 5), true], [tapped(false, 5), tapped(true, 9), true]]) assert.equal(mergeLate(row, mine, now).checked, checked);
+  // Another amount written later does not undo or make a tick.
+  assert.equal(mergeLate(row, tapped(true, 5), { ...row, amount: "700 g", at: 9 }).checked, true);
+  const w = world(); w.db.shopping = { a: { ...row, recipe: "" } }; let heard = []; const o = w.open((x) => (heard = x));
+  w.db.shopping.a = { ...row, recipe: "", amount: "700 g", tick: 9, at: 9 }; await o.set("shopping", "a", { ...row, recipe: "", checked: true, tick: 5, at: 5 }); await o.flush();
+  assert.equal(w.db.shopping.a.checked, false); assert.deepEqual(heard, []);
+});

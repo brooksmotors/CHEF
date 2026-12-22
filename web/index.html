@@ -2786,7 +2786,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     for (const [id, checked] of Object.entries(ticks)) {
       const s = shopping.get(id);
       try {
-        if (s) await store.set("shopping", id, shopDoc({ ...s, checked }));
+        if (s) await store.set("shopping", id, shopDoc({ ...s, checked, tick: s.tick || Date.now() }));
       } catch {
         tickTimer = setTimeout(sendTicks, 5e3);
         return;
@@ -3189,7 +3189,7 @@ ${fullRecipe(r)}`,
     if (x = m(/^\/api\/recipes\/([^/]+)$/)) {
       const r = needRecipe(x[1]);
       if (method === "GET") return r;
-      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
+      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ ...versionOf(r), source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
       if (method === "DELETE") {
         await change(recipes, r.id, null, resignRecipes, () => store.del("recipes", r.id));
         photos.delete(r.id);
@@ -3332,7 +3332,10 @@ ${fullRecipe(r)}`,
       if (!s) throw fail2("Niet gevonden.", 404);
       const u = { ...s };
       if (s.recipe && !s.own && (typeof body.name === "string" && body.name.trim() !== s.name || typeof body.amount === "string" && body.amount.trim() !== s.amount)) u.own = s.name;
-      if ("checked" in body) u.checked = !!body.checked;
+      if ("checked" in body) {
+        u.checked = !!body.checked;
+        u.tick = Date.now();
+      }
       if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
       if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
       if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
@@ -3408,7 +3411,7 @@ ${fullRecipe(r)}`,
       });
       store.watch("shopping", (rows2) => {
         shopping.clear();
-        for (const d of rows2) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
+        for (const d of rows2) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0, tick: Number(d.tick) || 0 });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -3580,12 +3583,12 @@ ${fullRecipe(r)}`,
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
       shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at"];
+      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick"];
       onList = () => [...shopping.values()].filter((s) => !s.off);
       takeOff = async (s) => {
         if (!s.off) await putItem({ ...s, off: true, gone: true });
       };
-      shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "" });
+      shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "", tick: s.tick || 0 });
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
       TICKS = "rb_ticks";
       ticks = {};
@@ -3619,7 +3622,7 @@ ${fullRecipe(r)}`,
       addEventListener("chef-crossed", async (e) => {
         for (const { id, amount } of e.detail || []) {
           const s = shopping.get(id), rest = s?.checked && !s.off ? stillToGet(amount, s.amount) : "";
-          if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, gone: false }).catch(() => {
+          if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {
           });
         }
         for (const id of new Set(onList().map((s) => s.recipe))) {
@@ -5075,6 +5078,19 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/views/recipe.js
+  async function followOpen() {
+    clearTimeout(later);
+    const r = shown && currentHash() === `#/recept/${shown.id}` && state.recipes.find((x) => x.id === shown.id);
+    if (!r || onPage(r) === onPage(shown)) return;
+    if (cookStep() != null || document.querySelector(".sheet-shade, .menu-pop")) {
+      later = setTimeout(followOpen, 800);
+      return;
+    }
+    const y = scrollY;
+    if (r.servings !== shown.servings) memory.delete(r.id);
+    await renderRecipe(r.id);
+    window.scrollTo(0, y);
+  }
   async function renderRecipe(id) {
     let r = state.recipes.find((x) => x.id == id);
     if (!r) {
@@ -5084,6 +5100,7 @@ Verhaal: ${r.story}` : "");
         return go("#/recepten");
       }
     }
+    shown = r;
     const m = mem(r);
     const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
     let source = "";
@@ -5582,6 +5599,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     });
   }
   function editSheet(r, { fresh = false } = {}) {
+    Object.assign(r, state.recipes.find((x) => x.id === r.id));
     const body = document.createElement("form");
     body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -5600,6 +5618,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
     body.kind.value = r.kind;
+    const start2 = Object.fromEntries(new FormData(body)), touched = /* @__PURE__ */ new Set();
+    const mine = () => {
+      for (const [k, v] of new FormData(body)) if (v !== start2[k]) touched.add(k);
+      return Object.fromEntries([...touched].map((k) => [k, body[k].value]));
+    };
     const waiting = unsaved()[r.id];
     for (const [k, v] of Object.entries(waiting || {})) if (body[k]) body[k].value = v;
     body.onsubmit = (e) => e.preventDefault();
@@ -5624,8 +5647,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const saveNow = async () => {
       pending = false;
       s.saved.textContent = "Bewaren\u2026";
+      const sent = mine(), all = collect(), json2 = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
+      const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json2 && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
       try {
-        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } });
+        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json2, keep: first || crossed } });
         first = false;
         Object.assign(r, u);
         replaceRecipe(r);
@@ -5633,7 +5658,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         keepUnsaved(r.id);
         s.saved.textContent = "Bewaard \u2713";
       } catch (ex) {
-        keepUnsaved(r.id, Object.fromEntries(new FormData(body)));
+        keepUnsaved(r.id, mine());
         s.saved.textContent = "Niet bewaard";
         toast(ex.message);
       }
@@ -5678,7 +5703,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     });
     if (waiting) save2();
   }
-  var servingsWord, qtyText, starsHtml, memory, MEM, keepMemory, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS, NOTE, isBlank, NEW, keepNew, EDIT, unsaved, keepUnsaved;
+  var servingsWord, qtyText, starsHtml, memory, MEM, keepMemory, mem, stopTimerWatch, onPage, shown, later, othersOnList, listButtons, VARIANTS, NOTE, isBlank, NEW, keepNew, EDIT, unsaved, keepUnsaved;
   var init_recipe = __esm({
     "public/js/views/recipe.js"() {
       init_core();
@@ -5718,6 +5743,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         return m;
       };
       stopTimerWatch = null;
+      onPage = (r) => JSON.stringify(["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags", "favorite", "thumb", "log"].map((k) => r[k] ?? null));
+      shown = null;
+      later = 0;
       othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
       listButtons = (r, label, disabled = false) => othersOnList(r) ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
@@ -7041,6 +7069,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         if (topic === "recipes") {
           state.recipes = await api("/api/recipes");
           redrawList(page);
+          if (page === "recept") followOpen();
           if (page === "boodschappen") redrawShopping?.();
         }
       });
@@ -7058,8 +7087,10 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
   var CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+  var lastTick = (mine, now) => Number(mine.tick || 0) === Number(now.tick || 0) ? null : Number(mine.tick || 0) > Number(now.tick || 0) ? mine : now;
   var alsoWanted = (base, mine, now) => {
     if (!base || base.checked || !mine.checked === !now.checked || now.recipe && !now.own && !mine.own) return "";
+    if (lastTick(mine, now)?.checked === false) return "";
     const other = mine.checked ? now : mine;
     return !other.off && other.amount !== base.amount ? other.amount : "";
   };
@@ -7069,8 +7100,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
     return { ...newest, skip: [.../* @__PURE__ */ new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
   }
   function mergeLate(base, mine, now, touched = []) {
-    const later = Number(now.at) > Number(mine.at);
-    if (!base && later) return now;
+    const later2 = Number(now.at) > Number(mine.at);
+    const tick2 = lastTick(mine, now), basket = tick2 ? { checked: !!tick2.checked, tick: tick2.tick } : {};
+    if (!base && later2) return { ...now, ...basket };
     const out = { ...now };
     for (const k of Object.keys(mine)) {
       const b = base?.[k], m = mine[k], n = now[k];
@@ -7078,17 +7110,18 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         out.list = mergeFor(b, m, n);
         continue;
       }
-      if (same(m, b) && !touched.includes(k) || later && !same(n, b)) continue;
+      if (same(m, b) && !touched.includes(k) || later2 && !same(n, b)) continue;
       if (rows(n) && Array.isArray(m)) {
         const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
         out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
       } else out[k] = m;
     }
     if (mine.off || now.off) {
-      const last = later ? now : mine;
+      const last = later2 ? now : mine;
       out.off = !!last.off;
       out.gone = !!last.gone;
     }
+    Object.assign(out, basket);
     if (!("steps" in now) && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
     if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
     return out;
@@ -7332,18 +7365,18 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           };
         },
         onSnapshot(cb, onError) {
-          let rev = -1, stopped = false, timer, first = true, shown = false;
+          let rev = -1, stopped = false, timer, first = true, shown2 = false;
           const own = (docs) => out.handles(coll) ? out.over(coll, docs) : docs;
           const fromHere = async () => {
-            if (shown) return true;
+            if (shown2) return true;
             const docs = await kept(coll);
-            if (!docs || shown) return shown;
-            shown = true;
+            if (!docs || shown2) return shown2;
+            shown2 = true;
             cb(snap(own(docs), true));
             return true;
           };
           const tick2 = async () => {
-            const slow = shown ? 0 : setTimeout(fromHere, 2500);
+            const slow = shown2 ? 0 : setTimeout(fromHere, 2500);
             try {
               if (out.waiting()) out.flush();
               const { rev: now } = await call({ op: "rev", coll }, 8e3);
@@ -7355,7 +7388,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
                 }
                 rev = l.rev;
                 first = false;
-                shown = true;
+                shown2 = true;
                 const docs = own(l.docs);
                 cb(snap(docs, false));
                 keep(coll, docs);

@@ -25,9 +25,22 @@ const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, ha
 
 let stopTimerWatch = null;
 
+// What stands on the page, so it is only drawn again when the other person really changed something.
+const onPage = (r) => JSON.stringify(["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags", "favorite", "thumb", "log"].map((k) => r[k] ?? null));
+let shown = null, later = 0;
+/** The other person changed this recipe while it is open here: follow, but never under an open sheet or while cooking. */
+export async function followOpen() {
+  clearTimeout(later);
+  const r = shown && currentHash() === `#/recept/${shown.id}` && state.recipes.find((x) => x.id === shown.id);
+  if (!r || onPage(r) === onPage(shown)) return;
+  if (cookStep() != null || document.querySelector(".sheet-shade, .menu-pop")) { later = setTimeout(followOpen, 800); return; }
+  const y = scrollY; if (r.servings !== shown.servings) memory.delete(r.id);
+  await renderRecipe(r.id); window.scrollTo(0, y);
+}
 export async function renderRecipe(id) {
   let r = state.recipes.find((x) => x.id == id);
   if (!r) { try { r = replaceRecipe(await api(`/api/recipes/${id}`)); } catch { return go("#/recepten"); } }
+  shown = r;
   const m = mem(r);
   const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
   let source = "";
@@ -329,6 +342,7 @@ const EDIT = "rb_edit";
 const unsaved = () => { try { return JSON.parse(localStorage.getItem(EDIT) || "{}"); } catch { return {}; } };
 const keepUnsaved = (id, fields) => { const all = unsaved(); if (fields) all[id] = fields; else if (all[id]) delete all[id]; else return; try { localStorage.setItem(EDIT, JSON.stringify(all)); } catch { /* private mode */ } };
 export function editSheet(r, { fresh = false } = {}) {
+  Object.assign(r, state.recipes.find((x) => x.id === r.id)); // always start from how it is now, also when the other person just changed it
   const body = document.createElement("form");
   body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -347,6 +361,9 @@ export function editSheet(r, { fresh = false } = {}) {
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
   body.kind.value = r.kind;
+  // Only what you change here goes out: what the other person changes meanwhile stays.
+  const start = Object.fromEntries(new FormData(body)), touched = new Set();
+  const mine = () => { for (const [k, v] of new FormData(body)) if (v !== start[k]) touched.add(k); return Object.fromEntries([...touched].map((k) => [k, body[k].value])); };
   const waiting = unsaved()[r.id]; for (const [k, v] of Object.entries(waiting || {})) if (body[k]) body[k].value = v;
   body.onsubmit = (e) => e.preventDefault();
   const s = openSheet({ title: fresh ? "Nieuw recept" : "Bewerk", left: "Klaar", body, focus: fresh, onClose: () => flush() });
@@ -365,8 +382,11 @@ export function editSheet(r, { fresh = false } = {}) {
   const save = () => (busy = busy.then(saveNow));
   const saveNow = async () => {
     pending = false; s.saved.textContent = "Bewaren…";
-    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
-    catch (ex) { keepUnsaved(r.id, Object.fromEntries(new FormData(body))); s.saved.textContent = "Niet bewaard"; toast(ex.message); }
+    const sent = mine(), all = collect(), json = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
+    // You both wrote the same part while this form was open: theirs stays behind "Zet vorige versie terug".
+    const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
+    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
+    catch (ex) { keepUnsaved(r.id, mine()); s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
   // A new recipe that was closed without anything filled in does not belong in the book.
   const untouched = () => fresh && isBlank(r) && !unsaved()[r.id];

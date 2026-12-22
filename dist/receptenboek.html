@@ -2796,12 +2796,12 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return have ? `${have} + ${add}` : add;
   }
   var shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at"];
+  var SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick"];
   var onList = () => [...shopping.values()].filter((s) => !s.off);
   var takeOff = async (s) => {
     if (!s.off) await putItem({ ...s, off: true, gone: true });
   };
-  var shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "" });
+  var shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "", tick: s.tick || 0 });
   var shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
   async function putItem(row) {
     const item = { ...row, at: Date.now() };
@@ -2842,7 +2842,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     for (const [id, checked] of Object.entries(ticks)) {
       const s = shopping.get(id);
       try {
-        if (s) await store.set("shopping", id, shopDoc({ ...s, checked }));
+        if (s) await store.set("shopping", id, shopDoc({ ...s, checked, tick: s.tick || Date.now() }));
       } catch {
         tickTimer = setTimeout(sendTicks, 5e3);
         return;
@@ -2932,7 +2932,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   addEventListener("chef-crossed", async (e) => {
     for (const { id, amount } of e.detail || []) {
       const s = shopping.get(id), rest = s?.checked && !s.off ? stillToGet(amount, s.amount) : "";
-      if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, gone: false }).catch(() => {
+      if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {
       });
     }
     for (const id of new Set(onList().map((s) => s.recipe))) {
@@ -3311,7 +3311,7 @@ ${fullRecipe(r)}`,
     if (x = m(/^\/api\/recipes\/([^/]+)$/)) {
       const r = needRecipe(x[1]);
       if (method === "GET") return r;
-      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
+      if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ ...versionOf(r), source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
       if (method === "DELETE") {
         await change(recipes, r.id, null, resignRecipes, () => store.del("recipes", r.id));
         photos.delete(r.id);
@@ -3454,7 +3454,10 @@ ${fullRecipe(r)}`,
       if (!s) throw fail("Niet gevonden.", 404);
       const u = { ...s };
       if (s.recipe && !s.own && (typeof body.name === "string" && body.name.trim() !== s.name || typeof body.amount === "string" && body.amount.trim() !== s.amount)) u.own = s.name;
-      if ("checked" in body) u.checked = !!body.checked;
+      if ("checked" in body) {
+        u.checked = !!body.checked;
+        u.tick = Date.now();
+      }
       if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
       if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
       if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
@@ -3530,7 +3533,7 @@ ${fullRecipe(r)}`,
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0, tick: Number(d.tick) || 0 });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -4984,6 +4987,22 @@ ${fullRecipe(r)}`,
     return m;
   };
   var stopTimerWatch = null;
+  var onPage = (r) => JSON.stringify(["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags", "favorite", "thumb", "log"].map((k) => r[k] ?? null));
+  var shown = null;
+  var later = 0;
+  async function followOpen() {
+    clearTimeout(later);
+    const r = shown && currentHash() === `#/recept/${shown.id}` && state.recipes.find((x) => x.id === shown.id);
+    if (!r || onPage(r) === onPage(shown)) return;
+    if (cookStep() != null || document.querySelector(".sheet-shade, .menu-pop")) {
+      later = setTimeout(followOpen, 800);
+      return;
+    }
+    const y = scrollY;
+    if (r.servings !== shown.servings) memory.delete(r.id);
+    await renderRecipe(r.id);
+    window.scrollTo(0, y);
+  }
   async function renderRecipe(id) {
     let r = state.recipes.find((x) => x.id == id);
     if (!r) {
@@ -4993,6 +5012,7 @@ ${fullRecipe(r)}`,
         return go("#/recepten");
       }
     }
+    shown = r;
     const m = mem(r);
     const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
     let source = "";
@@ -5522,6 +5542,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     }
   };
   function editSheet(r, { fresh = false } = {}) {
+    Object.assign(r, state.recipes.find((x) => x.id === r.id));
     const body = document.createElement("form");
     body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -5540,6 +5561,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
     body.kind.value = r.kind;
+    const start2 = Object.fromEntries(new FormData(body)), touched = /* @__PURE__ */ new Set();
+    const mine = () => {
+      for (const [k, v] of new FormData(body)) if (v !== start2[k]) touched.add(k);
+      return Object.fromEntries([...touched].map((k) => [k, body[k].value]));
+    };
     const waiting = unsaved()[r.id];
     for (const [k, v] of Object.entries(waiting || {})) if (body[k]) body[k].value = v;
     body.onsubmit = (e) => e.preventDefault();
@@ -5564,8 +5590,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const saveNow = async () => {
       pending = false;
       s.saved.textContent = "Bewaren\u2026";
+      const sent = mine(), all = collect(), json = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
+      const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
       try {
-        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } });
+        const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } });
         first = false;
         Object.assign(r, u);
         replaceRecipe(r);
@@ -5573,7 +5601,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         keepUnsaved(r.id);
         s.saved.textContent = "Bewaard \u2713";
       } catch (ex) {
-        keepUnsaved(r.id, Object.fromEntries(new FormData(body)));
+        keepUnsaved(r.id, mine());
         s.saved.textContent = "Niet bewaard";
         toast(ex.message);
       }
@@ -6840,6 +6868,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
     if (topic === "recipes") {
       state.recipes = await api("/api/recipes");
       redrawList(page);
+      if (page === "recept") followOpen();
       if (page === "boodschappen") redrawShopping?.();
     }
   });
