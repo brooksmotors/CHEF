@@ -2714,7 +2714,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       updated_at: d.updated_at || "",
       prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
-      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off } : null,
+      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off, since: String(d.list.since || "") } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
@@ -2856,6 +2856,10 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     if (!a || !b || unitOne(a.unit) !== unitOne(b.unit)) return "";
     const whole = (n) => a.unit ? n : Math.ceil(n - 0.01), more = whole(a.n) - whole(b.n);
     return more > 0.01 ? amountText(more, a.unit) : "";
+  }
+  async function stillIn(r) {
+    if (r.list.off || !r.list.since) return;
+    for (const s of [...shopping.values()]) if (s.off && s.checked && s.recipe === r.id && s.created_at >= r.list.since && !r.list.skip.includes(s.own || s.name)) await putItem({ ...s, off: false, gone: false });
   }
   async function syncList(r) {
     try {
@@ -3281,7 +3285,7 @@ ${fullRecipe(r)}`,
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
       const there = onList().some((s) => s.recipe === r.id);
-      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now() } });
+      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || body.add && shoppingList().some((s) => s.recipe === r.id)) && r.list?.since ? r.list.since : sqlNow() } });
       if (body.sync) {
         if (there) await syncList(u);
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
@@ -3580,7 +3584,7 @@ ${fullRecipe(r)}`,
       takeOff = async (s) => {
         if (!s.off) await putItem({ ...s, off: true, gone: true });
       };
-      shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
+      shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "" });
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
       TICKS = "rb_ticks";
       ticks = {};
@@ -3614,8 +3618,11 @@ ${fullRecipe(r)}`,
       addEventListener("chef-crossed", async () => {
         for (const id of new Set(onList().map((s) => s.recipe))) {
           const r = recipes.get(id);
-          if (r?.list) await syncList(r).catch(() => {
-          });
+          if (r?.list) {
+            await stillIn(r);
+            await syncList(r).catch(() => {
+            });
+          }
         }
       });
       RULES = `Je bent de chef van een priv\xE9 receptenboek van een stel. Ze bewaren eigen creaties, gerechten en drankjes van reizen over de hele wereld.
