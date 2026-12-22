@@ -1929,7 +1929,7 @@ h1, h2, h3, p { margin: 0; }
   .cook-track { gap: var(--sp-48); }
 }
 .timer-name { margin-left: var(--sp-8); font-weight: 400; white-space: nowrap; }
-.timer-run.is-done { background: var(--success-fill, var(--success)); color: var(--on-fill); }
+.timer-run.is-done, .timer-run.is-done:hover:not(:disabled) { background: var(--success-fill, var(--success)); color: var(--on-fill); }
 .timer-run { padding-right: var(--sp-6); cursor: default; }
 .timer-hold { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: var(--sp-8); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 span.timer-hold { cursor: default; }
