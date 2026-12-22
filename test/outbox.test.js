@@ -121,3 +121,8 @@ test("two people rewrite the same recipe: every line that only one of them touch
   const out = mergeLate(base, { ...base, ingredients: two("ui", 2) }, { ...base, ingredients: two("prei", 3) });
   assert.deepEqual(out.ingredients.map((i) => i.qty), [2, 3]);
 });
+test("two rows made into one while the other ticked them both: both stay in the basket", () => {
+  const mine = { ...row, recipe: "", at: 9, off: true, gone: true, into: "a" }, ticked = { ...row, recipe: "", checked: true, tick: 5, at: 5 }, base = { ...row, recipe: "" };
+  for (const [x, y] of [[mine, ticked], [ticked, mine]]) { const out = mergeLate(base, x, y); assert.deepEqual([out.off, out.gone, out.checked, out.into], [false, false, true, "a"]); }
+  assert.equal(mergeLate(base, { ...mine, into: "" }, ticked).off, true); // really taken off is off
+});

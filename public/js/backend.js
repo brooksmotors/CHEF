@@ -169,18 +169,18 @@ export function mergeAmounts(have, add) {
 }
 // `gone`: bought and tidied away. Not shown, but remembered until the list is done: more people then only ask for the rest.
 const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick"];
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"]; // `into`: made into one row with that one
 // `off`: taken off by hand. Remembered for a day, so a phone without a line can tell what came last.
 const onList = () => [...shopping.values()].filter((s) => !s.off);
 const takeOff = async (s) => { if (!s.off) await putItem({ ...s, off: true, gone: true }); };
-const shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "", tick: s.tick || 0 }); // always said out loud: what is left out would keep its old value
+const shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "", tick: s.tick || 0, into: s.into || "" }); // always said out loud: what is left out would keep its old value
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
 async function putItem(row) { const item = { ...row, at: Date.now() }; await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item))); }
 /** Put rows back exactly as they were (undo): same dish, same tick. */
 async function restoreItems(items) {
   for (const id of new Set(items.map((s) => s?.recipe).filter(Boolean))) { const r = recipes.get(id); if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } }); }
-  for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s, off: false }); }
+  for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s, off: false, into: "" }); }
 }
 /** Taken off by hand: also off when the number of people changes. Put back: on again. */
 async function skipOnList(s, off) {
@@ -246,6 +246,7 @@ const listItems = (r, servings, skipNames) => {
   const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
   return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? amountText(i.qty * factor, i.unit) : "" }));
 };
+const comparable = (x, y) => { const a = parseAmount(x), b = parseAmount(y); return !!a && !!b && unitOne(a.unit) === unitOne(b.unit); };
 /** What is still to get, once `got` is in the basket. Amounts that cannot be compared: what you ticked is enough. */
 export function stillToGet(need, got) {
   const a = parseAmount(need), b = parseAmount(got);
@@ -257,7 +258,11 @@ export function stillToGet(need, got) {
 const behind = new Set(); // lists that could not follow because the line dropped: they do once it is back
 addEventListener("online", async () => { for (const id of [...behind]) { const r = recipes.get(id); behind.delete(id); if (r?.list) await syncList(r).catch(() => {}); } });
 addEventListener("chef-crossed", async (e) => {
-  for (const { id, amount } of e.detail || []) { const s = shopping.get(id), rest = s?.checked && !s.off ? stillToGet(amount, s.amount) : ""; if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {}); }
+  for (const { id, amount } of e.detail || []) {
+    const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
+    const rest = !s?.checked || s.off ? "" : comparable(amount, got) ? stillToGet(amount, got) : amount; // in doubt both stand on the list
+    if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {});
+  }
   for (const id of new Set(onList().map((s) => s.recipe))) { const r = recipes.get(id); if (r?.list) { await stillIn(r); await syncList(r).catch(() => {}); } }
   emit("shopping");
 });
@@ -629,7 +634,7 @@ export async function api(path, opts = {}) {
   }
   if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
     const s = shopping.get(x[1]);
-    if (method === "DELETE") { if (s) { await skipOnList(s, true); await takeOff(s); } await forgetGone(); return { ok: true }; }
+    if (method === "DELETE") { if (s) { await skipOnList(s, true); await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : "" }); } await forgetGone(); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
     if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;
@@ -673,7 +678,7 @@ function watchAll() {
       if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
-      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0, tick: Number(d.tick) || 0 });
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0, tick: Number(d.tick) || 0, into: String(d.into || "") });
       for (const [id, checked] of Object.entries(ticks)) { const s = shopping.get(id); if (s) s.checked = checked; } // not sent yet
       if (Object.keys(ticks).length) tickTimer ??= setTimeout(sendTicks, 500);
       const sig = shopSig();

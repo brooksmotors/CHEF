@@ -32,7 +32,7 @@ export function splitItem(v) {
   return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: "", name: v.trim() };
 }
 
-// The list you emptied last, on this device: it can come back until you start a new one.
+// The list you emptied last, on this device: it can come back for a day, also next to a new one.
 const WAS = "rb_was";
 const lastList = () => { try { const w = JSON.parse(localStorage.getItem(WAS) || "null"); return w && Date.now() - w.at < 86_400_000 ? w.items : null; } catch { return null; } };
 const ADD = "rb_add"; // what you were typing in the box, or could not be saved
@@ -197,6 +197,7 @@ export function renderShopping() {
     { label: "Kopieer lijst", icon: "copy", run: () => {
       navigator.clipboard.writeText(listText()).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
     } },
+    lastList() && { label: "Zet vorige lijst terug", icon: "again", run: () => putBack(lastList()) },
     { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmDanger({ title: "Hele lijst wissen?", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
       onConfirm: async () => { keepLast([...state.shopping]); try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
   ]));
@@ -219,7 +220,7 @@ function editItem(item, redraw, onRemove) {
     try {
       const patch = { ...(name !== item.name && { name }), aisle: body.aisle.value }, amount = body.amount?.value.trim(), changed = own && amount !== total;
       for (const s of item.items) {
-        if (changed && s !== own && !s.source) { await api(`/api/shopping/${s.id}`, { method: "DELETE" }); state.shopping = state.shopping.filter((x) => x.id !== s.id); continue; } // now one amount, so one row
+        if (changed && s !== own && !s.source) { await api(`/api/shopping/${s.id}?into=${own.id}`, { method: "DELETE" }); state.shopping = state.shopping.filter((x) => x.id !== s.id); continue; } // now one amount, so one row
         const mine = changed && s === own ? { ...patch, amount } : patch; await api(`/api/shopping/${s.id}`, { method: "PATCH", json: mine }); Object.assign(s, mine);
       }
       close(); redraw();
