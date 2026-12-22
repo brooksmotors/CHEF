@@ -1863,7 +1863,7 @@ h1, h2, h3, p { margin: 0; }
 .cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-24) max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
 .cook-step::before, .cook-step::after { content: ""; margin: auto; }
 .cook-say { font-size: var(--cook-text); line-height: 1.22; font-weight: 600; text-wrap: pretty; }
-.cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); color: var(--stone); font-size: var(--text-body); }
+.cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); font-size: var(--text-title); }
 .cook-need strong { color: var(--ink); }
 .cook-end { align-items: center; text-align: center; }
 .cook-mark { display: grid; place-items: center; width: var(--sp-80); height: var(--sp-80); border-radius: 50%; background: var(--success); color: var(--on-fill); }
@@ -1906,6 +1906,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .cooking #toast { left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-96)); }
 /* Offline the page moves down a line, so the note never covers what is under it. */
 .offline .page { padding-top: var(--sp-44); }
+.offline.cooking::before { display: none; }
 .offline::before { content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
@@ -1924,7 +1925,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .composer-extra svg { flex: none; width: var(--sp-16); height: var(--sp-16); }
 .chip-x { display: grid; place-items: center; width: var(--sp-20); height: var(--sp-20); padding: 0; border: 0; background: none; color: var(--stone); cursor: pointer; }
 .chip-of { min-width: 0; flex: 0 1 auto; }
-.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chip-name.chip-name { width: auto; padding: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip-img { width: var(--sp-24); height: var(--sp-24); border-radius: var(--radius-sm, 4px); object-fit: cover; }
 .talk-on { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
 .pulse { width: var(--sp-8); height: var(--sp-8); border-radius: 50%; background: currentColor; animation: pulse 1.4s infinite; }
@@ -3717,7 +3718,9 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     <div class="dock"><nav class="hand-bar" aria-label="Hoofdmenu">${PLACES.map(tab).join("")}</nav></div>`;
     $$("[data-place]", app).forEach((b) => b.onclick = (e) => {
       e.preventDefault();
-      go(`#/${b.dataset.place}`);
+      const to = `#/${b.dataset.place}`;
+      if (to === current2) scrollTo({ top: 0, behavior: "smooth" });
+      else go(to);
     });
     $$("[data-back]", app).forEach((b) => b.onclick = () => back());
     const big = quiet && $("h1", app);
@@ -4204,6 +4207,10 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
           return;
         }
         return leave();
+      }
+      if (e.key === " " && e.shiftKey) {
+        e.preventDefault();
+        return goTo(index - 1);
       }
       if (e.key === " " && e.target.closest?.("button")) return;
       if (e.key === "ArrowRight" || e.key === " ") {
@@ -5370,7 +5377,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const drawExtra = () => {
       const ctx = state.chefContext;
       const tag = (inner, label, attr) => `<span class="chat-chip chip-of" data-quiet>${inner}<button class="chip-x hit" type="button" aria-label="${label}" ${attr}>${icon("x")}</button></span>`;
-      extra.innerHTML = (canTalk ? talk ? `<button class="chat-chip talk-on" type="button" data-stoptalk aria-label="Stop gesprek"><i class="pulse"></i>Ik luister, tik om te stoppen</button>` + (dutchVoice() ? `<button class="chat-chip" data-quiet type="button" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "") : `<button class="chat-chip" type="button" data-talk>${icon("wave")}Praat met de chef</button>` : "") + (ctx ? tag(`${icon("book")}<span class="chip-name">${esc(ctx.title)}</span>`, "Niet over dit recept", "data-noctx") : "") + (photo ? tag(`<img class="chip-img" alt="">Foto`, "Haal foto weg", "data-nophoto") : "");
+      extra.innerHTML = (canTalk ? talk ? `<button class="chat-chip talk-on" type="button" data-stoptalk aria-label="Stop gesprek"><i class="pulse"></i>Ik luister, tik om te stoppen</button>` + (dutchVoice() ? `<button class="chat-chip" data-quiet type="button" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "") : `<button class="chat-chip" type="button" data-talk>${icon("wave")}Praat met de chef</button>` : "") + (ctx ? tag(`${icon("book")}<button class="chip-name plain-btn" type="button" data-goctx>${esc(ctx.title)}</button>`, "Niet over dit recept", "data-noctx") : "") + (photo ? tag(`<img class="chip-img" alt="">Foto`, "Haal foto weg", "data-nophoto") : "");
       if (photo) $("img", extra).src = URL.createObjectURL(photo);
       $("[data-talk]", extra)?.addEventListener("click", () => startTalk());
       $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
@@ -5384,6 +5391,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         drawExtra();
       });
       $("[data-mic]").hidden = !ai || !d || talk;
+      $("[data-goctx]", extra)?.addEventListener("click", () => {
+        const h = `#/recept/${ctx.id}`;
+        go(h, cookPlace(h) || null);
+      });
       $("[data-noctx]", extra)?.addEventListener("click", () => {
         state.chefContext = null;
         drawExtra();
@@ -5994,7 +6005,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
     stopTalking();
     closeMenu();
     scrollMemory[lastHash] = scrollY;
-    const h = currentHash();
+    const h = currentHash(), wasRecipe = lastHash.startsWith("#/recept/");
     lastHash = h;
     redrawShopping = null;
     const [, page, id] = h.split("/");
@@ -6007,7 +6018,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       window.scrollTo(0, 0);
     } else {
       renderList();
-      requestAnimationFrame(() => window.scrollTo(0, scrollMemory[h] || 0));
+      requestAnimationFrame(() => window.scrollTo(0, onTheStove() && !wasRecipe ? 0 : scrollMemory[h] || 0));
     }
   }
   addEventListener("rb-route", route);

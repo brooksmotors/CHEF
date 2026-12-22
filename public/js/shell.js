@@ -95,7 +95,9 @@ export function shell(active, inner, { page = active, title = "", back: hasBack 
     <aside class="gside"><div class="gside-name">Chef</div><nav class="gside-places" aria-label="Hoofdmenu">${PLACES.map(sideRow).join("")}</nav></aside>
     <main class="app-main" id="main">${top}<div class="page">${inner}</div></main></div>
     <div class="dock"><nav class="hand-bar" aria-label="Hoofdmenu">${PLACES.map(tab).join("")}</nav></div>`;
-  $$("[data-place]", app).forEach((b) => (b.onclick = (e) => { e.preventDefault(); go(`#/${b.dataset.place}`); }));
+  $$("[data-place]", app).forEach((b) => (b.onclick = (e) => { // the place you are in already: to the top, as on every iPhone
+    e.preventDefault(); const to = `#/${b.dataset.place}`; if (to === current) scrollTo({ top: 0, behavior: "smooth" }); else go(to);
+  }));
   $$("[data-back]", app).forEach((b) => (b.onclick = () => back()));
   const big = quiet && $("h1", app);
   if (big) { const on = () => document.body.classList.toggle("past-title", big.getBoundingClientRect().bottom < 60); on(); window.onscroll = on; }

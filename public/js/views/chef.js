@@ -2,7 +2,7 @@
 // The answer appears while it is being written.
 import { $, $$, state, api, esc, icon, md, toast, attachMic, shrinkPhoto, pickFile, replaceRecipe, plural, cheffing } from "../core.js";
 import { chefTurn, dictation } from "../backend.js";
-import { shell, go, currentHash, refreshBadge, onAct, showAct } from "../shell.js";
+import { shell, go, currentHash, refreshBadge, onAct, showAct, cookPlace } from "../shell.js";
 import { logoImg } from "../logo.js";
 import { shopSheet, listBack } from "./recipe.js";
 
@@ -59,13 +59,14 @@ export async function renderChef() {
     extra.innerHTML = (canTalk ? (talk
       ? `<button class="chat-chip talk-on" type="button" data-stoptalk aria-label="Stop gesprek"><i class="pulse"></i>Ik luister, tik om te stoppen</button>` +
         (dutchVoice() ? `<button class="chat-chip" data-quiet type="button" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "")
-      : `<button class="chat-chip" type="button" data-talk>${icon("wave")}Praat met de chef</button>`) : "") + (ctx ? tag(`${icon("book")}<span class="chip-name">${esc(ctx.title)}</span>`, "Niet over dit recept", "data-noctx") : "") +
+      : `<button class="chat-chip" type="button" data-talk>${icon("wave")}Praat met de chef</button>`) : "") + (ctx ? tag(`${icon("book")}<button class="chip-name plain-btn" type="button" data-goctx>${esc(ctx.title)}</button>`, "Niet over dit recept", "data-noctx") : "") +
       (photo ? tag(`<img class="chip-img" alt="">Foto`, "Haal foto weg", "data-nophoto") : "");
     if (photo) $("img", extra).src = URL.createObjectURL(photo);
     $("[data-talk]", extra)?.addEventListener("click", () => startTalk());
     $("[data-stoptalk]", extra)?.addEventListener("click", () => stopTalk());
     $("[data-aloud]", extra)?.addEventListener("click", () => { readAloud = !readAloud; try { localStorage.setItem("rb_read_aloud", readAloud ? "1" : "0"); } catch { /* fine */ } if (!readAloud) synth()?.cancel(); drawExtra(); });
     $("[data-mic]").hidden = !ai || !d || talk;
+    $("[data-goctx]", extra)?.addEventListener("click", () => { const h = `#/recept/${ctx.id}`; go(h, cookPlace(h) || null); });
     $("[data-noctx]", extra)?.addEventListener("click", () => { state.chefContext = null; drawExtra(); });
     $("[data-nophoto]", extra)?.addEventListener("click", () => { photo = null; drawExtra(); sizeTa(); });
   };

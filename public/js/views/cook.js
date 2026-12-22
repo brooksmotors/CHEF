@@ -106,6 +106,7 @@ export function openCook(r, servings, onFinished, onClosed) {
     // Typing somewhere, or something open on top (feedback, a sheet): the keys belong to that.
     if (e.target.closest?.("input, textarea, select, .mark") || document.querySelector(".sheet-shade, .mark, .alert-shade")) return;
     if (e.key === "Escape") { if (!ings.hidden) { ingBtn.click(); ingBtn.focus(); return; } return leave(); }
+    if (e.key === " " && e.shiftKey) { e.preventDefault(); return goTo(index - 1); }
     if (e.key === " " && e.target.closest?.("button")) return; // space presses the button that has the focus
     if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goTo(index + 1); }
     if (e.key === "ArrowLeft") goTo(index - 1);

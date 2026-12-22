@@ -3,7 +3,7 @@
 import { LOGO_URL } from "./js/logo.js";
 import { $, app, state, api, cheffing } from "./js/core.js";
 import { closeSheet, closeMenu } from "./js/ui.js";
-import { refreshBadge, go, currentHash } from "./js/shell.js";
+import { refreshBadge, go, currentHash, onTheStove } from "./js/shell.js";
 import { start, onChange, status, chefNotes } from "./js/backend.js";
 import { renderList } from "./js/views/list.js";
 import { renderRecipe } from "./js/views/recipe.js";
@@ -20,13 +20,13 @@ async function route() {
   closeSheet(); closeCook(); stopTalking();
   closeMenu();
   scrollMemory[lastHash] = scrollY;
-  const h = currentHash();
+  const h = currentHash(), wasRecipe = lastHash.startsWith("#/recept/"); // cooking: the way back to the pan is at the top
   lastHash = h; redrawShopping = null;
   const [, page, id] = h.split("/");
   if (page === "recept" && id) { await renderRecipe(id); window.scrollTo(0, 0); }
   else if (page === "chef") await renderChef();
   else if (page === "boodschappen") { redrawShopping = renderShopping(); window.scrollTo(0, 0); }
-  else { renderList(); requestAnimationFrame(() => window.scrollTo(0, scrollMemory[h] || 0)); }
+  else { renderList(); requestAnimationFrame(() => window.scrollTo(0, onTheStove() && !wasRecipe ? 0 : scrollMemory[h] || 0)); }
 }
 addEventListener("rb-route", route);
 // Tiles are links, so they work with the keyboard; the route itself stays in memory.
