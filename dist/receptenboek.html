@@ -1833,12 +1833,15 @@ h1, h2, h3, p { margin: 0; }
 .star-pick.on { color: var(--star); }
 .star-pick svg { width: var(--sp-40); height: var(--sp-40); }
 #items > section + section { padding-top: var(--sp-20); }
+/* Wide enough for two: the photo beside the buttons, also on a phone on its side. */
+@media (width >= 40rem) {
+  .recipe-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(var(--sp-20), 4vw, var(--sp-48)); align-items: center; }
+  .recipe-top > .recipe-head { padding-top: 0; }
+}
 @media (width >= 48rem) and (height >= 500px) {
   .recipe-body { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); gap: var(--sp-48); align-items: start; }
-  .recipe-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-48); align-items: center; }
   .recipe-top .hero { max-height: 52vh; }
   .recipe-top .hero:has(.noimg) { height: 40vh; }
-  .recipe-head { padding-top: 0; }
   #items { columns: 2; column-gap: var(--sp-24); }
   #items:not(:has(section + section)) { columns: auto; }
   #items > section { break-inside: avoid; }
@@ -3721,7 +3724,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
   var offTheStove = (hash) => {
     if (places[hash]) keepPlace(hash, 0, true);
   };
-  var onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }))[0] || null;
+  var onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }));
   var cookStep = () => here()?.cook ?? null;
   var onlyLooking = () => !!here()?.look;
   function setCookStep(step, done = false, look = false) {
@@ -4040,7 +4043,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     root.querySelectorAll(".timer-pill").forEach((p) => p.onclick = (e) => {
       const hash = `#/recept/${p.dataset.of}`;
       if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
-      if (cookingNow(hash)) go(hash, Number(p.dataset.step), cookStep() == null);
+      if (cookingNow(hash)) go(hash, Number(p.dataset.step), true);
       else if (currentHash() !== hash) go(hash);
     });
   }
@@ -4184,7 +4187,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       track.style.transform = `translate3d(${x}px,0,0)`;
     }, { damping: 1, response: 0.4 });
     const paint2 = () => {
-      $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length}`;
+      $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length} \xB7 ${servings} ${servingsWord(r, servings)}`;
       $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
       $("[data-prev]", root).disabled = index === 0;
       const next = $("[data-next]", root);
@@ -4991,9 +4994,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     if (!all.length) return rows;
     const pic = (r) => r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r);
     const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open2.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
-    const stove = onTheStove(), pot = stove && all.find((r) => `#/recept/${r.id}` === stove.hash);
-    if (pot?.steps.length > stove?.step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${stove.step + 1} van ${pot.steps.length}`, run: () => go(stove.hash, stove.step) });
-    else if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
+    for (const { hash, step } of onTheStove().slice(0, 2)) {
+      const pot = all.find((r) => `#/recept/${r.id}` === hash);
+      if (pot?.steps.length > step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${step + 1} van ${pot.steps.length}`, run: () => go(hash, step) });
+    }
+    if (rows.length) {
+    } else if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
     else {
       const ideas = dinnerIdeas(), r = ideas[ideaTurn % (ideas.length || 1)], h = (/* @__PURE__ */ new Date()).getHours();
       const sub = r && [cookedLine(r), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" \xB7 ");
@@ -6088,7 +6094,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       window.scrollTo(0, 0);
     } else {
       renderList();
-      requestAnimationFrame(() => window.scrollTo(0, onTheStove() && !wasRecipe ? 0 : scrollMemory[h] || 0));
+      requestAnimationFrame(() => window.scrollTo(0, onTheStove().length && !wasRecipe ? 0 : scrollMemory[h] || 0));
     }
   }
   addEventListener("rb-route", route);

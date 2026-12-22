@@ -39,8 +39,8 @@ const cookingNow = (hash) => !!places[hash] && !places[hash].done && Date.now() 
 export const cookPlace = (hash = current) => (cookingNow(hash) ? places[hash].step : 0);
 /** Written in the log as made: off the stove. */
 export const offTheStove = (hash) => { if (places[hash]) keepPlace(hash, 0, true); };
-/** The recipe on the stove (past its first step), the last one you touched: { hash, step }, or null. */
-export const onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }))[0] || null;
+/** The recipes on the stove (past their first step), the last one you touched first: [{ hash, step }]. */
+export const onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }));
 export { cookingNow };
 
 /** Cook mode lies on top of a recipe: Back closes it, and a reload opens it again at the same step. */

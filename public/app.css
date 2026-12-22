@@ -256,12 +256,15 @@ h1, h2, h3, p { margin: 0; }
 .star-pick.on { color: var(--star); }
 .star-pick svg { width: var(--sp-40); height: var(--sp-40); }
 #items > section + section { padding-top: var(--sp-20); }
+/* Wide enough for two: the photo beside the buttons, also on a phone on its side. */
+@media (width >= 40rem) {
+  .recipe-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(var(--sp-20), 4vw, var(--sp-48)); align-items: center; }
+  .recipe-top > .recipe-head { padding-top: 0; }
+}
 @media (width >= 48rem) and (height >= 500px) {
   .recipe-body { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); gap: var(--sp-48); align-items: start; }
-  .recipe-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-48); align-items: center; }
   .recipe-top .hero { max-height: 52vh; }
   .recipe-top .hero:has(.noimg) { height: 40vh; }
-  .recipe-head { padding-top: 0; }
   #items { columns: 2; column-gap: var(--sp-24); }
   #items:not(:has(section + section)) { columns: auto; }
   #items > section { break-inside: avoid; }

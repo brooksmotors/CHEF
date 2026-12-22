@@ -58,8 +58,11 @@ function readyRows() {
   const pic = (r) => (r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r));
   // Everything for a dish is in: that one is ready to cook.
   const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
-  const stove = onTheStove(), pot = stove && all.find((r) => `#/recept/${r.id}` === stove.hash);
-  if (pot?.steps.length > stove?.step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${stove.step + 1} van ${pot.steps.length}`, run: () => go(stove.hash, stove.step) });
+  for (const { hash, step } of onTheStove().slice(0, 2)) {
+    const pot = all.find((r) => `#/recept/${r.id}` === hash);
+    if (pot?.steps.length > step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${step + 1} van ${pot.steps.length}`, run: () => go(hash, step) });
+  }
+  if (rows.length) { /* first what is on the stove */ }
   else if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
   else {
     const ideas = dinnerIdeas(), r = ideas[ideaTurn % (ideas.length || 1)], h = new Date().getHours();

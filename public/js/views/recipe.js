@@ -9,7 +9,7 @@ import { flag } from "../flags.js";
 import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
 
-const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
+export const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
 export const qtyText = (i, f = 1) => (i.qty ? amountText(i.qty * f, i.unit) : i.unit);
 export const starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
 

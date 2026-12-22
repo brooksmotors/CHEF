@@ -26,7 +26,7 @@ async function route() {
   if (page === "recept" && id) { await renderRecipe(id); window.scrollTo(0, 0); }
   else if (page === "chef") await renderChef();
   else if (page === "boodschappen") { redrawShopping = renderShopping(); window.scrollTo(0, 0); }
-  else { renderList(); requestAnimationFrame(() => window.scrollTo(0, onTheStove() && !wasRecipe ? 0 : scrollMemory[h] || 0)); }
+  else { renderList(); requestAnimationFrame(() => window.scrollTo(0, onTheStove().length && !wasRecipe ? 0 : scrollMemory[h] || 0)); }
 }
 addEventListener("rb-route", route);
 // Tiles are links, so they work with the keyboard; the route itself stays in memory.

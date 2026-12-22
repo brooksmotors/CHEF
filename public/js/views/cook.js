@@ -5,7 +5,7 @@ import { ingredientsIn } from "../ingredients.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
 import { stepTimers, onTimers, lookingAt } from "../timers.js";
 import { cookStep, cookPlace, setCookStep, onlyLooking, leaveCook } from "../shell.js";
-import { qtyText } from "./recipe.js";
+import { qtyText, servingsWord } from "./recipe.js";
 
 let active = null;
 export const closeCook = () => active?.close(true);
@@ -47,7 +47,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   const pos = spring((x) => { track.style.transform = `translate3d(${x}px,0,0)`; }, { damping: 1, response: 0.4 });
 
   const paint = () => {
-    $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length}`;
+    $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length} · ${servings} ${servingsWord(r, servings)}`;
     $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
     $("[data-prev]", root).disabled = index === 0;
     const next = $("[data-next]", root);

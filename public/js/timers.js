@@ -2,7 +2,7 @@
 // a reload), and show as a small pill above the tab bar.
 import { $, state, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock, findTimers } from "./ingredients.js";
-import { go, currentHash, cookStep, cookingNow } from "./shell.js";
+import { go, currentHash, cookingNow } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000, KEEP = 6 * 3600_000;
@@ -112,7 +112,7 @@ function draw() {
   root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {
     const hash = `#/recept/${p.dataset.of}`;
     if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
-    if (cookingNow(hash)) go(hash, Number(p.dataset.step), cookStep() == null); else if (currentHash() !== hash) go(hash);
+    if (cookingNow(hash)) go(hash, Number(p.dataset.step), true); else if (currentHash() !== hash) go(hash);
   }));
 }
 
