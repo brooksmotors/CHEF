@@ -428,7 +428,7 @@ export function recipeChanges(a, b) {
   // Steps by their words, so one step added in front does not read as "every step changed".
   const gone = a.steps.map((s, i) => [s, i]).filter(([s]) => !b.steps.includes(s)), fresh = b.steps.map((s, i) => [s, i]).filter(([s]) => !a.steps.includes(s));
   const swap = a.steps.length === b.steps.length;
-  for (const [s, i] of fresh) out.push({ what: `Stap ${i + 1}${swap ? "" : a.steps.length < b.steps.length && fresh.length > gone.length ? " (nieuw)" : ""}`, from: swap ? a.steps[i] : "", to: s, step: true });
+  for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Nieuwe stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
   if (b.steps.length < a.steps.length) for (const [, i] of gone.slice(fresh.length)) out.push({ what: `Stap ${i + 1}`, from: a.steps[i], to: "", step: true });
   if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) out.push({ what: "Stappen", from: "", to: "in een andere volgorde", step: true });
   if (b.minutes && a.minutes !== b.minutes) out.push({ what: "Tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min` });

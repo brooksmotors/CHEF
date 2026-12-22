@@ -3,7 +3,7 @@
 import { $, $$, app, state, esc, icon, haptic } from "../core.js";
 import { ingredientsIn } from "../ingredients.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
-import { stepTimers, onTimers, lookingAt } from "../timers.js";
+import { stepTimers, onTimers, lookingAt, moveTimers } from "../timers.js";
 import { cookStep, cookPlace, setCookStep, onlyLooking, leaveCook } from "../shell.js";
 import { qtyText, servingsWord } from "./recipe.js";
 import { hatImg } from "../logo.js";
@@ -46,8 +46,8 @@ export function openCook(r, servings, onFinished, onClosed) {
   // Drawn from the recipe, and again when a change of the chef was accepted.
   const drawSteps = () => {
     steps = r.steps; last = steps.length;
-    $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last + 1);
-    track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+    $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last);
+    track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
     $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingrediënten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
@@ -132,6 +132,8 @@ export function openCook(r, servings, onFinished, onClosed) {
     if (e.key === "Escape") { if (!ings.hidden) { ingBtn.click(); ingBtn.focus(); return; } return leave(); }
     if (e.key === " " && e.shiftKey) { e.preventDefault(); return goTo(index - 1); }
     if (e.key === " " && e.target.closest?.("button")) return; // space presses the button that has the focus
+    const now = $(".is-now", root), down = e.key === "ArrowDown" || e.key === " " || e.key === "PageDown"; // a long step: first read on, then the next one
+    if ((down && now.scrollTop + now.clientHeight < now.scrollHeight - 2) || (e.key === "ArrowUp" && now.scrollTop > 2)) { e.preventDefault(); now.scrollBy({ top: (down ? 1 : -1) * now.clientHeight * 0.8, behavior: "smooth" }); return; }
     if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") { e.preventDefault(); goTo(index + 1); }
     if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); goTo(index - 1); }
   };
@@ -164,8 +166,8 @@ export function openCook(r, servings, onFinished, onClosed) {
     where: () => ({ step: index, servings }),
     onNews: (on) => chefBtn.classList.toggle("has-news", on),
     onChange: () => { // the same step again when it still exists, else the same place
-      const was = steps[index], at = index === last ? r.steps.length : r.steps.indexOf(was);
-      changed = true; drawSteps(); index = Math.min(at < 0 ? index : at, last); setCookStep(index, index === last); paint(); drawTimers();
+      const old = steps, was = steps[index], at = index === last ? r.steps.length : r.steps.indexOf(was);
+      changed = true; drawSteps(); moveTimers(r.id, (i) => steps.indexOf(old[i])); index = Math.min(at < 0 ? index : at, last); setCookStep(index, index === last); paint(); drawTimers();
     },
   });
   chefBtn.onclick = () => chef.open();

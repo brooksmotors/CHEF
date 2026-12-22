@@ -43,6 +43,15 @@ export function startTimer({ key, label, seconds, title }) {
   timers.push({ key, label, title, seconds, end: Date.now() + seconds * 1000, rang: false });
   save(); haptic(12); unlockSound(); askNotify(); tick();
 }
+/** The steps of a recipe moved up or down: a running timer stays with its own step. `to(i)` = the new place of step i, or -1. */
+export function moveTimers(id, to) {
+  for (const t of timers) {
+    const [rid, i, k] = t.key.split(":"); if (rid !== String(id)) continue;
+    const n = to(Number(i)); if (n < 0 || n === Number(i)) continue;
+    t.key = `${rid}:${n}:${k}`; t.title = t.title?.replace(/stap \d+$/, `stap ${n + 1}`);
+  }
+  save(); tick();
+}
 export function stopTimer(key, redraw = true) {
   const t = timers.find((x) => x.key === key);
   if (redraw && t && t.end > Date.now()) toast("Timer gestopt", { action: "Zet terug", run: () => { if (!timerFor(key)) { timers.push(t); save(); tick(); } } });

@@ -1890,6 +1890,7 @@ h1, h2, h3, p { margin: 0; }
 .cook-step.is-now { display: flex; flex: 0 1 auto; flex-direction: column; gap: var(--sp-16); min-height: 0; overflow-y: auto; touch-action: pan-y; }
 .cook-step.is-now > * { flex: none; }
 .cook-say { transform-origin: 0 0; font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
+.cook-step.is-now .cook-say.is-long { font-size: calc(var(--cook-text) * 0.72); line-height: 1.25; }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end.is-now { align-items: center; text-align: center; }
@@ -1916,7 +1917,10 @@ h1, h2, h3, p { margin: 0; }
 .cook-chef.has-news { box-shadow: var(--chef-glow-here); }
 .cook-chef > * { width: var(--sp-40); height: var(--sp-40); }
 .cook-talk { display: flex; flex-direction: column; gap: var(--sp-12); min-height: 100%; }
-.cook-talk-at { margin: 0; color: var(--stone); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cook-talk-at { display: flex; align-items: flex-start; gap: var(--sp-12); color: var(--stone); position: sticky; top: 0; z-index: 1; padding-bottom: var(--sp-6); background: var(--paper); }
+.cook-talk-at > span:first-child { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cook-talk-time { display: inline-flex; align-items: center; gap: var(--sp-4); color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cook-talk-time svg { width: var(--sp-20); height: var(--sp-20); }
 .cook-talk > .chat { flex: 1; width: 100%; padding-bottom: 0; }
 .cook-field { position: sticky; bottom: 0; }
 .answer-changes { list-style: none; }
@@ -1943,9 +1947,9 @@ h1, h2, h3, p { margin: 0; }
   .cook-step.is-now { gap: var(--sp-10); }
   .cook-step.is-before { display: none; }
   .cook-step.is-after .cook-say { -webkit-line-clamp: 1; }
-  .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: center; padding-inline: var(--sp-72); }
+  .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: flex-start; padding-inline: var(--sp-72); }
   .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
-  .cooking:has(.timer-pill) .cook-title { visibility: hidden; }
+  .cooking:has(.timer-pill) .cook-title { text-align: right; padding-left: 50%; }
 }
 .timer-pill { pointer-events: auto; display: flex; align-items: center; gap: var(--sp-8); height: var(--sp-44); max-width: calc(100% - var(--sp-32)); padding: 0 var(--sp-6) 0 var(--sp-14); border-radius: var(--radius-panel, 22px); background: var(--ink); color: var(--paper); font-weight: 600; box-shadow: var(--shadow-float); animation: fade-in var(--dur-base) var(--ease-move); }
 .timer-pill svg { flex: none; width: var(--sp-20); height: var(--sp-20); }
@@ -2475,6 +2479,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       aisle: prev?.aisle || guessAisle(name)
     };
   }
+  var SAID = { kwartier: 900, "drie kwartier": 2700, "half uur": 1800, "anderhalf uur": 5400 };
   function findTimers(text) {
     const out = [];
     const re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|tot|à|a)\s*(\d+(?:[.,]\d+)?))?\s*(seconden|seconde|sec|minuten|minuut|min|uur|uren|u)(?![a-zà-ÿ])/gi;
@@ -2483,9 +2488,19 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const unit = m[3].toLowerCase();
       const mult = unit.startsWith("s") ? 1 : unit.startsWith("m") ? 60 : 3600;
       const seconds = Math.round(n * mult);
-      if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length });
+      if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length, hours: mult === 3600 });
     }
-    return out;
+    for (const m of String(text).matchAll(/(?<![a-zà-ÿ])(drie kwartier|kwartier|anderhalf uur|half uur)(?![a-zà-ÿ])/gi)) out.push({ label: m[0], seconds: SAID[m[0].toLowerCase()], index: m.index, length: m[0].length });
+    out.sort((a, b) => a.index - b.index);
+    return out.reduce((all, { hours, ...t }) => {
+      const p = all.at(-1), gap = p ? String(text).slice(p.index + p.length, t.index) : "";
+      if (p?.whole && !hours && t.seconds < 3600 && /^\s*(en\s+)?(een\s+)?$/i.test(gap)) {
+        all[all.length - 1] = { label: `${p.label}${gap}${t.label}`, seconds: p.seconds + t.seconds, index: p.index, length: t.index + t.length - p.index };
+        return all;
+      }
+      all.push(hours ? { ...t, whole: true } : t);
+      return all;
+    }, []).map(({ whole, ...t }) => t);
   }
   var fmtClock = (s) => {
     s = Math.max(0, Math.ceil(s));
@@ -3141,7 +3156,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     for (const i of a.ingredients) if (!now.has(key(i))) out.push({ what: i.name, from: amt(i), to: "" });
     const gone = a.steps.map((s, i) => [s, i]).filter(([s]) => !b.steps.includes(s)), fresh = b.steps.map((s, i) => [s, i]).filter(([s]) => !a.steps.includes(s));
     const swap = a.steps.length === b.steps.length;
-    for (const [s, i] of fresh) out.push({ what: `Stap ${i + 1}${swap ? "" : a.steps.length < b.steps.length && fresh.length > gone.length ? " (nieuw)" : ""}`, from: swap ? a.steps[i] : "", to: s, step: true });
+    for (const [s, i] of fresh) out.push({ what: !swap && fresh.length > gone.length ? `Nieuwe stap ${i + 1}` : `Stap ${i + 1}`, from: swap ? a.steps[i] : "", to: s, step: true });
     if (b.steps.length < a.steps.length) for (const [, i] of gone.slice(fresh.length)) out.push({ what: `Stap ${i + 1}`, from: a.steps[i], to: "", step: true });
     if (!out.some((c) => c.step) && a.steps.join("\n") !== b.steps.join("\n")) out.push({ what: "Stappen", from: "", to: "in een andere volgorde", step: true });
     if (b.minutes && a.minutes !== b.minutes) out.push({ what: "Tijd", from: a.minutes ? `${a.minutes} min` : "", to: `${b.minutes} min` });
@@ -4101,6 +4116,7 @@ ${fullRecipe(r)}`,
     } catch {
     }
   };
+  var allTimers = () => timers;
   var onTimers = (fn) => {
     listeners2.add(fn);
     return () => listeners2.delete(fn);
@@ -4142,6 +4158,18 @@ ${fullRecipe(r)}`,
     haptic(12);
     unlockSound();
     askNotify();
+    tick();
+  }
+  function moveTimers(id, to) {
+    for (const t of timers) {
+      const [rid2, i, k] = t.key.split(":");
+      if (rid2 !== String(id)) continue;
+      const n = to(Number(i));
+      if (n < 0 || n === Number(i)) continue;
+      t.key = `${rid2}:${n}:${k}`;
+      t.title = t.title?.replace(/stap \d+$/, `stap ${n + 1}`);
+    }
+    save();
     tick();
   }
   function stopTimer(key, redraw = true) {
@@ -4360,6 +4388,7 @@ ${fullRecipe(r)}`,
   } catch {
   }
   for (const [id, t] of Object.entries(talks)) if (!(Date.now() - t?.at < KEEP2) || !Array.isArray(t.list)) delete talks[id];
+  for (const t of Object.values(talks)) if (t.list.at(-1)?.role === "user") t.draft ||= t.list.pop().content;
   var keep2 = (t) => {
     t.at = Date.now();
     try {
@@ -4408,6 +4437,7 @@ ${fullRecipe(r)}`,
         done: `<div class="answer-acts"><span class="answer-done">${icon("check")}Recept aangepast</span><button class="btn btn-accent btn-sm" data-undo>Zet terug</button></div>`,
         no: "<p>Niet aangepast.</p>",
         back: "<p>Teruggezet.</p>",
+        newer: "<p>Zie het nieuwe voorstel.</p>",
         old: "<p>Het recept is daarna veranderd.</p>"
       }[p.state];
       card.innerHTML = `<div class="answer-head"><strong>Zo wordt het recept</strong></div><ul class="answer-changes">${p.changes.map(line).join("")}</ul>${foot}`;
@@ -4438,6 +4468,9 @@ ${fullRecipe(r)}`,
           writing = x;
           draw2(true);
         } });
+        if (a.proposal) {
+          for (const m of t.list) if (m.proposal?.state === "open") m.proposal.state = "newer";
+        }
         t.list.push(a);
         cameAt = Date.now();
         if (!sheet) onNews(true);
@@ -4452,9 +4485,16 @@ ${fullRecipe(r)}`,
       draw2();
     };
     const open2 = () => {
-      const { step } = where(), body = document.createElement("div");
+      const body = document.createElement("div");
       body.className = "cook-talk";
-      body.innerHTML = `<p class="cook-talk-at">${step < r.steps.length ? `<strong>Stap ${step + 1}</strong> ${esc(r.steps[step])}` : `<strong>Klaar</strong> ${esc(r.title)}`}</p>
+      const at = () => {
+        const { step } = where(), mine = allTimers().map((x) => {
+          const left = (x.end - Date.now()) / 1e3;
+          return `<span class="cook-talk-time">${icon("timer")}${left > 0 ? fmtClock(left) : "Klaar"}</span>`;
+        }).join("");
+        $(".cook-talk-at", body).innerHTML = `<span><strong>${step < r.steps.length ? `Stap ${step + 1}` : "Klaar"}</strong> ${esc(step < r.steps.length ? r.steps[step] : r.title)}</span>${mine}`;
+      };
+      body.innerHTML = `<div class="cook-talk-at"></div>
       <div class="chat" aria-live="polite"></div>
       <form class="chat-bar cook-field"><label class="sr" for="cook-msg">Zeg of vraag iets over dit recept</label>
         <textarea class="chat-bar-field" id="cook-msg" rows="1" enterkeyhint="send" placeholder="Vraag, tip of aanpassing"></textarea>
@@ -4479,6 +4519,7 @@ ${fullRecipe(r)}`,
             chat2.append(wait);
           }
         }
+        at();
         size();
         if (sheet) requestAnimationFrame(() => {
           if (sheet) sheet.scroller.scrollTop = sheet.scroller.scrollHeight;
@@ -4504,12 +4545,14 @@ ${fullRecipe(r)}`,
         send(m);
       };
       attachMic($("[data-mic]", body), ta);
+      const unwatch = onTimers(at);
       sheet = openSheet({
         title: "Chef",
         left: "Terug",
         body,
         focus: true,
         onClose: () => {
+          unwatch();
           sheet = null;
           draw2 = () => {
           };
@@ -4567,8 +4610,8 @@ ${fullRecipe(r)}`,
     const drawSteps = () => {
       steps = r.steps;
       last = steps.length;
-      $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last + 1);
-      track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
+      $(".cook-progress", root).innerHTML = `<li><span class="step-bar"></span></li>`.repeat(last);
+      track.innerHTML = `${steps.map((s, i) => `<section class="cook-step" aria-label="Stap ${i + 1}"><p class="cook-say${s.length > 160 ? " is-long" : ""}">${esc(s)}</p>${need(s)}<div class="cook-timers" data-step="${i}"></div></section>`).join("")}
       <section class="cook-step cook-end" aria-label="Klaar"><div class="cook-mark">${icon("check")}</div><p class="cook-say">${r.kind === "drinken" ? "Proost" : "Eet smakelijk"}</p>
         <button class="btn btn-primary cook-go" data-log>${icon("star")}Hoe was het?</button></section>`;
       $(".cook-ings", root).innerHTML = `<h3 class="group-label">Ingredi\xEBnten</h3><div class="group">${r.ingredients.map((i) => `<div class="set-row is-plain"><span class="qty">${esc(qtyText(i, servings / (r.servings || 1)))}</span><span class="set-text item-name">${esc(i.name)}${i.note ? ` <span class="item-note">${esc(i.note)}</span>` : ""}</span></div>`).join("")}</div>`;
@@ -4688,6 +4731,12 @@ ${fullRecipe(r)}`,
         return goTo(index - 1);
       }
       if (e.key === " " && e.target.closest?.("button")) return;
+      const now = $(".is-now", root), down = e.key === "ArrowDown" || e.key === " " || e.key === "PageDown";
+      if (down && now.scrollTop + now.clientHeight < now.scrollHeight - 2 || e.key === "ArrowUp" && now.scrollTop > 2) {
+        e.preventDefault();
+        now.scrollBy({ top: (down ? 1 : -1) * now.clientHeight * 0.8, behavior: "smooth" });
+        return;
+      }
       if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
         e.preventDefault();
         goTo(index + 1);
@@ -4743,9 +4792,10 @@ ${fullRecipe(r)}`,
       where: () => ({ step: index, servings }),
       onNews: (on) => chefBtn.classList.toggle("has-news", on),
       onChange: () => {
-        const was = steps[index], at = index === last ? r.steps.length : r.steps.indexOf(was);
+        const old = steps, was = steps[index], at = index === last ? r.steps.length : r.steps.indexOf(was);
         changed = true;
         drawSteps();
+        moveTimers(r.id, (i) => steps.indexOf(old[i]));
         index = Math.min(at < 0 ? index : at, last);
         setCookStep(index, index === last);
         paint2();

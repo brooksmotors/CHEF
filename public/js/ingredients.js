@@ -76,7 +76,8 @@ export function lineToIng(line, old = []) {
   };
 }
 
-/** Times named in a step ("kook 8 minuten", "1,5 uur") -> [{ label, seconds }]. */
+const SAID = { kwartier: 900, "drie kwartier": 2700, "half uur": 1800, "anderhalf uur": 5400 };
+/** Times named in a step ("kook 8 minuten", "1,5 uur", "2 uur en 30 minuten", "een half uur") -> [{ label, seconds }]. */
 export function findTimers(text) {
   const out = [];
   const re = /(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|tot|à|a)\s*(\d+(?:[.,]\d+)?))?\s*(seconden|seconde|sec|minuten|minuut|min|uur|uren|u)(?![a-zà-ÿ])/gi;
@@ -85,9 +86,16 @@ export function findTimers(text) {
     const unit = m[3].toLowerCase();
     const mult = unit.startsWith("s") ? 1 : unit.startsWith("m") ? 60 : 3600;
     const seconds = Math.round(n * mult);
-    if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length });
+    if (seconds >= 5 && seconds <= 12 * 3600) out.push({ label: m[0].trim(), seconds, index: m.index, length: m[0].length, hours: mult === 3600 });
   }
-  return out;
+  for (const m of String(text).matchAll(/(?<![a-zà-ÿ])(drie kwartier|kwartier|anderhalf uur|half uur)(?![a-zà-ÿ])/gi)) out.push({ label: m[0], seconds: SAID[m[0].toLowerCase()], index: m.index, length: m[0].length });
+  out.sort((a, b) => a.index - b.index);
+  // "2 uur en 30 minuten" is one time, not two.
+  return out.reduce((all, { hours, ...t }) => {
+    const p = all.at(-1), gap = p ? String(text).slice(p.index + p.length, t.index) : "";
+    if (p?.whole && !hours && t.seconds < 3600 && /^\s*(en\s+)?(een\s+)?$/i.test(gap)) { all[all.length - 1] = { label: `${p.label}${gap}${t.label}`, seconds: p.seconds + t.seconds, index: p.index, length: t.index + t.length - p.index }; return all; }
+    all.push(hours ? { ...t, whole: true } : t); return all;
+  }, []).map(({ whole, ...t }) => t);
 }
 
 export const fmtClock = (s) => {

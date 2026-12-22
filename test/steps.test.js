@@ -66,9 +66,18 @@ test("while cooking: a question stays a question, a remark becomes a proposal th
   const same = readCookAnswer("Goed.\n###DATA###\n" + JSON.stringify(r), r);
   assert.equal(same.proposal, null, "nothing changed is no proposal");
   const p = readCookAnswer("Minder zout.\n###DATA###\n" + JSON.stringify({ ...r, story: "x", ingredients: [{ qty: 5, unit: "g", name: "zout" }, r.ingredients[1]], steps: ["Snijd de ui.", "Bak de ui glazig.", "Kook 20 minuten."] }), r).proposal;
-  assert.deepEqual(p.changes.map((c) => [c.what, c.to]), [["zout", "5 g"], ["Stap 2 (nieuw)", "Bak de ui glazig."]]);
+  assert.deepEqual(p.changes.map((c) => [c.what, c.to]), [["zout", "5 g"], ["Nieuwe stap 2", "Bak de ui glazig."]]);
   assert.equal(p.recipe.story, "Van oma");
   assert.ok(sameVersion(r, p.base)); assert.ok(!sameVersion(r, p.recipe));
   assert.deepEqual(recipeChanges(r, { ...r, steps: ["Snijd de ui."] }).map((c) => [c.what, c.to]), [["Stap 2", ""]]);
   assert.equal(readCookAnswer("Half.\n###DATA###\n{\"title\":\"Soep\"}", r).proposal, null, "half an answer never empties a recipe");
+});
+
+test("a time in a step is one timer, however it is written", async () => {
+  const { findTimers } = await import("../public/js/ingredients.js");
+  const t = (x) => findTimers(x).map((f) => [f.label, f.seconds]);
+  assert.deepEqual(t("Laat 2 uur en 30 minuten sudderen."), [["2 uur en 30 minuten", 9000]]);
+  assert.deepEqual(t("Bak een half uur en laat dan 10 minuten rusten."), [["half uur", 1800], ["10 minuten", 600]]);
+  assert.deepEqual(t("Bak 1 uur, laat 10 minuten rusten."), [["1 uur", 3600], ["10 minuten", 600]]);
+  assert.deepEqual(t("Gaar drie kwartier; roer na een kwartier."), [["drie kwartier", 2700], ["kwartier", 900]]);
 });
