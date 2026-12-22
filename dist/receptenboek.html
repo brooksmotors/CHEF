@@ -2571,6 +2571,25 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       throw writeError(e);
     }
   };
+  async function change(map, id, value, resign, fn) {
+    const old = map.get(id), put2 = (v) => {
+      v ? map.set(id, v) : map.delete(id);
+      resign();
+    };
+    put2(value);
+    try {
+      await write(fn);
+    } catch (e) {
+      put2(old);
+      throw e;
+    }
+  }
+  var resignRecipes = () => {
+    sigRecipes = JSON.stringify(listRecipes().map(docOf));
+  };
+  var resignShop = () => {
+    sigShopping = shopSig();
+  };
   function cleanRecipe(input = {}) {
     const str = (v, max = 5e3) => String(v ?? "").trim().slice(0, max);
     const int = (v, d) => {
@@ -2635,9 +2654,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   async function saveRecipe(id, doc) {
     const old = recipes.get(id);
     const r = toRecipe(id, doc);
-    recipes.set(id, r);
-    sigRecipes = JSON.stringify(listRecipes().map(docOf));
-    await write(() => store.set("recipes", id, docOf(r)));
+    await change(recipes, id, r, resignRecipes, () => store.set("recipes", id, docOf(r)));
     if (old && r.list && (JSON.stringify(old.ingredients) !== JSON.stringify(r.ingredients) || old.servings !== r.servings)) await syncList(r);
     return r;
   }
@@ -2682,9 +2699,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   var shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
   var shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
   async function putItem(item) {
-    shopping.set(item.id, item);
-    sigShopping = shopSig();
-    await write(() => store.set("shopping", item.id, shopDoc(item)));
+    await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
     for (const s of items) if (s?.id && s.name) {
@@ -2734,6 +2749,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       saveTicks();
     } catch (e) {
       if (e.code !== "offline" && navigator.onLine) throw e;
+      shopping.set(u.id, u);
+      resignShop();
       ticks[u.id] = u.checked;
       saveTicks();
       tickTimer ??= setTimeout(sendTicks, 5e3);
@@ -2743,9 +2760,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id);
   }
   async function dropItem(id) {
-    shopping.delete(id);
-    sigShopping = shopSig();
-    await write(() => store.del("shopping", id));
+    await change(shopping, id, null, resignShop, () => store.del("shopping", id));
   }
   async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
@@ -3060,10 +3075,8 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       if (method === "GET") return r;
       if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...body.keep ? { prev: versionOf(r) } : {}, updated_at: sqlNow() });
       if (method === "DELETE") {
-        recipes.delete(r.id);
+        await change(recipes, r.id, null, resignRecipes, () => store.del("recipes", r.id));
         photos.delete(r.id);
-        sigRecipes = JSON.stringify(listRecipes().map(docOf));
-        await write(() => store.del("recipes", r.id));
         if (r.thumb) store.del("photos", r.id).catch(() => {
         });
         for (const l of r.log) if (l.photo) store.del("logphotos", l.id).catch(() => {
@@ -4761,11 +4774,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     } catch {
     }
     words2.addEventListener("input", keep);
+    let done = false;
     const s = openSheet({ title: "Hoe was het?", body, onClose: () => {
+      let typed = null;
       try {
+        typed = localStorage.getItem(NOTE);
         localStorage.removeItem(NOTE);
       } catch {
       }
+      if (typed && !done) toast("Niet bewaard", { action: "Zet terug", run: () => {
+        localStorage.setItem(NOTE, typed);
+        cookedSheet(r, onSaved, entry);
+      } });
     } });
     let photo = null;
     const picked = $(".picked", body);
@@ -4795,15 +4815,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     });
     light();
     $("[data-save]", body).onclick = async (e) => {
-      e.currentTarget.disabled = true;
+      const btn = e.currentTarget;
+      btn.disabled = true;
       if (entry) {
         try {
           const u = await api(`/api/cooked/${entry.id}`, { method: "PATCH", json: { rating, note: $("textarea", body).value } });
+          done = true;
           s.close();
           onSaved(u);
         } catch (ex) {
           toast(ex.message);
-          $("[data-save]", body).disabled = false;
+          btn.disabled = false;
         }
         return;
       }
@@ -4814,11 +4836,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
         const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd });
         offTheStove(`#/recept/${r.id}`);
+        done = true;
         s.close();
         onSaved(u);
       } catch (ex) {
         toast(ex.message);
-        e.currentTarget.disabled = false;
+        btn.disabled = false;
       }
     };
   }
@@ -4864,11 +4887,29 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const r = id && !document.querySelector(".sheet-shade") && state.recipes.find((x) => x.id === id);
     if (!r) return;
     keepNew("");
-    if (!isBlank(r)) return;
+    if (!isBlank(r) || unsaved()[id]) return;
     state.recipes = state.recipes.filter((x) => x.id !== id);
     api(`/api/recipes/${id}`, { method: "DELETE" }).catch(() => {
     });
   }
+  var EDIT = "rb_edit";
+  var unsaved = () => {
+    try {
+      return JSON.parse(localStorage.getItem(EDIT) || "{}");
+    } catch {
+      return {};
+    }
+  };
+  var keepUnsaved = (id, fields) => {
+    const all = unsaved();
+    if (fields) all[id] = fields;
+    else if (all[id]) delete all[id];
+    else return;
+    try {
+      localStorage.setItem(EDIT, JSON.stringify(all));
+    } catch {
+    }
+  };
   function editSheet(r, { fresh = false } = {}) {
     const body = document.createElement("form");
     body.innerHTML = `
@@ -4888,6 +4929,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
     body.kind.value = r.kind;
+    const waiting = unsaved()[r.id];
+    for (const [k, v] of Object.entries(waiting || {})) if (body[k]) body[k].value = v;
     body.onsubmit = (e) => e.preventDefault();
     const s = openSheet({ title: fresh ? "Nieuw recept" : "Bewerk", left: "Klaar", body, focus: fresh, onClose: () => flush() });
     if (fresh) oneByOne(body, s);
@@ -4916,13 +4959,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         Object.assign(r, u);
         replaceRecipe(r);
         memory.delete(r.id);
+        keepUnsaved(r.id);
         s.saved.textContent = "Bewaard \u2713";
       } catch (ex) {
+        keepUnsaved(r.id, Object.fromEntries(new FormData(body)));
         s.saved.textContent = "Niet bewaard";
         toast(ex.message);
       }
     };
-    const untouched = () => fresh && isBlank(r);
+    const untouched = () => fresh && isBlank(r) && !unsaved()[r.id];
     const away = () => {
       if (document.hidden && pending) {
         clearTimeout(timer);
@@ -4930,12 +4975,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
     document.addEventListener("visibilitychange", away);
+    const again = () => {
+      if (unsaved()[r.id]) save2();
+    };
+    addEventListener("online", again);
     if (fresh) keepNew(r.id);
     const flush = () => {
       keepNew("");
+      removeEventListener("online", again);
       document.removeEventListener("visibilitychange", away);
       clearTimeout(timer);
       (pending ? save2() : busy).then(async () => {
+        if (unsaved()[r.id]) toast("Niet bewaard, je tekst staat klaar", { action: "Open", run: () => editSheet(r, { fresh }) });
         if (untouched()) {
           try {
             await api(`/api/recipes/${r.id}`, { method: "DELETE" });
@@ -4954,6 +5005,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       clearTimeout(timer);
       timer = setTimeout(save2, 700);
     });
+    if (waiting) save2();
   }
 
   // public/js/views/list.js

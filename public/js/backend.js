@@ -67,6 +67,13 @@ const writeError = (e) => {
   return Object.assign(fail("Bewaren lukte niet. Probeer het zo nog eens.", 503), { code: e?.code });
 };
 const write = async (fn) => { try { return await fn(); } catch (e) { throw writeError(e); } };
+/** Change what is on screen at once, then store it; storing failed: as it was, so trying again never counts double. */
+async function change(map, id, value, resign, fn) {
+  const old = map.get(id), put = (v) => { v ? map.set(id, v) : map.delete(id); resign(); };
+  put(value);
+  try { await write(fn); } catch (e) { put(old); throw e; }
+}
+const resignRecipes = () => { sigRecipes = JSON.stringify(listRecipes().map(docOf)); }, resignShop = () => { sigShopping = shopSig(); };
 
 // ---------- recipes ----------
 // Keep only what the app understands, so nothing odd is ever stored.
@@ -117,8 +124,7 @@ const needRecipe = (id) => { const r = recipes.get(String(id)); if (!r) throw fa
 async function saveRecipe(id, doc) {
   const old = recipes.get(id);
   const r = toRecipe(id, doc);
-  recipes.set(id, r); sigRecipes = JSON.stringify(listRecipes().map(docOf));
-  await write(() => store.set("recipes", id, docOf(r)));
+  await change(recipes, id, r, resignRecipes, () => store.set("recipes", id, docOf(r)));
   // The recipe is on the shopping list and its ingredients or servings changed: the list follows.
   if (old && r.list && (JSON.stringify(old.ingredients) !== JSON.stringify(r.ingredients) || old.servings !== r.servings)) await syncList(r);
   return r;
@@ -165,7 +171,7 @@ const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at
 const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
-async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
+async function putItem(item) { await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item))); }
 /** Put rows back exactly as they were (undo): same dish, same tick. */
 async function restoreItems(items) { for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s }); } }
 /** Taken off by hand: also off when the number of people changes. Put back: on again. */
@@ -191,12 +197,12 @@ async function sendTicks() {
 addEventListener("online", sendTicks);
 async function tickItem(u) {
   try { await putItem(u); delete ticks[u.id]; saveTicks(); }
-  catch (e) { if (e.code !== "offline" && navigator.onLine) throw e; ticks[u.id] = u.checked; saveTicks(); tickTimer ??= setTimeout(sendTicks, 5000); }
+  catch (e) { if (e.code !== "offline" && navigator.onLine) throw e; shopping.set(u.id, u); resignShop(); ticks[u.id] = u.checked; saveTicks(); tickTimer ??= setTimeout(sendTicks, 5000); }
 }
 
 /** Nothing left to see: what was tidied away is forgotten too. */
 async function forgetGone() { if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id); }
-async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
+async function dropItem(id) { await change(shopping, id, null, resignShop, () => store.del("shopping", id)); }
 
 async function addShopping(items, source, replace = false, recipe = "") {
   let count = 0;
@@ -429,8 +435,8 @@ export async function api(path, opts = {}) {
     if (method === "GET") return r;
     if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...(body.keep ? { prev: versionOf(r) } : {}), updated_at: sqlNow() });
     if (method === "DELETE") {
-      recipes.delete(r.id); photos.delete(r.id); sigRecipes = JSON.stringify(listRecipes().map(docOf));
-      await write(() => store.del("recipes", r.id));
+      await change(recipes, r.id, null, resignRecipes, () => store.del("recipes", r.id));
+      photos.delete(r.id);
       if (r.thumb) store.del("photos", r.id).catch(() => {});
       for (const l of r.log) if (l.photo) store.del("logphotos", l.id).catch(() => {});
       return { ok: true };
