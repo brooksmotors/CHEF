@@ -182,7 +182,11 @@ function shareRecipe(r) {
 // ---------- to the shopping list: leave out what you already have ----------
 /** Another dish (or something typed) is already on the list: choose to add this one or start over. */
 const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
-const listButtons = (r, label, disabled = false) => othersOnList(r)
+/** Part of this dish is in the basket: only you know if this is the same shop or the next one. */
+const inBasket = (r) => { const mine = state.shopping.filter((x) => x.recipe === r.id); return !mine.some((x) => x.checked) ? "" : mine.some((x) => !x.checked) ? "part" : "all"; };
+const listButtons = (r, label, disabled = false) => inBasket(r)
+  ? `${inBasket(r) === "part" ? `<button class="btn btn-primary wide" data-to="rest" ${disabled ? "disabled" : ""}>${icon("cart")}Alleen wat nog mist</button>` : ""}<button class="btn ${inBasket(r) === "part" ? "btn-accent" : "btn-primary"} wide" data-to="again" ${disabled ? "disabled" : ""}>${icon("again")}Vraag alles opnieuw</button>`
+  : othersOnList(r)
   ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
   : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
 /** The list as it was before it was replaced. */
@@ -196,11 +200,11 @@ async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
   const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
-  const again = state.shopping.some((x) => x.recipe === r.id && x.checked); // something of it is in the basket: asked whole, and that can be taken back
+  const again = btn.dataset.to === "again"; // asked whole, and that can be taken back
   const before = r.list?.servings;
   const was = got || again || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;
   try {
-    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || (again && !got) || (!got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
     return { ...res, was, before, again };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
@@ -214,7 +218,7 @@ export function shopSheet(r, onDone, save) {
   let s;
   const draw = () => {
     const n = r.ingredients.length - skip.size, f = people / (r.servings || 1);
-    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink aan wat je al hebt.</p>
+    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">${{ part: "Een deel ligt al in het mandje.", all: "Dit ligt al in het mandje." }[inBasket(r)] || "Vink aan wat je al hebt."}</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;

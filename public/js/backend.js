@@ -608,8 +608,8 @@ export async function api(path, opts = {}) {
     const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
     // Only the servings changed on a recipe that is on the list: remember and follow, do not start a new list.
     const there = onList().some((s) => s.recipe === r.id);
-    // Something of this dish is in the basket and you ask for it again: that was the last time, so it is asked whole.
-    const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
+    // `again`: what lies in the basket was for last time, so the dish is asked whole.
+    const old = body.add && body.again ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
     if (again) for (const s of old) await takeOff(s);
     const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || (body.add && !again && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
     if (body.sync) { if (there) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
