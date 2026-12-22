@@ -2714,7 +2714,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       updated_at: d.updated_at || "",
       prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
-      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0 } : null,
+      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
@@ -2766,9 +2766,13 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
+    for (const id of new Set(items.map((s) => s?.recipe).filter(Boolean))) {
+      const r = recipes.get(id);
+      if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } });
+    }
     for (const s of items) if (s?.id && s.name) {
       await skipOnList(s, false);
-      await putItem({ ...s });
+      await putItem({ ...s, off: false });
     }
   }
   async function skipOnList(s, off) {
@@ -2806,7 +2810,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   }
   async function forgetGone() {
-    if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id);
+    const empty = !shoppingList().length;
+    for (const s of [...shopping.values()]) if (s.off ? Date.now() - s.at > 864e5 : empty) await dropItem(s.id);
   }
   async function dropItem(id) {
     await change(shopping, id, null, resignShop, () => store.del("shopping", id));
@@ -2822,14 +2827,14 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   }
   async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
-    if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
+    if (replace) for (const s of onList()) await takeOff(s);
     for (const it of items) {
       const name = String(it?.name || "").trim().slice(0, 200);
       if (!name) continue;
       count++;
       const amount = String(it.amount || "").trim().slice(0, 60);
       const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
-      const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase());
+      const have = onList().find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase());
       if (!recipe && !replace) {
         const text = `${name}|${amount}`;
         if (lost?.text !== text) lost = { text, row: have ? { ...have, amount: mergeAmounts(have.amount, amount) } : { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
@@ -2861,8 +2866,12 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   }
   async function followRecipe(r) {
-    const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
+    const mine = onList().filter((s) => s.recipe === r.id);
     if (!mine.length) return;
+    if (r.list.off) {
+      for (const s of mine) await takeOff(s);
+      return void emit("shopping");
+    }
     const got = /* @__PURE__ */ new Map();
     for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
     const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
@@ -3261,8 +3270,9 @@ ${fullRecipe(r)}`,
       return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
     }
     if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
-      const was = [...shopping.values()].filter((s) => s.recipe === x[1]);
-      for (const s of was) await dropItem(s.id);
+      const was = onList().filter((s) => s.recipe === x[1]), r = recipes.get(x[1]);
+      if (r?.list) await saveRecipe(r.id, { ...docOf(r), list: { ...r.list, off: true, at: Date.now() } });
+      for (const s of was) await takeOff(s);
       return { was, list: shoppingList() };
     }
     if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
@@ -3270,14 +3280,14 @@ ${fullRecipe(r)}`,
       const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
-      const onList = [...shopping.values()].some((s) => s.recipe === r.id);
+      const there = onList().some((s) => s.recipe === r.id);
       const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now() } });
       if (body.sync) {
-        if (onList) await syncList(u);
+        if (there) await syncList(u);
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
       }
       if (body.add) {
-        for (const s of [...shopping.values()]) if (s.recipe === u.id && s.gone) await dropItem(s.id);
+        for (const s of onList()) if (s.recipe === u.id && s.gone) await dropItem(s.id);
         const rows2 = () => shoppingList().filter((s) => s.recipe === u.id);
         if (rows2().length) {
           await syncList(u);
@@ -3297,8 +3307,8 @@ ${fullRecipe(r)}`,
       return shoppingList();
     }
     if (p === "/api/shopping" && method === "DELETE") {
-      for (const s of [...shopping.values()]) {
-        if (query === "all=1" || s.checked && !s.recipe) await dropItem(s.id);
+      for (const s of onList()) {
+        if (query === "all=1" || s.checked && !s.recipe) await takeOff(s);
         else if (s.checked && !s.gone) await putItem({ ...s, gone: true });
       }
       await forgetGone();
@@ -3309,7 +3319,7 @@ ${fullRecipe(r)}`,
       if (method === "DELETE") {
         if (s) {
           await skipOnList(s, true);
-          await dropItem(s.id);
+          await takeOff(s);
         }
         await forgetGone();
         return { ok: true };
@@ -3393,7 +3403,7 @@ ${fullRecipe(r)}`,
       });
       store.watch("shopping", (rows2) => {
         shopping.clear();
-        for (const d of rows2) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
+        for (const d of rows2) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0 });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -3484,7 +3494,7 @@ ${fullRecipe(r)}`,
     }).catch(() => {
     });
   }
-  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
+  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, onList, takeOff, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
   var init_backend = __esm({
     "public/js/backend.js"() {
       init_logo();
@@ -3565,7 +3575,11 @@ ${fullRecipe(r)}`,
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
       shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "at"];
+      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at"];
+      onList = () => [...shopping.values()].filter((s) => !s.off);
+      takeOff = async (s) => {
+        if (!s.off) await putItem({ ...s, off: true, gone: true });
+      };
       shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
       TICKS = "rb_ticks";
@@ -3598,7 +3612,7 @@ ${fullRecipe(r)}`,
         }
       });
       addEventListener("chef-crossed", async () => {
-        for (const id of new Set([...shopping.values()].map((s) => s.recipe))) {
+        for (const id of new Set(onList().map((s) => s.recipe))) {
           const r = recipes.get(id);
           if (r?.list) await syncList(r).catch(() => {
           });
@@ -7038,6 +7052,11 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
         out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
       } else out[k] = m;
+    }
+    if (mine.off || now.off) {
+      const last = later ? now : mine;
+      out.off = !!last.off;
+      out.gone = !!last.gone;
     }
     if (out.recipe && !out.own && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
     if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));

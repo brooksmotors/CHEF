@@ -23,6 +23,8 @@ export function mergeLate(base, mine, now) {
       out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => (my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x))];
     } else out[k] = m;
   }
+  // One of you took it off, the other changed it: whoever did so last is right.
+  if (mine.off || now.off) { const last = later ? now : mine; out.off = !!last.off; out.gone = !!last.gone; }
   // What lies in the basket keeps the amount it was ticked with, whoever asked for more meanwhile. More is asked in a row of its own.
   if (out.recipe && !out.own && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
   // You both rewrote the same part of a recipe: yours shows, theirs is the previous version, one tap away.

@@ -80,3 +80,9 @@ test("also with a good line: a tick that just arrived is not overwritten, and th
   await o.set("shopping", "a", { ...row, amount: "750 g", at: 6 }); await o.flush();
   assert.equal(w.db.shopping.a.checked, true); assert.equal(w.db.shopping.a.amount, "600 g"); assert.equal(heard, 1);
 });
+test("one takes it off, the other changes it: the last one is right, in both directions", () => {
+  const off = (at) => ({ ...row, off: true, gone: true, at }), more = (at) => ({ ...row, amount: "700 g", at });
+  for (const [mine, now, gone] of [[more(9), off(5), false], [more(5), off(9), true], [off(9), more(5), true], [off(5), more(9), false]]) {
+    const out = mergeLate(row, mine, now); assert.equal(!!out.off, gone); assert.equal(!!out.gone, gone); if (!gone) assert.equal(out.amount, "700 g");
+  }
+});
