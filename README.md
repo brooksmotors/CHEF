@@ -1,25 +1,25 @@
 # Ons receptenboek
 
-Privé receptenboek voor Renk en Imme: eten en drankjes, eigen creaties en gerechten van reizen.
+Chef is een receptenboek met een AI-chef. Eten en drankjes, eigen creaties en gerechten van reizen.
 
-- **Recepten**: plak een recept of een link, spreek het in of maak een foto van een kookboek. De AI zet het netjes in het boek. Zelf invullen kan ook (alles bewaart vanzelf). Zoeken op naam, land of ingrediënt, filteren op eten, drinken, favorieten en plek.
-- **Link plakken**: de app leest het recept van de pagina (schema.org JSON-LD) en neemt de foto mee. Werkt ook zonder AI-sleutel.
-- **Kookmodus**: één stap per scherm, groot leesbaar, vegen of tikken. Het scherm blijft aan. Tijden in een stap ("bak 8 minuten") worden timers.
-- **Kooklog**: na het koken sterren en een notitie voor de volgende keer. Het recept toont hoe vaak en wanneer het gemaakt is.
-- **Boodschappen**: recept op de lijst (omgerekend naar het aantal personen, zonder wat je al in huis hebt), per gangpad, dubbele dingen opgeteld. Afvinken, vegen om weg te halen, delen. De andere telefoon ziet wijzigingen direct.
-- **Chef**: "Ik wil vanavond X maken" geeft de bereiding plus knoppen voor boodschappen en bewaren. Het antwoord verschijnt terwijl het geschreven wordt. Kent jullie eigen recepten en de notitie "Over ons" (allergieën, voorkeuren). Een foto meesturen kan (koelkast, menukaart).
-- **Foto's**: elke upload wordt in de browser verkleind, op de server rechtgezet, als WebP opgeslagen (max 1600 px) plus een thumbnail.
-- **Offline**: recepten, foto's en de boodschappenlijst blijven leesbaar zonder verbinding. Wijzigen kan alleen online.
+- **Klaar voor je**: bovenaan staat wat je nu kunt doen: een idee voor vanavond uit je eigen boek, boodschappen die nog open staan, of een gerecht waar je alles voor in huis hebt.
+- **Recepten**: plak een recept of een link, spreek het in of maak een foto van een kookboek. De AI zet het netjes in het boek. Zoeken op naam, land of ingrediënt.
+- **Recept aanpassen**: zeg in gewone taal wat er anders moet, en bewaar het als nieuw recept of pas het bestaande aan (met "Zet terug").
+- **Kookmodus**: één stap per scherm met de hoeveelheden die je in die stap nodig hebt. Het scherm blijft aan. Tijden in een stap worden timers, die blijven gaan tot je ze stopt.
+- **Boodschappen**: recept op de lijst, omgerekend naar het aantal personen, per gangpad, dubbele dingen opgeteld. Alles is terug te zetten.
+- **Chef**: praat of typ. Kent jullie eigen recepten en de notitie "Over ons" (allergieën, voorkeuren).
+- **Zonder verbinding**: recepten en lijst blijven leesbaar, ook als je de app opnieuw opent. Afvinken kan gewoon door en wordt later verstuurd.
 
-Stack: Node 22, Express, SQLite (better-sqlite3), sharp, Anthropic SDK. Geen build-stap, geen framework.
+De app draait op twee manieren uit dezelfde code: als website op Railway (`web/`) en als Claude-artifact (`dist/receptenboek.html`). Node 22, gewone HTML, CSS en JavaScript, esbuild als enige bouwstap.
 
 ```
-server.js            routes
-lib/                 db, login, foto's, AI-chef, import van links, live updates
-public/app.js        router, login, live updates
-public/js/           core (helpers), ui (sheets, menu's), motion (veren en gebaren), timers
+server/              website-server: login, opslag (Postgres of bestanden), AI, feedback
+public/app.js        router
+public/js/           core, shell (kader en navigatie), ui (vensters, menu's), backend (gegevens), timers
 public/js/views/     recepten, recept, kookmodus, chef, boodschappen
-public/sw.js         offline
+public/app.css       alleen wat Chef eigen is; de rest komt uit brooks/
+brooks/              gedeelde Brooks-bouwblokken uit ai-rules, nooit met de hand bewerken
+scripts/             bouwen en de controles (check-*.mjs)
 test/                node --test
 ```
 
@@ -27,29 +27,25 @@ test/                node --test
 
 ```bash
 npm install
-ACCOUNTS="Renk|renk@voorbeeld.nl|test;Imme|imme@voorbeeld.nl|test" AI_MOCK=1 npm run dev
+npm run build && npm run build:artifact
+env -u DATABASE_URL npm start
 npm test
 ```
 
-`AI_MOCK=1` geeft voorbeeldantwoorden zonder API-sleutel.
-
 ## Railway
 
-1. New service → GitHub repo → deze repo.
-2. Add volume, mount path `/data`.
-3. Variables:
+`railway.json` start de server. Variabelen:
 
 | Variabele | Waarde |
 |---|---|
-| `DATA_DIR` | `/data` |
-| `ACCOUNTS` | `Renk|email|wachtwoord;Imme|email|wachtwoord` |
-| `SESSION_SECRET` | lange willekeurige tekst (bijv. `openssl rand -hex 32`) |
+| `DATABASE_URL` | Postgres; zonder deze gebruikt Chef bestanden in `DATA_DIR` |
+| `CHEF_SECRET` | lange willekeurige tekst voor de login |
+| `GOOGLE_CLIENT_ID` | inloggen met Google |
+| `OWNER_EMAILS` | wie `/admin` mag openen |
 | `ANTHROPIC_API_KEY` | sleutel voor de AI-chef |
-| `NODE_ENV` | `production` |
-| `CLAUDE_MODEL` | optioneel, standaard `claude-opus-5-5` |
+| `CHEF_DAILY_LIMIT`, `CHEF_MONTHLY_LIMIT` | optioneel, hoeveel AI-vragen per persoon |
+| `GITHUB_FEEDBACK_TOKEN`, `GITHUB_FEEDBACK_REPO` | optioneel, feedback uit de app wordt een GitHub-issue |
 
-4. Settings → Networking → Generate domain (of eigen domein).
+Foto's bij feedback gaan alleen naar GitHub als die repo privé is; anders staan ze in `/admin`.
 
-Iemand uit `ACCOUNTS` halen sluit die persoon direct buiten.
-
-Op de iPhone: open de site in Safari, Deel → Zet op beginscherm. Dan opent hij als app.
+Op de iPhone: open de site in Safari, Deel, Zet op beginscherm. Dan opent hij als app.

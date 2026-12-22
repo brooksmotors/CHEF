@@ -14,6 +14,13 @@ export const fmtNum = (n) => {
   return String(r).replace(".", ",");
 };
 
+// One stengel, two stengels: the word follows the number. Units without a pair (g, el, blik) stay as they are.
+const PAIRS = { teen: "tenen", teentje: "teentjes", stengel: "stengels", takje: "takjes", plak: "plakken", plakje: "plakjes", sneetje: "sneetjes", blaadje: "blaadjes", druppel: "druppels", eetlepel: "eetlepels", theelepel: "theelepels", blokje: "blokjes", stronk: "stronken", krop: "kroppen", bol: "bollen", schijfje: "schijfjes", snufje: "snufjes", scheutje: "scheutjes", handje: "handjes" };
+const ONE = Object.fromEntries(Object.entries(PAIRS).map(([one, many]) => [many, one]));
+export const unitOne = (u) => ONE[u] || u;
+/** The one way an amount is written, in a recipe and on the list: "½", "1 stengel", "2 tenen", "400 g". */
+export const amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
+
 const UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
 const lineRe = new RegExp(`^([\\d.,/\\s½¼¾⅓⅔]*[\\d½¼¾⅓⅔])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
 
@@ -77,3 +84,15 @@ export const fmtClock = (s) => {
   const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
 };
+
+// ---------- which ingredients does this step use? ----------
+const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
+const words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
+const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
+// "citroen" is in "citroensap", "olie" in "olijfolie"; short words (ui, ei) only match themselves.
+const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
+/** The ingredients named in a step, so cook mode can show their amounts right there. */
+export function ingredientsIn(step, ingredients) {
+  const said = words(step).map(stem);
+  return ingredients.filter((i) => words(i.name).map(stem).some((n) => said.some((w) => same(w, n))));
+}

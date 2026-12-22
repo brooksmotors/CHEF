@@ -153,13 +153,13 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
 });
 
 // A pretend GitHub: remembers the issues it was asked to make.
-async function fakeGithub({ push = true } = {}) {
+async function fakeGithub({ push = true, hidden = true } = {}) {
   const seen = [], issues = [];
   const srv = http.createServer(async (req, res) => {
     let body = ""; for await (const c of req) body += c;
     const b = body ? JSON.parse(body) : {}; seen.push({ m: req.method, u: req.url, b, auth: req.headers.authorization });
     const out = (code, o) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
-    if (req.url === "/repos/test/Chef" && req.method === "GET") return out(200, { permissions: { push }, has_issues: true, default_branch: "main" });
+    if (req.url === "/repos/test/Chef" && req.method === "GET") return out(200, { private: hidden, permissions: { push }, has_issues: true, default_branch: "main" });
     if (req.url.startsWith("/repos/test/Chef/git/ref/heads/feedback-shots")) return out(200, {});
     if (req.url.startsWith("/repos/test/Chef/contents/")) return out(201, {});
     if (req.url === "/repos/test/Chef/issues" && req.method === "POST") { const n = issues.length + 1; issues.push({ number: n, title: b.title, state: "open", labels: b.labels.map((name) => ({ name })), html_url: "x", body: b.body, created_at: new Date().toISOString() }); return out(201, { number: n }); }
@@ -188,6 +188,19 @@ test("feedback becomes a GitHub issue, status follows it, admin sees the check a
   assert.equal((await (await s.call(cookie, "/api/admin", { op: "feedback" })).json()).items[0].build, true);
   assert.equal((await (await fetch(`${s.base}/api/feedback/mine`, { headers: { cookie } })).json()).items[0].status, "opgepakt");
   assert.equal((await s.call(cookie, "/api/feedback", { body: "", shot: "data:image/png;base64,AAAA" })).status, 400);
+  s.close(); gh.close();
+});
+
+test("a public repo never gets the picture or the name, the owner sees the picture in /admin", async () => {
+  const gh = await fakeGithub({ hidden: false });
+  const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const cookie = await s.login("Brooks");
+  const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
+  assert.equal((await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot })).status, 200);
+  assert.ok(!gh.seen.some((x) => x.u.includes("/contents/")));
+  assert.ok(!JSON.stringify(gh.seen.find((x) => x.m === "POST" && x.u.endsWith("/issues")).b).includes("Brooks"));
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "feedback" })).json()).items[0].shot, true);
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "shot", number: 1 })).json()).shot, shot);
   s.close(); gh.close();
 });
 

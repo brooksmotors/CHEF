@@ -21,9 +21,18 @@ async function post(path, body) {
   return res.json();
 }
 
+// ---------- reading without a connection ----------
+// The last recipes and shopping list stay on this device, so the app opens in a cellar or a supermarket too.
+// Gone as soon as someone logs out.
+const DATA = "chef-data", at = (name) => `/kept/${encodeURIComponent(name)}`;
+const keep = async (name, data) => { try { await (await caches.open(DATA)).put(at(name), new Response(JSON.stringify(data))); } catch { /* private mode: online only */ } };
+const kept = async (name) => { try { return (await (await (await caches.open(DATA)).match(at(name)))?.json()) ?? null; } catch { return null; } };
+const forget = async () => { try { await caches.delete(DATA); } catch { /* nothing kept */ } };
+
 // ---------- the shared database ----------
 function database() {
   const call = (b) => post("/api/db", b);
+  const snap = (docs, fromCache) => ({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })), metadata: { fromCache } });
   return {
     collection: (coll) => ({
       doc(id) {
@@ -42,9 +51,11 @@ function database() {
             const { rev: now } = await call({ op: "rev", coll });
             if (now !== rev || first) {
               const l = await call({ op: "list", coll }); rev = l.rev; first = false;
-              cb({ docs: l.docs.map((d) => ({ id: d.id, data: () => d.data })), metadata: { fromCache: false } });
+              cb(snap(l.docs, false)); keep(coll, l.docs);
             }
-          } catch (e) { if (first && onError) { first = false; onError(e); } }
+          } catch (e) {
+            if (first) { first = false; const docs = e.code === "offline" ? await kept(coll) : null; if (docs) cb(snap(docs, true)); else onError?.(e); }
+          }
           if (!stopped) timer = setTimeout(tick, document.hidden ? 20_000 : 4_000);
         };
         tick();
@@ -144,14 +155,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&
 function loginScreen(auth) {
   return new Promise((done) => {
     const app = document.getElementById("app");
-    app.innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Chef</h2>
-      <p>Jullie eigen receptenboek met een chef die meedenkt.</p>
-      ${auth.mode === "google" ? `<div id="g" style="display:flex;justify-content:center;margin-top:20px"></div>` : auth.mode === "code" ? `
-      <form id="f" style="margin-top:18px;text-align:left;max-width:320px;margin-inline:auto">
-        <label class="fieldrow"><span>Je naam</span><input class="field" name="name" autocomplete="given-name" required></label>
-        <label class="fieldrow"><span>Toegangscode</span><input class="field" name="code" type="password" autocomplete="current-password" required></label>
-        <button class="btn btn-primary block">Naar binnen</button></form>` : `<p>Inloggen staat nog niet aan op deze server.</p>`}
-      <div class="error" id="err" aria-live="assertive"></div></div></div>`;
+    app.innerHTML = `<div class="gate"><div class="empty-state"><img class="gate-logo" alt="" src="${LOGO_URL}"><h1 class="empty-title">Chef</h1>
+      <p class="empty-line">Jullie eigen receptenboek met een chef die meedenkt.</p>
+      ${auth.mode === "google" ? `<div id="g" class="empty-action"></div>` : auth.mode === "code" ? `
+      <form id="f" class="gate-form empty-action">
+        <label class="labelled"><span>Je naam</span><input class="field" name="name" autocomplete="given-name" required></label>
+        <label class="labelled"><span>Toegangscode</span><input class="field" name="code" type="password" autocomplete="current-password" required></label>
+        <button class="btn btn-primary wide">Naar binnen</button></form>` : `<p class="empty-line">Inloggen staat nog niet aan op deze server.</p>`}
+      <p class="form-error" id="err" role="alert"></p></div></div>`;
     const err = document.getElementById("err");
     const submit = async (path, body) => { err.textContent = ""; try { await post(path, body); done(); } catch (e) { err.textContent = e.message; } };
     document.getElementById("f")?.addEventListener("submit", (e) => { e.preventDefault(); const f = new FormData(e.target); submit("/api/login", { name: f.get("name"), code: f.get("code") }); });
@@ -170,11 +181,13 @@ export async function installClaude() {
   for (;;) { // no connection: say so and try again instead of showing a blank page
     try { me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); break; }
     catch {
-      document.getElementById("app").innerHTML = `<div class="login"><div class="empty boot"><img class="logo" alt="" src="${LOGO_URL}" width="84" height="84"><h2>Geen verbinding</h2><p>Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary" id="retry">Opnieuw proberen</button></div></div>`;
+      me = await kept("me"); if (me) break; // opened here before: show what there was
+      document.getElementById("app").innerHTML = `<div class="gate"><div class="empty-state"><img class="gate-logo" alt="" src="${LOGO_URL}"><h1 class="empty-title">Geen verbinding</h1><p class="empty-line">Chef heeft internet nodig om jullie recepten op te halen.</p><button class="btn btn-primary empty-action" id="retry">Probeer opnieuw</button></div></div>`;
       await new Promise((ok) => { const go = () => { removeEventListener("online", go); ok(); }; addEventListener("online", go); document.getElementById("retry").onclick = go; });
     }
   }
-  if (!me.user) { await loginScreen(me.auth); me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); }
+  if (!me.user) { await forget(); await loginScreen(me.auth); me = await (await fetch("/api/me", { credentials: "same-origin" })).json(); }
+  keep("me", me);
   const dict = dictation(), db = database(), sample = chef();
   const spaces = {
     db: () => db,
@@ -190,7 +203,7 @@ export async function installClaude() {
     /** Opens a link on the server and returns { url, title, text }; the chef turns it into a recipe. */
     readUrl: (u) => post("/api/page", { url: u }),
     get installPrompt() { return deferredInstall ? async () => { const d = deferredInstall; deferredInstall = null; await d.prompt(); } : null; },
-    logout: async () => { await post("/api/logout", {}); location.reload(); },
-    remove: async () => { await post("/api/account/delete", {}); location.reload(); },
+    logout: async () => { await post("/api/logout", {}); await forget(); location.reload(); },
+    remove: async () => { await post("/api/account/delete", {}); await forget(); location.reload(); },
   };
 }

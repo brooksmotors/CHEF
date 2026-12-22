@@ -8,7 +8,6 @@ const html = `<title>Chef</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <style>
 ${css}
-.empty.boot .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 20px; box-shadow: var(--shadow-float); }
 </style>
 <div id="app"></div>
 <div id="timer-root"></div>

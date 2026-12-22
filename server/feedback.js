@@ -1,4 +1,5 @@
-// Feedback uit de app wordt een GitHub-issue (label `feedback`, screenshot op de branch `feedback-shots`).
+// Feedback uit de app wordt een GitHub-issue (label `feedback`). De foto van het scherm gaat alleen naar een PRIVE-repo (branch `feedback-shots`);
+// is de repo openbaar, dan blijven foto en naam binnen Chef (te zien in /admin), want op het scherm staan recepten en namen van mensen.
 // Geen database en geen betaalde dienst: alleen een GitHub-token in Railway (GITHUB_FEEDBACK_TOKEN, fine-grained: Issues + Contents lezen/schrijven).
 // Fouten hier mogen de app nooit stuk maken, en de status ("Werkt" of de fout) staat zichtbaar in /admin.
 import { StoreError } from "./store.js";
@@ -72,12 +73,15 @@ export function makeFeedback(env, store) {
     const since = Date.now() - 86400000;
     if (mine.filter((d) => d.data.at > since).length >= PER_DAY) throw new StoreError("Je hebt vandaag al veel feedback gestuurd. Morgen kan het weer.", 429);
     const id = Date.now().toString(36);
-    const file = shot ? await uploadShot(id, shot).catch(() => null) : null;
+    const hidden = (await gh("GET", "").catch(() => ({ json: {} }))).json.private === true; // onbekend telt als openbaar
+    const file = shot && hidden ? await uploadShot(id, shot).catch(() => null) : null;
     const page = String(b.page || "").slice(0, 300), section = String(b.section || "").slice(0, 60);
-    const text = [body || "(alleen omcirkeld)", "", "---", `Feedback ${id} · van ${user.name || "onbekend"}`, page && `Pagina: \`${page}\``, section && `Onderdeel: ${section}`,
-      file ? `Screenshot: [${file}](https://github.com/${repo()}/blob/${SHOT_BRANCH}/${file}?raw=true) (branch \`${SHOT_BRANCH}\`)` : shot ? "Screenshot: kon niet worden geüpload." : ""].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
+    const text = [body || "(alleen omcirkeld)", "", "---", `Feedback ${id}${hidden ? ` · van ${user.name || "onbekend"}` : ""}`, page && `Pagina: \`${page}\``, section && `Onderdeel: ${section}`,
+      file ? `Screenshot: [${file}](https://github.com/${repo()}/blob/${SHOT_BRANCH}/${file}?raw=true) (branch \`${SHOT_BRANCH}\`)` : shot ? "Foto van het scherm: staat in Chef onder /admin." : ""].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n");
     const r = await gh("POST", "/issues", { title: "[Feedback] " + (body.replace(/\s+/g, " ").slice(0, 70) || "omcirkeld op scherm"), body: text, labels: ["feedback"] });
     if (r.status !== 201) throw new StoreError("Versturen lukte niet. Probeer het zo nog eens.", 502);
+    // Lukt bewaren niet (foto te groot), dan is de feedback zelf al wel verstuurd.
+    if (shot && !file) await Promise.resolve().then(() => store.set("feedback", "shots", String(r.json.number), { user: user.id, shot: b.shot })).catch((e) => { last.error = { at: new Date().toISOString(), status: e.status || 0, what: "foto bewaren", message: String(e.message).slice(0, 160) }; });
     await store.set(user.id, "feedback", id, { issue: r.json.number, body: body || "(alleen omcirkeld)", at: Date.now() });
     return { ok: true, id };
   }
@@ -104,7 +108,8 @@ export function makeFeedback(env, store) {
   /** Voor /admin: status van de koppeling + alle feedback. */
   async function overview() {
     const github = { ...(await check(true)), repo: repo(), lastOk: last.ok, lastError: last.error };
-    const items = (await issues(true)).map((i) => ({ number: i.number, title: i.title, status: statusOf(i), build: i.labels.includes("bouwen"), created_at: i.created_at, url: i.url }));
+    const shots = new Set((await store.list("feedback", "shots")).docs.map((d) => d.id));
+    const items = (await issues(true)).map((i) => ({ shot: shots.has(String(i.number)), number: i.number, title: i.title, status: statusOf(i), build: i.labels.includes("bouwen"), created_at: i.created_at, url: i.url }));
     return { github, items };
   }
 
@@ -119,5 +124,12 @@ export function makeFeedback(env, store) {
     cache = null; return { ok: true };
   }
 
-  return { enabled, check, create, mine, overview, build };
+  /** Eén foto, alleen voor /admin. */
+  const shotOf = async (number) => ({ shot: (await store.get("feedback", "shots", String(Number(number) || 0)))?.shot || null });
+  /** Account weg: de foto's van die persoon ook. */
+  async function forget(userId) {
+    for (const d of (await store.list("feedback", "shots")).docs) if (d.data.user === userId) await store.del("feedback", "shots", d.id);
+  }
+
+  return { enabled, check, create, mine, overview, build, shotOf, forget };
 }

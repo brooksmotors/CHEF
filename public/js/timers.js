@@ -4,7 +4,7 @@ import { $, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock } from "./ingredients.js";
 import { notify, askNotify } from "./backend.js";
 
-const KEY = "rb_timers";
+const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000;
 let timers = [];
 try { timers = JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 60_000); } catch { timers = []; }
 const listeners = new Set();
@@ -27,8 +27,15 @@ export function stopTimer(key, redraw = true) {
 // A short three-note chime, made on the spot (no audio file needed).
 let audio;
 function unlockSound() { try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); audio.resume?.(); } catch { /* no sound */ } }
-function chime() {
+// A phone on silent mutes web sounds, and a locked screen pauses them. A kitchen timer must be heard:
+// ring as "playback" (Safari 16.4+) and wake the sound up first. After the ring the setting goes back, so music is left alone.
+const session = (type) => { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch { /* older browser */ } };
+let quietAgain;
+async function chime() {
+  if (!audio) unlockSound(); // the app was reloaded while the timer ran
   if (!audio) return;
+  session("playback"); clearTimeout(quietAgain); quietAgain = setTimeout(() => session("auto"), 1600);
+  if (audio.state !== "running") { try { await audio.resume(); } catch { return; } }
   [880, 1108, 1318].forEach((f, i) => {
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.22;
     o.frequency.value = f; o.type = "sine";
@@ -39,9 +46,13 @@ function chime() {
 
 function tick() {
   const now = Date.now();
+  // Keeps ringing until someone stops it, for a minute at most.
+  if (timers.some((t) => t.rang && now - t.end < RING_MS && now - (t.last || 0) >= RING_EVERY)) {
+    timers.forEach((t) => { if (t.rang) t.last = now; }); chime(); haptic([200, 100, 200]);
+  }
   for (const t of timers) {
     if (!t.rang && t.end <= now) {
-      t.rang = true; save(); chime(); haptic([200, 100, 200, 100, 400]);
+      t.rang = true; t.last = now; save(); chime(); haptic([200, 100, 200, 100, 400]);
       notify(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`);
       toast(`Timer klaar: ${t.title ? t.title + ", " : ""}${t.label}`, { action: "Oké", run: () => stopTimer(t.key) });
     }
@@ -67,7 +78,7 @@ function draw() {
     const left = (t.end - now) / 1000, done = left <= 0;
     return `<div class="timer-pill ${done ? "done" : ""}" role="timer" aria-label="Timer ${esc(t.label)}">
       ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
-      <button data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
+      <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
   root.querySelectorAll("button").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
 }

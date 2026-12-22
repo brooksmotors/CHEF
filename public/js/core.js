@@ -1,5 +1,6 @@
 // Small shared toolkit: DOM helpers, state, API calls, icons, toast.
 import "../../brooks/brooks-icons.js"; // zet globalThis.brooksIcon + BROOKS_ICONS
+import "../../brooks/brooks-ui.js"; // zet brooksSheet, brooksConfirm, brooksProgress, brooksCopy
 export const $ = (sel, el = document) => el.querySelector(sel);
 export const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 export const app = $("#app");
@@ -48,10 +49,11 @@ const I = {
   cookie: '<path d="M20.5 12.6A8.5 8.5 0 1 1 11.4 3.5a3.4 3.4 0 0 0 4.2 4.1 3.4 3.4 0 0 0 4.9 5z"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="13.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="8.5" cy="15" r=".9" fill="currentColor"/>',
   wave: '<path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/>',
   speaker: '<path d="M4 9.5v5h3.5L12 18V6L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  again: '<path d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5"/>',
   offline: '<path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.4M19 13a10 10 0 0 0-5-2.7M2 9.5A15 15 0 0 1 6.5 6.6M22 9.5a15 15 0 0 0-11-4"/><circle cx="12" cy="20" r="1" fill="currentColor"/>',
 };
 // Gedeelde getekende iconen (brooks/brooks-icons.js, uit ai-rules) waar Chef er een heeft; de rest (keuken, offline) blijft eigen tekening.
-const SHARED = {"book": "Book", "cart": "Cart", "plus": "Plus", "back": "ChevronLeft", "next": "ChevronRight", "more": "Ellipsis", "heart": "Heart", "star": "Star", "search": "Search", "mic": "Mic", "check": "Check", "x": "Close", "clock": "Clock", "timer": "Timer", "pin": "MapPin", "photo": "ImageIcon", "camera": "Camera", "pencil": "Pencil", "trash": "Trash", "share": "Share", "sparkle": "Sparkles", "sun": "Sun", "link": "LinkIcon", "play": "Play", "list": "ListIcon", "person": "UserIcon", "logout": "LogOut", "wave": "Waveform"};
+const SHARED = {"book": "Book", "cart": "Cart", "plus": "Plus", "back": "ChevronLeft", "next": "ChevronRight", "more": "Ellipsis", "heart": "Heart", "star": "Star", "search": "Search", "mic": "Mic", "check": "Check", "x": "Close", "clock": "Clock", "timer": "Timer", "pin": "MapPin", "photo": "ImageIcon", "camera": "Camera", "pencil": "Pencil", "trash": "Trash", "share": "Share", "sparkle": "Sparkles", "sun": "Sun", "link": "LinkIcon", "play": "Play", "list": "ListIcon", "person": "UserIcon", "logout": "LogOut", "wave": "Waveform", "minus": "Minus", "up": "ArrowUp", "undo": "Undo", "copy": "Copy"};
 export const icon = (n, label, filled = false) => {
   const shared = SHARED[n];
   if (shared && !filled && globalThis.BROOKS_ICONS[shared]) {
@@ -69,6 +71,8 @@ import { momentOf } from "./moments.js";
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const hue = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 export const haptic = (ms = 8) => { try { navigator.vibrate?.(ms); } catch { /* not supported */ } };
+/** The chef is at work: the shared loader and our own word for it. */
+export const cheffing = () => `${globalThis.brooksProgress({ size: "small" })}<span role="status">Wordt gecheft</span>`;
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 const MONTHS = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
@@ -100,6 +104,8 @@ export function toast(msg, { action, run, ms = 2400 } = {}) {
   t.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), action ? 5000 : ms);
 }
+
+globalThis.chToast = toast; // the feedback script (public/feedback.js) says its thanks through the same message
 
 // Light markdown for chef answers: paragraphs, **bold**, numbered and bullet lists.
 export function md(text) {

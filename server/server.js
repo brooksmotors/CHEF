@@ -32,8 +32,9 @@ const U=Object.values(d.usage||{});const ub=U.length?"<h2>Gebruik</h2>"+U.map(u=
 l.querySelectorAll("button").forEach(x=>x.onclick=()=>show({op:"decide",email:x.dataset.m,status:x.dataset.s,share:x.dataset.h=="1"}))}
 show({op:"list"});
 async function fb(){const d=await call({op:"feedback"});const f=document.getElementById("f");if(d.error){f.textContent="";return}
-const g=d.github;f.innerHTML="<h2>Feedback</h2><p><b>"+(g.ok?"Werkt":"Werkt niet")+"</b> · "+esc(g.repo)+(g.ok?"":"<br>"+esc(g.why||""))+(g.lastError?"<br><small>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what+" "+g.lastError.message)+"</small>":"")+"</p>"+(d.items.length?d.items.map(i=>"<p>#"+i.number+" "+esc(i.title.replace("[Feedback] ",""))+"<br><small>"+i.status+(i.build?" · in de bouwrij":"")+" · <a href='"+esc(i.url)+"'>GitHub</a></small> "+(i.status!="opgelost"&&!i.build?"<button data-n="+i.number+">Bouw dit</button>":"")+"</p>").join(""):"<p>Nog geen feedback.</p>");
-f.querySelectorAll("button").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
+const g=d.github;f.innerHTML="<h2>Feedback</h2><p><b>"+(g.ok?"Werkt":"Werkt niet")+"</b> · "+esc(g.repo)+(g.ok?"":"<br>"+esc(g.why||""))+(g.lastError?"<br><small>Laatste fout: "+esc(g.lastError.status+" "+g.lastError.what+" "+g.lastError.message)+"</small>":"")+"</p>"+(d.items.length?d.items.map(i=>"<p>#"+i.number+" "+esc(i.title.replace("[Feedback] ",""))+"<br><small>"+i.status+(i.build?" · in de bouwrij":"")+" · <a href='"+esc(i.url)+"'>GitHub</a></small> "+(i.shot?"<button data-shot="+i.number+">Foto</button> ":"")+(i.status!="opgelost"&&!i.build?"<button data-n="+i.number+">Bouw dit</button>":"")+"</p>").join(""):"<p>Nog geen feedback.</p>");
+f.querySelectorAll("[data-shot]").forEach(x=>x.onclick=async()=>{const r=await call({op:"shot",number:x.dataset.shot});const m=document.createElement("img");m.src=r.shot;m.alt="Foto van het scherm";m.width=320;x.replaceWith(m)});
+f.querySelectorAll("[data-n]").forEach(x=>x.onclick=async()=>{x.disabled=true;const r=await call({op:"build",number:x.dataset.n});x.textContent=r.error||"In de bouwrij";if(!r.error)setTimeout(fb,800)})}
 fb();</script>`;
 
 export function createApp(env = process.env, { auth = makeAuth(env), dataDir = env.DATA_DIR || "data", ai, store } = {}) {
@@ -78,6 +79,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
           if (!auth.isOwner(user)) return json(res, 403, { error: "Alleen de eigenaar." });
           const b = await readJson(req, 5_000);
           if (b.op === "feedback") return json(res, 200, await feedback.overview());
+          if (b.op === "shot") return json(res, 200, await feedback.shotOf(b.number));
           if (b.op === "build") return json(res, 200, await feedback.build(b.number));
           if (b.op === "decide") await auth.decide(String(b.email), String(b.status), b.share ? user.household : null);
           return json(res, 200, { approvals: auth.approvals(), usage: ai.usage(), limits: ai.limits });
@@ -113,6 +115,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
 
         // App Store rule: an account can be deleted from inside the app.
         if (url.pathname === "/api/account/delete" && req.method === "POST") {
+          await feedback.forget(user.id);
           await store.dropSpace(user.id);
           if (user.household.startsWith("h-")) await store.dropSpace(user.household);
           return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });

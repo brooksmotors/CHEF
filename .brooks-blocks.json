@@ -3,11 +3,9 @@
  "colours": {
   "files": [
    "public/app.css",
-   "public/index.html",
    "public/feedback.js",
    "scripts/build-web.mjs",
    "scripts/build-artifact.mjs",
-   "kit-bridge.css",
    "public/js/backend.js",
    "public/js/core.js",
    "public/js/flags.js",
@@ -30,22 +28,29 @@
  "icons": {
   "file": "brooks/brooks-icons.js",
   "names": [
+   "ArrowUp",
    "Book",
    "Camera",
    "Cart",
    "Check",
    "ChevronLeft",
    "ChevronRight",
+   "CirclePlus",
    "Clock",
    "Close",
+   "Copy",
    "Ellipsis",
+   "Feedback",
    "Heart",
    "ImageIcon",
+   "Info",
    "LinkIcon",
    "ListIcon",
    "LogOut",
    "MapPin",
+   "MessageCircle",
    "Mic",
+   "Minus",
    "Pencil",
    "Play",
    "Plus",
@@ -56,6 +61,7 @@
    "Sun",
    "Timer",
    "Trash",
+   "Undo",
    "UserIcon",
    "Waveform"
   ]
@@ -64,11 +70,9 @@
   "file": "brooks/brooks-format.js",
   "files": [
    "public/app.css",
-   "public/index.html",
    "public/feedback.js",
    "scripts/build-web.mjs",
    "scripts/build-artifact.mjs",
-   "kit-bridge.css",
    "public/js/backend.js",
    "public/js/core.js",
    "public/js/flags.js",
@@ -93,5 +97,22 @@
   "skip": [
    "web"
   ]
+ },
+ "ui": {
+  "file": "brooks/brooks-ui.js"
+ },
+ "pokaYoke": {
+  "base": "http://localhost:4000",
+  "paths": [
+   "/"
+  ],
+  "list": [
+   "/"
+  ],
+  "devices": [
+   "phone",
+   "mac"
+  ],
+  "baseline": "brooks/poka-yoke-baseline.json"
  }
 }

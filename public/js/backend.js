@@ -3,7 +3,7 @@
 // the chef is Claude on the viewer's account, photos are stored as small JPEGs.
 // Outside Claude (a plain browser, tests) everything falls back to this device.
 import { LOGO_URL } from "./logo.js";
-import { AISLES, ingToLine } from "./ingredients.js";
+import { AISLES, amountText, fracVal, ingToLine, unitOne } from "./ingredients.js";
 
 export class ApiError extends Error {}
 const fail = (msg, status = 400) => Object.assign(new ApiError(msg), { status });
@@ -64,7 +64,7 @@ const writeError = (e) => {
   if (e instanceof ApiError) return e;
   if (e?.code === "quota_exceeded") return fail("De opslag is vol. Verwijder eerst iets.", 507);
   if (e?.code === "invalid_argument") { return fail(me.readOnly ? "Je kunt hier alleen meelezen. Vraag de eigenaar om bewerkrechten." : "Bewaren lukte niet. Misschien is dit te groot, of mag je hier niet schrijven.", 403); }
-  return fail("Bewaren lukte niet. Probeer het zo nog eens.", 503);
+  return Object.assign(fail("Bewaren lukte niet. Probeer het zo nog eens.", 503), { code: e?.code });
 };
 const write = async (fn) => { try { return await fn(); } catch (e) { throw writeError(e); } };
 
@@ -147,14 +147,13 @@ async function setPhoto(id, blob) {
 
 // ---------- shopping ----------
 const parseAmount = (s) => {
-  const m = String(s || "").trim().replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(.*)$/);
-  return m ? { n: Number(m[1]), unit: m[2].trim().toLowerCase() } : null;
+  const m = String(s || "").trim().match(/^([\d.,/\s½¼¾⅓⅔]*[\d½¼¾⅓⅔])\s*(.*)$/);
+  return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
 };
-const fmt = (n) => String(Math.round(n * 100) / 100).replace(".", ",");
 /** Same item already on the list: add the amounts up when the unit matches. */
 export function mergeAmounts(have, add) {
   const a = parseAmount(have), b = parseAmount(add);
-  if (a && b && a.unit === b.unit) return `${fmt(a.n + b.n)} ${a.unit}`.trim();
+  if (a && b && unitOne(a.unit) === unitOne(b.unit)) return amountText(a.n + b.n, a.unit);
   if (!add) return have;
   return have ? `${have} + ${add}` : add;
 }
@@ -164,6 +163,29 @@ const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
 async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
+/** Put rows back exactly as they were (undo): same dish, same tick. */
+async function restoreItems(items) { for (const s of items) if (s?.id && s.name) await putItem({ ...s }); }
+
+// Ticking must also work in a supermarket without reception: the tick waits here and goes out by itself.
+const TICKS = "rb_ticks";
+let ticks = {}, tickTimer = null;
+try { ticks = JSON.parse(localStorage.getItem(TICKS) || "{}"); } catch { ticks = {}; }
+const saveTicks = () => { try { localStorage.setItem(TICKS, JSON.stringify(ticks)); } catch { /* private mode: in memory */ } };
+async function sendTicks() {
+  clearTimeout(tickTimer); tickTimer = null;
+  for (const [id, checked] of Object.entries(ticks)) {
+    const s = shopping.get(id);
+    try { if (s) await store.set("shopping", id, shopDoc({ ...s, checked })); } catch { tickTimer = setTimeout(sendTicks, 5000); return; }
+    if (ticks[id] === checked) delete ticks[id];
+    saveTicks();
+  }
+}
+addEventListener("online", sendTicks);
+async function tickItem(u) {
+  try { await putItem(u); delete ticks[u.id]; saveTicks(); }
+  catch (e) { if (e.code !== "offline" && navigator.onLine) throw e; ticks[u.id] = u.checked; saveTicks(); tickTimer ??= setTimeout(sendTicks, 5000); }
+}
+
 async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
 
 async function addShopping(items, source, replace = false, recipe = "") {
@@ -185,7 +207,7 @@ async function addShopping(items, source, replace = false, recipe = "") {
 
 const listItems = (r, servings, skipNames) => {
   const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
-  return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? `${fmt(i.qty * factor)} ${i.unit}`.trim() : "" }));
+  return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? amountText(i.qty * factor, i.unit) : "" }));
 };
 /** Put this recipe's items on the list again for its remembered servings; what you ticked stays ticked. */
 async function syncList(r) {
@@ -445,6 +467,7 @@ export async function api(path, opts = {}) {
 
   if (p === "/api/shopping" && method === "GET") return shoppingList();
   if (p === "/api/shopping" && method === "POST") {
+    if (Array.isArray(body.restore)) { await restoreItems(body.restore.slice(0, 300)); return shoppingList(); }
     await addShopping(Array.isArray(body.items) ? body.items.slice(0, 300) : [body], String(body.source || "").slice(0, 200), body.replace === true);
     return shoppingList();
   }
@@ -461,7 +484,7 @@ export async function api(path, opts = {}) {
     if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
     if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
     if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
-    await putItem(u);
+    await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
     return { ok: true };
   }
 
@@ -493,6 +516,8 @@ function watchAll() {
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
       shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), checked: !!d.checked, created_at: d.created_at || "" });
+      for (const [id, checked] of Object.entries(ticks)) { const s = shopping.get(id); if (s) s.checked = checked; } // not sent yet
+      if (Object.keys(ticks).length) tickTimer ??= setTimeout(sendTicks, 500);
       const sig = shopSig();
       if (first2) { first2 = false; sigShopping = sig; settle(); emit("shopping"); return; }
       if (sig !== sigShopping) { sigShopping = sig; emit("shopping"); }

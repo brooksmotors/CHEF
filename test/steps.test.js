@@ -1,0 +1,31 @@
+// Cook mode shows the amounts a step needs: the match must find what is named and nothing else.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ingredientsIn, amountText } from "../public/js/ingredients.js";
+
+globalThis.addEventListener ||= () => {}; // backend.js listens for "online"; Node has no window
+const { mergeAmounts } = await import("../public/js/backend.js");
+
+const list = ["rode paprika", "ui", "eieren", "tomatenblokjes", "komijn", "extra vierge olijfolie", "citroenen", "zout"].map((name) => ({ name }));
+const names = (s) => ingredientsIn(s, list).map((i) => i.name);
+
+test("a step names its own ingredients", () => {
+  assert.deepEqual(names("Fruit de ui en paprika 5 minuten in olie."), ["rode paprika", "ui", "extra vierge olijfolie"]);
+  assert.deepEqual(names("Voeg tomaten en komijn toe en laat 10 minuten pruttelen."), ["tomatenblokjes", "komijn"]);
+  assert.deepEqual(names("Breek de eieren erin."), ["eieren"]);
+  assert.deepEqual(names("Knijp er citroensap over."), ["citroenen"]);
+});
+test("nothing named means nothing shown, and short words do not match inside others", () => {
+  assert.deepEqual(names("Laat rusten en geniet buiten van een rode avond."), []);
+});
+
+test("an amount is written one way: fractions, and the unit follows the number", () => {
+  assert.equal(amountText(0.5), "½");
+  assert.equal(amountText(1, "stengels"), "1 stengel");
+  assert.equal(amountText(2, "teen"), "2 tenen");
+  assert.equal(amountText(400, "g"), "400 g");
+  assert.equal(mergeAmounts("½", "½"), "1");
+  assert.equal(mergeAmounts("1 stengel", "2 stengels"), "3 stengels");
+  assert.equal(mergeAmounts("1½ el", "0,5 el"), "2 el");
+  assert.equal(mergeAmounts("1 el", "100 g"), "1 el + 100 g");
+});

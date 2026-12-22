@@ -1,7 +1,7 @@
 {
-  "public/app.css": 59,
+  "public/app.css": 0,
   "public/index.html": 2,
-  "public/feedback.js": 42,
+  "public/feedback.js": 0,
   "scripts/build-web.mjs": 4,
   "scripts/build-artifact.mjs": 0,
   "kit-bridge.css": 0,

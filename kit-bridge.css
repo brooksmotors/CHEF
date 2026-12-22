@@ -1,4 +1,0 @@
-/* Chef-brug voor brooks-kit.css (die blijft onaangeroerd): de kit leest de eigen tokens (zelfde namen als de Brooks-palet:
-   paper, card, sunken, ink, stone, line, sep, danger, success); alleen wat Chef anders noemt wordt hier gekoppeld.
-   De donkere stand van de kit wordt in scripts/lib.mjs weggelaten: die komt uit Chefs eigen CSS (systeem + data-theme). */
-:root{--brick:var(--accent);--clay-soft:var(--accent-soft);--danger-soft:color-mix(in srgb,var(--danger) 14%,transparent)}

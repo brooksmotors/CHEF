@@ -1,8 +1,8 @@
 // The shopping list: grouped by aisle, tick off in the shop, swipe to remove.
 import { $, $$, app, state, api, esc, icon, toast, haptic, plural, replaceRecipe } from "../core.js";
 import { guessAisle } from "../ingredients.js";
-import { shell, go, refreshBadge } from "../shell.js";
-import { openSheet, openMenu, confirmSheet } from "../ui.js";
+import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
+import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
 import { mergeAmounts } from "../backend.js";
 
@@ -32,18 +32,17 @@ export function splitItem(v) {
 
 export function renderShopping() {
   const order = state.me.aisles;
-  shell("boodschappen", `<header class="topbar"><span class="round-space"></span><span class="small-title">Boodschappen</span>
-      <button class="round" data-more aria-label="Meer">${icon("more")}</button></header>
-    <h1 class="large-title">Boodschappen</h1>
-    <div id="progress"></div>
-    <form class="add-row"><label class="sr" for="add">Voeg toe</label><input id="add" placeholder="Voeg iets toe, bijv. 2 citroenen" autocomplete="off" enterkeyhint="done"><button class="round filled" aria-label="Voeg toe">${icon("plus")}</button></form>
-    <div id="items"></div>`);
+  shell("boodschappen", `<div id="progress"></div>
+    <form class="add-row"><label class="sr" for="add">Voeg toe</label><input class="field" id="add" placeholder="Voeg iets toe, bijv. 2 citroenen" autocomplete="off" enterkeyhint="done"><button class="round-btn round-accent hit" aria-label="Voeg toe">${icon("plus")}</button></form>
+    <div id="items"></div>`, { title: "Boodschappen", actions: [{ id: "more", label: "Meer", icon: "more" }] });
 
+  const said = $("#toast"); if (said?.querySelector("button")?.textContent === "Bekijk") said.classList.remove("show"); // you are here now
   let groups = new Map();
   const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
-    <div class="row item ${s.checked ? "done" : ""}"><button class="check" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name)}">${icon("check")}</button>
-      <button class="n" data-edit aria-label="Wijzig ${esc(s.name)}">${esc(s.name)}${s.source ? `<span class="src">${esc(s.source)}</span>` : ""}</button><span class="amt">${esc(s.amount)}</span>
-      <button class="round x" data-del aria-label="Haal ${esc(s.name)} weg">${icon("x")}</button></div></div>`;
+    <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
+      <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(s.amount)}</span>
+      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
+      <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
 
   const syncT = {};
   const draw = () => {
@@ -53,14 +52,15 @@ export function renderShopping() {
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
-    const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean);
+    const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
+      .sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1)); // a fixed order: the row you are tapping never jumps
     const nOf = (rec) => rec.list?.servings || rec.servings;
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
-    $("#progress").innerHTML = (recs.length ? `<div class="list-fors">${recs.map((rec) => `<div class="list-for" data-rec="${esc(rec.id)}"><span class="n">${esc(rec.title)}</span><div class="stepper"><button data-lmin aria-label="Minder voor ${esc(rec.title)}">−</button><span aria-live="polite">${nOf(rec)} ${word(rec, nOf(rec))}</span><button data-lplus aria-label="Meer voor ${esc(rec.title)}">+</button></div></div>`).join("")}</div>` : "") +
-      (total ? `<p class="subtitle">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
+    $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}</div>`).join("")}</div>` : "") +
+      (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
       <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done.length}"><i style="transform:scaleX(${done.length / total})"></i></div>` : "");
     for (const rec of recs) {
-      const el = $(`.list-for[data-rec="${CSS.escape(rec.id)}"]`);
+      const el = $(`[data-rec="${CSS.escape(rec.id)}"]`);
       const step = (d) => {
         const n = nOf(rec), v = Math.max(1, Math.min(100, n + d)); if (v === n) return;
         haptic(); rec.list = { ...(rec.list || { skip: [] }), servings: v }; draw();
@@ -70,23 +70,27 @@ export function renderShopping() {
           catch (ex) { toast(ex.message); }
         }, 400);
       };
-      $("[data-lmin]", el).onclick = () => step(-1); $("[data-lplus]", el).onclick = () => step(1);
+      bindStepper(el, step);
     }
     $("#items").innerHTML =
-      (!total ? `<div class="empty">${icon("cart")}<h2>Lijst is leeg</h2><p>Zet een recept op de lijst, of vraag de chef wat je vanavond maakt.</p><button class="btn btn-accent" data-chef>Naar de chef</button></div>` : "") +
-      (total && !open.length ? `<div class="empty compact">${icon("check")}<h2>Alles binnen</h2><p>Jullie hebben alles van de lijst.</p><button class="btn btn-accent" data-finish>Boodschappen gedaan</button></div>` : "") +
-      order.filter((a) => byAisle[a]).map((a) => `<h2 class="aisle">${esc(a)}</h2><div class="ing-group">${byAisle[a].map(row).join("")}</div>`).join("") +
-      (done.length ? `<div class="aisle with-action"><h2>In het mandje</h2><button class="link" data-clear>Wis</button></div><div class="ing-group">${done.map(row).join("")}</div>` : "");
+      (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Open een recept en tik op 'Op de lijst', of typ hierboven wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") +
+      (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><p class="empty-line">Jullie hebben alles van de lijst.</p><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
+      order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
+      (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
     refreshBadge();
-    $("[data-more]").hidden = !total;
-    $("[data-chef]")?.addEventListener("click", () => go("#/chef"));
+    showAct("more", total > 0);
+    $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
     $("[data-finish]")?.addEventListener("click", finish);
     $("[data-clear]")?.addEventListener("click", async () => { try { state.shopping = await api("/api/shopping", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } });
     $$(".swipe").forEach(wire);
   };
 
   // Shopping done: the list is finished and empty for next time.
-  const finish = async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); toast("Boodschappen gedaan ✓"); } catch (ex) { toast(ex.message); } };
+  const finish = async () => {
+    const was = [...state.shopping];
+    try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
+    toast("Boodschappen gedaan ✓", { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { restore: was } }); draw(); } catch (ex) { toast(ex.message); } } });
+  };
 
   const remove = async (g) => {
     const ids = new Set(g.items.map((s) => s.id));
@@ -94,20 +98,21 @@ export function renderShopping() {
     try { for (const s of g.items) await api(`/api/shopping/${s.id}`, { method: "DELETE" }); }
     catch (ex) { toast(ex.message); await loadShopping(); return draw(); }
     toast(`${g.name} weggehaald`, { action: "Zet terug", run: async () => {
-      try { for (const s of g.items) state.shopping = await api("/api/shopping", { json: { items: [s], source: s.source } }); draw(); } catch (ex) { toast(ex.message); }
+      try { state.shopping = await api("/api/shopping", { json: { restore: g.items } }); draw(); } catch (ex) { toast(ex.message); }
     } });
   };
 
   function wire(el) {
-    const item = groups.get(el.dataset.id), face = $(".row", el), check = $(".check", el);
+    const item = groups.get(el.dataset.id), face = $(".item", el), check = $(".done-tick", el);
     check.onclick = async () => {
       const to = !item.checked; item.checked = to; haptic();
-      check.setAttribute("aria-checked", to); face.classList.toggle("done", to);
+      check.setAttribute("aria-checked", to); face.classList.toggle("is-got", to);
       try { for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: { checked: to } }); s.checked = to; } }
       catch (ex) { toast(ex.message); await loadShopping(); }
       setTimeout(draw, 320); // let the tick land before the row moves
     };
     $("[data-del]", el).onclick = () => remove(item);
+    $("[data-tick]", el).onclick = () => { if (!moved) check.click(); }; // the whole row ticks: that is what you do in the shop
     $("[data-edit]", el).onclick = () => { if (!moved) editItem(item, draw, remove); };
 
     // Swipe left to remove: follows the finger, a flick or a long pull commits.
@@ -154,15 +159,15 @@ export function renderShopping() {
     return "Boodschappen\n\n" + order.map((a) => [a, open.filter((s) => s.aisle === a)]).filter(([, l]) => l.length)
       .map(([a, l]) => `${a}\n${l.map((s) => `- ${s.name}${s.amount ? ` (${s.amount})` : ""}`).join("\n")}`).join("\n\n");
   };
-  $("[data-more]").onclick = (e) => openMenu(e.currentTarget, [
+  onAct("more", (b) => openMenu(b, [
     { label: "Boodschappen gedaan", icon: "check", run: finish },
     { label: "Deel via WhatsApp", icon: "share", run: () => { window.open(`https://wa.me/?text=${encodeURIComponent(listText())}`, "_blank", "noopener"); } },
-    { label: "Kopieer lijst", icon: "share", run: () => {
+    { label: "Kopieer lijst", icon: "copy", run: () => {
       navigator.clipboard.writeText(listText()).then(() => toast("Lijst gekopieerd ✓"), () => toast("Kopiëren lukt hier niet."));
     } },
-    { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmSheet({ title: "Wis lijst", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
+    { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmDanger({ title: "Hele lijst wissen?", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
       onConfirm: async () => { try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
-  ]);
+  ]));
   draw();
   return draw;
 }
@@ -171,11 +176,11 @@ function editItem(item, redraw, onRemove) {
   const body = document.createElement("form");
   const many = item.items.length > 1;
   // Added up from several dishes: the amount follows the dishes, so it is shown, not typed.
-  body.innerHTML = `<label class="fieldrow"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="fieldrow"><span>Hoeveel</span><div class="ing-group">${item.items.map((s) => `<div class="row"><span class="n">${esc(s.source || "Zelf toegevoegd")}</span><span class="amt">${esc(s.amount)}</span></div>`).join("")}</div></div>`
-      : `<label class="fieldrow"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
-    <label class="fieldrow"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
-  body.insertAdjacentHTML("beforeend", `<button type="button" class="btn block btn-danger" data-remove>${icon("trash")}Haal van de lijst</button>`);
+  body.innerHTML = `<label class="labelled"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
+    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s.source || "Zelf toegevoegd")}</span><span class="set-value">${esc(s.amount)}</span></div>`).join("")}</div></div>`
+      : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
+    <label class="labelled"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
+  body.insertAdjacentHTML("beforeend", `<button class="btn btn-primary wide">Bewaar</button><button type="button" class="btn btn-danger wide" data-remove>${icon("trash")}Haal van de lijst</button>`);
   const save = async (close) => {
     const name = body.name.value.trim(); if (!name) return;
     try {
@@ -185,6 +190,6 @@ function editItem(item, redraw, onRemove) {
     } catch (ex) { toast(ex.message); }
   };
   body.onsubmit = (e) => { e.preventDefault(); save(s.close); };
-  const s = openSheet({ title: "Wijzig", right: "Bewaar", body, onRight: save });
+  const s = openSheet({ title: "Wijzig", body });
   $("[data-remove]", body).onclick = () => { s.close(); onRemove(item); };
 }

@@ -5,6 +5,8 @@ import fs from "node:fs";
 import { bundle, styles } from "./lib.mjs";
 
 const js = await bundle("public/hosted-entry.js");
+// The two theme-color lines and the manifest below colour the phone's own status bar and start screen. The phone reads them
+// before any CSS, so a token cannot work there: these are the kit's page colours, light and dark, written out.
 const css = styles();
 fs.mkdirSync("web", { recursive: true });
 fs.writeFileSync("web/index.html", `<!doctype html>
@@ -22,7 +24,6 @@ fs.writeFileSync("web/index.html", `<!doctype html>
 <link rel="apple-touch-icon" href="/icon-180.png">
 <style>
 ${css}
-.empty.boot .logo, .login .logo { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: var(--radius-tile, 18px); box-shadow: var(--shadow-float); }
 </style>
 </head>
 <body>
@@ -54,7 +55,7 @@ fs.writeFileSync("web/manifest.webmanifest", JSON.stringify({
 fs.writeFileSync("web/sw.js", `const V = "chef-${Date.now().toString(36)}";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== "chef-data").map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.startsWith("/api/") || u.pathname.startsWith("/auth/") || u.pathname === "/admin") return;
