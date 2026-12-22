@@ -167,7 +167,12 @@ const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => Strin
 
 async function putItem(item) { shopping.set(item.id, item); sigShopping = shopSig(); await write(() => store.set("shopping", item.id, shopDoc(item))); }
 /** Put rows back exactly as they were (undo): same dish, same tick. */
-async function restoreItems(items) { for (const s of items) if (s?.id && s.name) await putItem({ ...s }); }
+async function restoreItems(items) { for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s }); } }
+/** Taken off by hand: also off when the number of people changes. Put back: on again. */
+async function skipOnList(s, off) {
+  const r = recipes.get(s.recipe), name = s.own || s.name; if (!r?.list || r.list.skip.includes(name) === off) return;
+  await saveRecipe(r.id, { ...docOf(r), list: { ...r.list, skip: off ? [...r.list.skip, name] : r.list.skip.filter((n) => n !== name) } });
+}
 
 // Ticking must also work in a supermarket without reception: the tick waits here and goes out by itself.
 const TICKS = "rb_ticks";
@@ -230,11 +235,17 @@ async function syncList(r) {
   const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
   // What you changed by hand stays as you wrote it; only the rest follows the number of people.
   const own = mine.filter((s) => s.own).map((s) => s.own);
-  for (const s of mine) if (!s.own && !s.checked) await dropItem(s.id);
-  await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).flatMap((i) => {
-    const key = i.name.toLowerCase(), amount = got.has(key) ? stillToGet(i.amount, got.get(key)) : i.amount;
-    return got.has(key) && !amount ? [] : [{ ...i, amount, aisle: aisles.get(key) || i.aisle }];
-  }), r.title, false, r.id);
+  const wanted = new Map();
+  for (const i of listItems(r, r.list.servings, [...r.list.skip, ...own])) { const key = i.name.toLowerCase(), w = wanted.get(key); wanted.set(key, w ? { ...w, amount: mergeAmounts(w.amount, i.amount) } : i); }
+  for (const [key, i] of wanted) if (got.has(key)) { const amount = stillToGet(i.amount, got.get(key)); amount ? wanted.set(key, { ...i, amount }) : wanted.delete(key); }
+  // A row stays the same row, so a finger on it or a row just taken off is never surprised by a new one.
+  for (const s of mine) {
+    if (s.own || s.checked) continue;
+    const key = s.name.toLowerCase(), i = wanted.get(key); wanted.delete(key);
+    if (!shopping.has(s.id)) continue; // taken off meanwhile
+    if (i) await putItem({ ...shopping.get(s.id), amount: i.amount }); else await dropItem(s.id);
+  }
+  await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
   emit("shopping"); // the screens on this device follow too
 }
 
@@ -504,7 +515,7 @@ export async function api(path, opts = {}) {
   }
   if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
     const s = shopping.get(x[1]);
-    if (method === "DELETE") { if (s) await dropItem(s.id); await forgetGone(); return { ok: true }; }
+    if (method === "DELETE") { if (s) { await skipOnList(s, true); await dropItem(s.id); } await forgetGone(); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
     if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;

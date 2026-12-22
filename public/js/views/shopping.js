@@ -50,7 +50,10 @@ export function renderShopping() {
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
 
   const syncT = {};
+  let late = false; // something changed while a row was under your finger: redraw once you let go
+  const letGo = (el) => { el.classList.remove("swiping"); if (late) draw(); };
   const draw = () => {
+    if ((late = !!$("#items .swiping"))) return;
     const all = groupItems(state.shopping); groups = new Map(all.map((g) => [g.key, g]));
     const open = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
     const total = all.length;
@@ -153,8 +156,8 @@ export function renderShopping() {
       if (!start) return; start = null;
       if (!dragging) return; dragging = false;
       const v = vt.get().x, landing = pos.value + project(v, 0.99);
-      if (v < 200 && landing < -el.offsetWidth * 0.4) { haptic(12); pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => remove(item)); }
-      else pos.to(0, { velocity: v, damping: 0.85 }).then(() => el.classList.remove("swiping"));
+      if (v < 200 && landing < -el.offsetWidth * 0.4) { haptic(12); pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => { el.classList.remove("swiping"); remove(item); }); }
+      else pos.to(0, { velocity: v, damping: 0.85 }).then(() => letGo(el));
     };
     el.addEventListener("pointerup", release); el.addEventListener("pointercancel", release);
   }

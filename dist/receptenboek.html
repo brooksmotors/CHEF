@@ -2658,7 +2658,15 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     await write(() => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
-    for (const s of items) if (s?.id && s.name) await putItem({ ...s });
+    for (const s of items) if (s?.id && s.name) {
+      await skipOnList(s, false);
+      await putItem({ ...s });
+    }
+  }
+  async function skipOnList(s, off) {
+    const r = recipes.get(s.recipe), name = s.own || s.name;
+    if (!r?.list || r.list.skip.includes(name) === off) return;
+    await saveRecipe(r.id, { ...docOf(r), list: { ...r.list, skip: off ? [...r.list.skip, name] : r.list.skip.filter((n) => n !== name) } });
   }
   var TICKS = "rb_ticks";
   var ticks = {};
@@ -2746,11 +2754,24 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
     const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
     const own = mine.filter((s) => s.own).map((s) => s.own);
-    for (const s of mine) if (!s.own && !s.checked) await dropItem(s.id);
-    await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).flatMap((i) => {
-      const key = i.name.toLowerCase(), amount = got.has(key) ? stillToGet(i.amount, got.get(key)) : i.amount;
-      return got.has(key) && !amount ? [] : [{ ...i, amount, aisle: aisles.get(key) || i.aisle }];
-    }), r.title, false, r.id);
+    const wanted = /* @__PURE__ */ new Map();
+    for (const i of listItems(r, r.list.servings, [...r.list.skip, ...own])) {
+      const key = i.name.toLowerCase(), w = wanted.get(key);
+      wanted.set(key, w ? { ...w, amount: mergeAmounts(w.amount, i.amount) } : i);
+    }
+    for (const [key, i] of wanted) if (got.has(key)) {
+      const amount = stillToGet(i.amount, got.get(key));
+      amount ? wanted.set(key, { ...i, amount }) : wanted.delete(key);
+    }
+    for (const s of mine) {
+      if (s.own || s.checked) continue;
+      const key = s.name.toLowerCase(), i = wanted.get(key);
+      wanted.delete(key);
+      if (!shopping.has(s.id)) continue;
+      if (i) await putItem({ ...shopping.get(s.id), amount: i.amount });
+      else await dropItem(s.id);
+    }
+    await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     emit("shopping");
   }
   var RULES = `Je bent de chef van een priv\xE9 receptenboek van een stel. Ze bewaren eigen creaties, gerechten en drankjes van reizen over de hele wereld.
@@ -3127,7 +3148,10 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     if (x = m(/^\/api\/shopping\/([^/]+)$/)) {
       const s = shopping.get(x[1]);
       if (method === "DELETE") {
-        if (s) await dropItem(s.id);
+        if (s) {
+          await skipOnList(s, true);
+          await dropItem(s.id);
+        }
         await forgetGone();
         return { ok: true };
       }
@@ -5748,7 +5772,13 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
       <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
     const syncT = {};
+    let late = false;
+    const letGo = (el) => {
+      el.classList.remove("swiping");
+      if (late) draw2();
+    };
     const draw2 = () => {
+      if (late = !!$("#items .swiping")) return;
       const all = groupItems(state.shopping);
       groups = new Map(all.map((g) => [g.key, g]));
       const open2 = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
@@ -5908,8 +5938,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const v = vt.get().x, landing = pos.value + project(v, 0.99);
         if (v < 200 && landing < -el.offsetWidth * 0.4) {
           haptic(12);
-          pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => remove(item));
-        } else pos.to(0, { velocity: v, damping: 0.85 }).then(() => el.classList.remove("swiping"));
+          pos.to(-el.offsetWidth - 40, { velocity: v, response: 0.26 }).then(() => {
+            el.classList.remove("swiping");
+            remove(item);
+          });
+        } else pos.to(0, { velocity: v, damping: 0.85 }).then(() => letGo(el));
       };
       el.addEventListener("pointerup", release);
       el.addEventListener("pointercancel", release);
