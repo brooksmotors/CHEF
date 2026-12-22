@@ -57,7 +57,7 @@ export function renderShopping() {
   let late = false; // something changed while a row was under your finger: redraw once you let go
   const letGo = (el) => { el.classList.remove("swiping"); if (late) draw(); };
   const draw = () => {
-    if ((late = !!$("#items .swiping"))) return;
+    if (!$("#progress") || (late = !!$("#items .swiping"))) return; // ticked and gone to another page at once
     const all = groupItems(state.shopping); groups = new Map(all.map((g) => [g.key, g]));
     const open = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
     const total = all.length;
@@ -99,7 +99,7 @@ export function renderShopping() {
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
     $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
-    $("[data-finish]")?.addEventListener("click", finish);
+    $$("[data-finish]").forEach((b) => b.addEventListener("click", finish));
     $$(".swipe").forEach(wire);
   };
 

@@ -3584,7 +3584,7 @@ ${fullRecipe(r)}`,
       if (method === "DELETE") {
         if (s) {
           await skipOnList(s, true);
-          await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : "" });
+          await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : s.checked ? "" : s.id });
         }
         await forgetGone();
         return { ok: true };
@@ -3885,7 +3885,7 @@ ${fullRecipe(r)}`,
       });
       addEventListener("chef-crossed", async (e) => {
         for (const { id, amount } of e.detail || []) {
-          const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
+          const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.id !== id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
           const rest = !s?.checked || s.off ? "" : comparable(amount, got) ? stillToGet(amount, got) : amount;
           if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {
           });
@@ -5605,9 +5605,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   async function toList(r, json2, btn) {
     const all = $$("[data-to]", btn.parentElement);
     all.forEach((b) => b.disabled = true);
-    const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
+    const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked);
+    const was = got || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
     try {
-      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, add: btn.dataset.to === "add" || !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
+      const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json2, add: btn.dataset.to === "add" || !got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id) } });
       state.shopping = res.list;
       if (res.recipe) replaceRecipe(Object.assign(r, res.recipe));
       refreshBadge();
@@ -5665,7 +5666,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         s.close();
         onDone?.();
         if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
-        toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`, { action: "Bekijk", run: () => go("#/boodschappen") });
+        const open2 = res.list.filter((x) => x.recipe === to.id && !x.checked).length;
+        toast(open2 ? `${plural(open2, "ding", "dingen")} op de lijst \u2713` : "Ligt al in het mandje \u2713", { action: "Bekijk", run: () => go("#/boodschappen") });
       });
     };
     draw2();
@@ -6930,7 +6932,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (late) draw2();
     };
     const draw2 = () => {
-      if (late = !!$("#items .swiping")) return;
+      if (!$("#progress") || (late = !!$("#items .swiping"))) return;
       const all = groupItems(state.shopping);
       groups = new Map(all.map((g) => [g.key, g]));
       const open2 = all.filter((s) => !s.checked), done = all.filter((s) => s.checked);
@@ -6982,7 +6984,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
       $("[data-was]")?.addEventListener("click", () => putBack(lastList()));
-      $("[data-finish]")?.addEventListener("click", finish);
+      $$("[data-finish]").forEach((b) => b.addEventListener("click", finish));
       $$(".swipe").forEach(wire);
     };
     const putBack = async (items) => {

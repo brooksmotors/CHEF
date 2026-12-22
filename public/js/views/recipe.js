@@ -193,9 +193,10 @@ export async function listBack(was) {
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
-  const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
+  const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
+  const was = got || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;
   try {
-    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
     return { ...res, was };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
@@ -225,7 +226,8 @@ export function shopSheet(r, onDone, save) {
       const res = await toList(to, { servings: people, skip: left }, b); if (!res) return;
       m.n = people; s.close(); onDone?.();
       if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
-      toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
+      const open = res.list.filter((x) => x.recipe === to.id && !x.checked).length;
+      toast(open ? `${plural(open, "ding", "dingen")} op de lijst ✓` : "Ligt al in het mandje ✓", { action: "Bekijk", run: () => go("#/boodschappen") });
     }));
   };
   draw();

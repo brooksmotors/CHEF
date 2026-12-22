@@ -62,7 +62,7 @@ export function mergeLate(base, mine, now, touched = []) {
   }
   // One of you took it off, the other changed it: whoever did so last is right.
   if (mine.off || now.off) { const last = later ? now : mine; out.off = !!last.off; out.gone = !!last.gone; }
-  // Two rows of yours made into one while the other put them in the basket: what lies there stays there.
+  // Taken off, or made into one row, by someone who could not know it was just put in the basket: what lies there stays there.
   const joined = mine.off && mine.into ? [now, mine.into] : now.off && now.into ? [mine, now.into] : null;
   if (joined && base && !base.checked && joined[0].checked && !joined[0].off) Object.assign(out, { off: false, gone: !!joined[0].gone, into: joined[1] });
   Object.assign(out, basket);

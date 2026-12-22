@@ -259,7 +259,7 @@ const behind = new Set(); // lists that could not follow because the line droppe
 addEventListener("online", async () => { for (const id of [...behind]) { const r = recipes.get(id); behind.delete(id); if (r?.list) await syncList(r).catch(() => {}); } });
 addEventListener("chef-crossed", async (e) => {
   for (const { id, amount } of e.detail || []) {
-    const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
+    const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.id !== id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
     const rest = !s?.checked || s.off ? "" : comparable(amount, got) ? stillToGet(amount, got) : amount; // in doubt both stand on the list
     if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {});
   }
@@ -634,7 +634,7 @@ export async function api(path, opts = {}) {
   }
   if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
     const s = shopping.get(x[1]);
-    if (method === "DELETE") { if (s) { await skipOnList(s, true); await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : "" }); } await forgetGone(); return { ok: true }; }
+    if (method === "DELETE") { if (s) { await skipOnList(s, true); await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : s.checked ? "" : s.id }); } await forgetGone(); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
     if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;
