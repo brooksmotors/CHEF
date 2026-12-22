@@ -1587,6 +1587,12 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   --photo-glass: rgb(30 30 32 / 0.5);
   --on-ink-link: #ffb08a;
   --mark-back: #1c1c1e;
+  /* The glow around the black Chef button and the logo: Brooks wants it (22 December). */
+  --chef-black: linear-gradient(#2a2a2e, #131315);
+  --chef-glow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 6px 24px rgb(255 90 60 / 0.55), 0 2px 8px rgb(0 0 0 / 0.3);
+  --chef-glow-here: 0 0 0 2px var(--card), 0 0 0 4px #ff7a45, 0 6px 30px rgb(255 90 60 / 0.8);
+  --logo-glow: 0 10px 36px rgb(255 90 60 / 0.45);
+  --sign-glow: drop-shadow(0 0 6px rgb(255 90 60 / 0.55));
   --sheet-back: #f7f7f7;
   --hero-from: #ff9f0a;
   --hero-to: #ff375f;
@@ -1642,6 +1648,13 @@ h1, h2, h3, p { margin: 0; }
 .page-top { position: sticky; top: 0; z-index: var(--z-chrome, 40); padding-inline: var(--gutter); background: var(--paper); }
 .dock { position: fixed; z-index: var(--z-chrome, 40); left: var(--sp-12); right: var(--sp-12); bottom: max(var(--sp-12), env(safe-area-inset-bottom, 0px)); }
 .dock > * { --hand-ink-text: var(--brick-text); }
+.dock > .hand-bar { border-radius: var(--radius-pill, 999px); } /* own-variant: Brooks wants this bar fully round, as it was */
+.dock .hand-tab { border-radius: var(--radius-pill, 999px); } /* own-variant: follows the round bar */
+.dock .hand-tab-on svg { filter: var(--sign-glow); } /* own-variant: the glow on where you are */
+.chef-place .chef-logo { width: var(--sp-32); height: var(--sp-32); margin: calc(-1 * var(--sp-4)) 0 0; border-radius: 0; }
+.dock .chef-place .hand-tab-word { position: relative; } /* own-variant: the word stands on the hat's black, not under it */
+.dock .chef-place { margin-inline: var(--sp-4); gap: 0; background: var(--chef-black); color: var(--on-fill); box-shadow: var(--chef-glow); }
+.dock .chef-place[aria-current="page"] { box-shadow: var(--chef-glow-here); }
 .place-slot { position: relative; }
 .place-count { display: grid; place-items: center; min-width: var(--sp-20); height: var(--sp-20); padding: 0 var(--sp-6); border-radius: var(--radius-field, 10px); background: var(--danger-fill); color: var(--on-fill); font-size: var(--text-caption); font-weight: 700; line-height: 1; }
 .dock .place-count { position: absolute; top: calc(-1 * var(--sp-6)); left: calc(50% + var(--sp-4)); }
@@ -1649,6 +1662,9 @@ h1, h2, h3, p { margin: 0; }
 @media (width >= 48rem) and (height >= 500px) {
   :root { --side: 200px; --title-big: 2.125rem; --chat-room: 6.5rem; --dock-clear: 0px; --gutter: var(--spacing-gutter-wide, 1.5rem); }
   .dock { display: none; }
+  .gside .chef-place { height: var(--sp-40); margin-block: var(--sp-6); border-radius: var(--radius-pill, 999px); background: var(--chef-black); color: var(--on-fill); box-shadow: var(--chef-glow); } /* own-variant: Chef's own black button and glow, Brooks 22 December */
+  .gside .chef-place[aria-current="page"] { box-shadow: var(--chef-glow-here); } /* own-variant: Chef's own black button and glow, Brooks 22 December */
+  .gside .chef-place .chef-logo { width: var(--sp-28); height: var(--sp-28); margin: 0; } /* own-variant: Chef's own black button and glow, Brooks 22 December */
   .gside-name { padding: var(--sp-6) var(--sp-8) var(--sp-10); font-weight: 700; } /* own-variant: the app's name above the places, the kit has no slot for it */
   .gside-places { display: grid; gap: var(--sp-2); } /* own-variant: only the gap between the kit's own rows */
 }
@@ -1782,6 +1798,7 @@ h1, h2, h3, p { margin: 0; }
 
 /* ---------- The door: signing in, starting, no connection ---------- */
 .gate { display: grid; place-items: center; min-height: 100dvh; padding: var(--gutter); }
+.empty-state .chef-logo, .gate-logo { box-shadow: var(--logo-glow); } /* own-variant: Chef's own black button and glow, Brooks 22 December */
 .gate-logo, .chef-logo { width: var(--sp-80); height: var(--sp-80); margin-bottom: var(--sp-10); border-radius: var(--radius-tile, 18px); }
 .gate-form { width: min(100%, var(--container-popover, 21.25rem)); text-align: left; }
 
@@ -2016,6 +2033,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   var LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><radialGradient id="bgb" cx=".5" cy=".2" r="1"><stop offset="0" stop-color="#3a3a41"/><stop offset=".6" stop-color="#1b1b1e"/><stop offset="1" stop-color="#101012"/></radialGradient><radialGradient id="glowb" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff6a3d" stop-opacity=".42"/><stop offset="1" stop-color="#ff6a3d" stop-opacity="0"/></radialGradient><linearGradient id="ballb" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#ffb54a"/><stop offset=".6" stop-color="#ff7a3d"/><stop offset="1" stop-color="#fb4a56"/></linearGradient><linearGradient id="bodyb" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#ff9a3d"/><stop offset="1" stop-color="#f7335a"/></linearGradient><linearGradient id="shadeb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a1228" stop-opacity=".3"/><stop offset="1" stop-color="#8a1228" stop-opacity="0"/></linearGradient><linearGradient id="waveb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f0f11"/><stop offset="1" stop-color="#26262a"/></linearGradient><linearGradient id="sheenb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient><filter id="shb" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#5c0a1c" flood-opacity=".35"/></filter><clipPath id="cbb"><rect x="170" y="206" width="172" height="130" rx="18"/></clipPath></defs><rect width="512" height="512" rx="116" fill="url(#bgb)"/><rect width="512" height="512" rx="116" fill="url(#sheenb)"/><circle cx="256" cy="256" r="236" fill="url(#glowb)"/><g transform="translate(0,29)"><rect x="170" y="206" width="172" height="130" rx="18" fill="url(#bodyb)"/><rect x="170" y="206" width="172" height="80" fill="url(#shadeb)" clip-path="url(#cbb)"/><rect x="184" y="263" width="20" height="29" rx="10" fill="#fff"/><rect x="215" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="246" y="245" width="20" height="77" rx="10" fill="#fff"/><rect x="277" y="243" width="20" height="67" rx="10" fill="#fff"/><rect x="308" y="263" width="20" height="29" rx="10" fill="#fff"/><g filter="url(#shb)"><circle cx="164" cy="190" r="66" fill="url(#ballb)"/><circle cx="348" cy="190" r="66" fill="url(#ballb)"/><circle cx="256" cy="150" r="86" fill="url(#ballb)"/></g><rect x="170" y="350" width="172" height="42" rx="18" fill="url(#bodyb)"/></g></svg>';
   var LOGO_URL = "data:image/svg+xml," + encodeURIComponent(LOGO_SVG);
   var logoImg = (cls = "") => `<img class="chef-logo ${cls}" src="${LOGO_URL}" alt="" draggable="false">`;
+  var hatImg = () => `<img class="chef-logo" src="data:image/svg+xml,${encodeURIComponent(LOGO_SVG.replace(/<rect width="512"[^>]*>/g, "").replace(/<circle cx="256" cy="256" r="236"[^>]*>/, "").replace('viewBox="0 0 512 512"', 'viewBox="70 70 372 372"'))}" alt="" draggable="false">`;
 
   // brooks/brooks-icons.js
   (function(g) {
@@ -2580,7 +2598,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     try {
       await write(fn);
     } catch (e) {
-      put2(old);
+      if ((map.get(id) || null) === value) put2(old);
       throw e;
     }
   }
@@ -2791,7 +2809,24 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const whole = (n) => a.unit ? n : Math.ceil(n - 0.01), more = whole(a.n) - whole(b.n);
     return more > 0.01 ? amountText(more, a.unit) : "";
   }
+  var behind = /* @__PURE__ */ new Set();
+  addEventListener("online", async () => {
+    for (const id of [...behind]) {
+      const r = recipes.get(id);
+      behind.delete(id);
+      if (r?.list) await syncList(r).catch(() => {
+      });
+    }
+  });
   async function syncList(r) {
+    try {
+      await followRecipe(r);
+    } catch (e) {
+      behind.add(r.id);
+      throw e;
+    }
+  }
+  async function followRecipe(r) {
     const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
     if (!mine.length) return;
     const got = /* @__PURE__ */ new Map();
@@ -3779,8 +3814,9 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     const acts = actions.map(actHtml).join("");
     const isHere = (t) => t.id === active2 ? 'aria-current="page"' : "";
     const slot = (t) => t.id === "boodschappen" ? countHtml() : "";
-    const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
-    const tab = (t) => `<a class="hand-tab${t.id === active2 ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
+    const sign = (t) => t.id === "chef" ? hatImg() : icon(t.icon);
+    const sideRow = (t) => `<a class="gside-row${t.id === "chef" ? " chef-place" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${sign(t)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
+    const tab = (t) => `<a class="hand-tab${t.id === active2 ? " hand-tab-on" : ""}${t.id === "chef" ? " chef-place" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${sign(t)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
     const row = `${hasBack ? `<button class="round-btn round-nav" data-back aria-label="Terug" title="Terug">${icon("back")}</button>` : ""}${quiet ? `<div class="top-name" aria-hidden="true">${esc(title)}</div>` : `<h1>${esc(title)}</h1>`}${acts}`;
     const top = `<header class="phone-top page-top">${row}</header>
       <header class="mac-bar page-top">${row}</header>`;

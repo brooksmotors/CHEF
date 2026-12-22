@@ -71,7 +71,7 @@ const write = async (fn) => { try { return await fn(); } catch (e) { throw write
 async function change(map, id, value, resign, fn) {
   const old = map.get(id), put = (v) => { v ? map.set(id, v) : map.delete(id); resign(); };
   put(value);
-  try { await write(fn); } catch (e) { put(old); throw e; }
+  try { await write(fn); } catch (e) { if ((map.get(id) || null) === value) put(old); throw e; } // changed again meanwhile: that newer one stands
 }
 const resignRecipes = () => { sigRecipes = JSON.stringify(listRecipes().map(docOf)); }, resignShop = () => { sigShopping = shopSig(); };
 
@@ -233,7 +233,10 @@ export function stillToGet(need, got) {
   return more > 0.01 ? amountText(more, a.unit) : "";
 }
 /** Put this recipe's items on the list again for its remembered servings; what you ticked stays as it is, and only what comes on top is asked. */
-async function syncList(r) {
+const behind = new Set(); // lists that could not follow because the line dropped: they do once it is back
+addEventListener("online", async () => { for (const id of [...behind]) { const r = recipes.get(id); behind.delete(id); if (r?.list) await syncList(r).catch(() => {}); } });
+async function syncList(r) { try { await followRecipe(r); } catch (e) { behind.add(r.id); throw e; } }
+async function followRecipe(r) {
   const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
   if (!mine.length) return;
   const got = new Map(); // in the basket already

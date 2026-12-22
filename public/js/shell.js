@@ -2,6 +2,7 @@
 // phone = .phone-top + the floating .hand-bar; Mac = the labelled .gside + .mac-bar. The window scrolls in both.
 import { itemKey } from "./ingredients.js";
 import { $, $$, app, state, icon, esc } from "./core.js";
+import { hatImg } from "./logo.js";
 
 const PLACES = [
   { id: "recepten", label: "Recepten", icon: "book" },
@@ -88,8 +89,10 @@ export function shell(active, inner, { page = active, title = "", back: hasBack 
   const acts = actions.map(actHtml).join("");
   const isHere = (t) => (t.id === active ? 'aria-current="page"' : "");
   const slot = (t) => (t.id === "boodschappen" ? countHtml() : "");
-  const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
-  const tab = (t) => `<a class="hand-tab${t.id === active ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
+  // Chef is the eye-catcher: his own black button with the orange hat, on every screen.
+  const sign = (t) => (t.id === "chef" ? hatImg() : icon(t.icon));
+  const sideRow = (t) => `<a class="gside-row${t.id === "chef" ? " chef-place" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${sign(t)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
+  const tab = (t) => `<a class="hand-tab${t.id === active ? " hand-tab-on" : ""}${t.id === "chef" ? " chef-place" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${sign(t)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
   const row = `${hasBack ? `<button class="round-btn round-nav" data-back aria-label="Terug" title="Terug">${icon("back")}</button>` : ""}${quiet ? `<div class="top-name" aria-hidden="true">${esc(title)}</div>` : `<h1>${esc(title)}</h1>`}${acts}`;
   const top = `<header class="phone-top page-top">${row}</header>
       <header class="mac-bar page-top">${row}</header>`;
