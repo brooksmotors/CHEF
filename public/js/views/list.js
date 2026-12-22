@@ -1,4 +1,5 @@
 // The book: every recipe as a tile, with search and quick filters.
+import { itemKey } from "../ingredients.js";
 import { $, $$, app, state, api, esc, icon, hue, kindIcon, plural, toast, attachMic, shrinkPhoto, replaceRecipe, cheffing } from "../core.js";
 import { shell, go, currentHash, onAct, onTheStove } from "../shell.js";
 import { openSheet, openMenu, confirmDanger } from "../ui.js";
@@ -65,7 +66,7 @@ function readyRows() {
     const sub = r && [cookedLine(r), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" · ");
     if (r) rows.push({ sign: pic(r), title: `${h >= 5 && h < 21 ? "Vanavond" : "Morgen"} ${r.title}?`, sub: sub[0].toUpperCase() + sub.slice(1), other: ideas.length > 1, run: () => go(`#/recept/${r.id}`) });
   }
-  const n = new Set(open.map((s) => `${s.aisle}|${s.name.toLowerCase()}`)).size;
+  const n = new Set(open.map((s) => `${s.aisle}|${itemKey(s.name)}`)).size;
   if (n) rows.push({ sign: icon("cart"), title: `Nog ${plural(n, "ding", "dingen")} te halen`, sub: [...new Set(open.map((s) => s.source).filter(Boolean))].join(", ") || "Op jullie boodschappenlijst", run: () => go("#/boodschappen") });
   const half = all.find((r) => !r.steps.length || !r.ingredients.length);
   if (half) rows.push({ sign: icon("pencil"), title: `${half.title} is nog niet af`, sub: half.ingredients.length ? "Er staan nog geen stappen in" : "Er staan nog geen ingrediënten in", run: () => { go(`#/recept/${half.id}`); setTimeout(() => editSheet(half), 250); } });

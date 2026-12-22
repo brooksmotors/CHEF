@@ -2410,7 +2410,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const said = words(step).map(stem);
     return ingredients.filter((i) => words(i.name).map(stem).some((n) => said.some((w) => same(w, n))));
   }
-  var AISLES, FRACTIONS, fmtNum, PAIRS, ONE, unitOne, amountText, toBuy, UNITS, lineRe, fracVal, AISLE_GUESS, guessAisle, ingToLine, fmtClock, PLAIN, words, stem, STOCK, same;
+  var AISLES, FRACTIONS, fmtNum, PAIRS, ONE, unitOne, amountText, toBuy, UNITS, lineRe, fracVal, AISLE_GUESS, guessAisle, ingToLine, fmtClock, PLAIN, words, stem, STOCK, same, oneOf, itemKey;
   var init_ingredients = __esm({
     "public/js/ingredients.js"() {
       AISLES = [
@@ -2426,7 +2426,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       ];
       FRACTIONS = { "\xBD": 0.5, "\xBC": 0.25, "\xBE": 0.75, "\u2153": 1 / 3, "\u2154": 2 / 3 };
       fmtNum = (n) => {
-        const r = Math.round(n * 100) / 100;
+        const r = n >= 20 ? Math.round(n) : Math.round(n * 100) / 100;
         const whole = Math.floor(r), rest = r - whole;
         if (r < 10) {
           for (const [sign, v] of Object.entries(FRACTIONS)) if (Math.abs(rest - v) < 0.02) return (whole || "") + sign;
@@ -2456,6 +2456,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         return n || null;
       };
       AISLE_GUESS = [
+        ["Houdbaar", /kokosmelk|passata|tomatenpuree|tomatenblokjes|gepelde tomaten|bouillon|\bfond\b|pindakaas|\bblik|saus\b|olie\b|azijn/i],
+        // before the milk, the meat and the vegetables they are named after
         ["Kruiden & specerijen", /\bzout\b|peper\b|komijn|kaneel|paprikapoeder|oregano|tijm|kerrie|curry|nootmuskaat|kurkuma|laurier|vlokken|bitters|kruidnagel|kardemom|ras el hanout|za'?atar|sumak|vanille/i],
         ["Dranken", /pisco|\bgin\b|\brum\b|wodka|vodka|tequila|mezcal|wijn|bier|tonic|whisky|whiskey|likeur|vermout|prosecco|cava|champagne|soda|spuitwater|aperol|campari|espresso|koffie|\bthee\b|\bsap\b|cola/i],
         ["Groente & fruit", /\bui\b|uien|sjalot|knoflook|tomaat|tomaten|paprika|avocado|limoen|citroen|\bsla\b|spinazie|wortel|courgette|aubergine|appel|banaan|gember|koriander|peterselie|basilicum|munt|champignon|paddenstoel|aardappel|prei|komkommer|chili|peper(?:tje)?s?\b|lente-?ui|bes\b|bessen|aardbei|mango|sinaasappel|venkel|biet|broccoli|bloemkool|kool\b|boontjes|sperzie|pompoen|radijs|rucola|bosui|dille|bieslook|selderij|peer|perzik|ananas|granaatappel|taugé|paksoi/i],
@@ -2477,6 +2479,17 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       stem = (w) => w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w;
       STOCK = /bouillon|fond/;
       same = (a, b) => a === b || (a === "kip" || b === "kip") && a.startsWith("kip") && b.startsWith("kip") && !STOCK.test(a + b) || Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a));
+      oneOf = (w) => {
+        if (w === "eieren") return "ei";
+        if (w === "uien") return "ui";
+        w = w.replace(/['’]s$/, "");
+        for (let was; was !== w; ) {
+          was = w;
+          w = w.replace(/^(.{3,})en$/, "$1").replace(/^(.{4,})s$/, "$1");
+        }
+        return w.replace(/([aeou])\1/g, "$1").replace(/([^aeiou])\1$/, "$1");
+      };
+      itemKey = (name) => String(name || "").trim().toLowerCase().split(/\s+/).map(oneOf).join(" ");
     }
   });
 
@@ -2724,7 +2737,12 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       const amount = stillToGet(i.amount, got.get(key));
       amount ? wanted.set(key, { ...i, amount }) : wanted.delete(key);
     }
+    const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
     for (const s of mine) {
+      if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) {
+        await dropItem(s.id);
+        continue;
+      }
       if (s.own || s.checked) continue;
       const key = s.name.toLowerCase(), i = wanted.get(key);
       wanted.delete(key);
@@ -3745,6 +3763,7 @@ Verhaal: ${r.story}` : "");
   var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, PLACE, STILL_COOKING, places, keepPlace, cookingNow, cookPlace, offTheStove, onTheStove, cookStep, onlyLooking, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
   var init_shell = __esm({
     "public/js/shell.js"() {
+      init_ingredients();
       init_core();
       PLACES = [
         { id: "recepten", label: "Recepten", icon: "book" },
@@ -3821,7 +3840,7 @@ Verhaal: ${r.story}` : "");
         if (same2 && e.state?.cook == null) dispatchEvent(new Event("rb-cook-closed"));
         else paint();
       });
-      openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size;
+      openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${itemKey(s.name)}`)).size;
       countHtml = () => {
         const n = openCount();
         return n ? `<span class="place-count" aria-label="${n} nog te halen">${n}</span>` : "";
@@ -4873,7 +4892,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       parts.forEach((p, i) => p.forEach((el) => el.hidden = i !== at2));
       const last = at2 === parts.length - 1;
       more.hidden = !last;
-      next.textContent = last ? "Klaar" : "Volgende";
+      next.textContent = last ? "Zet in het boek" : "Volgende";
       if (move) {
         s.scroller.scrollTop = 0;
         $("input, textarea", parts[at2][at2 === 1 ? 1 : 0]).focus();
@@ -5079,7 +5098,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       const sub = r && [cookedLine(r), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" \xB7 ");
       if (r) rows.push({ sign: pic(r), title: `${h >= 5 && h < 21 ? "Vanavond" : "Morgen"} ${r.title}?`, sub: sub[0].toUpperCase() + sub.slice(1), other: ideas.length > 1, run: () => go(`#/recept/${r.id}`) });
     }
-    const n = new Set(open2.map((s) => `${s.aisle}|${s.name.toLowerCase()}`)).size;
+    const n = new Set(open2.map((s) => `${s.aisle}|${itemKey(s.name)}`)).size;
     if (n) rows.push({ sign: icon("cart"), title: `Nog ${plural(n, "ding", "dingen")} te halen`, sub: [...new Set(open2.map((s) => s.source).filter(Boolean))].join(", ") || "Op jullie boodschappenlijst", run: () => go("#/boodschappen") });
     const half = all.find((r) => !r.steps.length || !r.ingredients.length);
     if (half) rows.push({ sign: icon("pencil"), title: `${half.title} is nog niet af`, sub: half.ingredients.length ? "Er staan nog geen stappen in" : "Er staan nog geen ingredi\xEBnten in", run: () => {
@@ -5440,6 +5459,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   var originOf, withFlag, DIETS, hasDiet, meta, placeholder, ideaTurn, DAY, daysAgo, cookedLine, FIRST, looksLikeUrl, newDraft, keepDraft;
   var init_list = __esm({
     "public/js/views/list.js"() {
+      init_ingredients();
       init_core();
       init_shell();
       init_ui();
@@ -5872,7 +5892,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function groupItems(items) {
     const groups = /* @__PURE__ */ new Map();
     for (const s of items) {
-      const key = `${s.checked ? 1 : 0}|${s.aisle}|${s.name.trim().toLowerCase()}`;
+      const key = `${s.checked ? 1 : 0}|${s.aisle}|${itemKey(s.name)}`;
       const g = groups.get(key);
       if (!g) {
         groups.set(key, { key, name: s.name, aisle: s.aisle, checked: s.checked, amount: s.amount, source: s.source, items: [s] });

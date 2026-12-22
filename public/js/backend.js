@@ -239,7 +239,9 @@ async function syncList(r) {
   for (const i of listItems(r, r.list.servings, [...r.list.skip, ...own])) { const key = i.name.toLowerCase(), w = wanted.get(key); wanted.set(key, w ? { ...w, amount: mergeAmounts(w.amount, i.amount) } : i); }
   for (const [key, i] of wanted) if (got.has(key)) { const amount = stillToGet(i.amount, got.get(key)); amount ? wanted.set(key, { ...i, amount }) : wanted.delete(key); }
   // A row stays the same row, so a finger on it or a row just taken off is never surprised by a new one.
+  const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
   for (const s of mine) {
+    if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) { await dropItem(s.id); continue; } // you changed the amount, but the recipe no longer asks for it
     if (s.own || s.checked) continue;
     const key = s.name.toLowerCase(), i = wanted.get(key); wanted.delete(key);
     if (!shopping.has(s.id)) continue; // taken off meanwhile

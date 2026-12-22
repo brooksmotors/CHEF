@@ -299,7 +299,7 @@ function oneByOne(body, s) {
   let at = 0;
   const show = (move) => {
     parts.forEach((p, i) => p.forEach((el) => (el.hidden = i !== at)));
-    const last = at === parts.length - 1; more.hidden = !last; next.textContent = last ? "Klaar" : "Volgende";
+    const last = at === parts.length - 1; more.hidden = !last; next.textContent = last ? "Zet in het boek" : "Volgende";
     if (move) { s.scroller.scrollTop = 0; $("input, textarea", parts[at][at === 1 ? 1 : 0]).focus(); }
   };
   body.addEventListener("submit", () => { if (at === parts.length - 1) return s.close(); at++; show(true); });

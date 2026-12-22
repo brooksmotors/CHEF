@@ -1,7 +1,7 @@
 // Cook mode shows the amounts a step needs: the match must find what is named and nothing else.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ingredientsIn, amountText, toBuy } from "../public/js/ingredients.js";
+import { ingredientsIn, amountText, toBuy, itemKey, guessAisle } from "../public/js/ingredients.js";
 
 globalThis.addEventListener ||= () => {}; // backend.js listens for "online"; Node has no window
 const { mergeAmounts, stillToGet } = await import("../public/js/backend.js");
@@ -43,4 +43,11 @@ test("what is in the basket stays, more people only ask for the rest", () => {
   assert.equal(stillToGet("1", "½"), "");
   assert.equal(stillToGet("2½", "1"), "2");
   assert.equal(stillToGet("", ""), "");
+});
+
+test("one thing is one row, in the right aisle, in amounts you can weigh", () => {
+  for (const [a, b] of [["limoen", "Limoenen"], ["ui", "uien"], ["tomaat", "tomaten"], ["ei", "eieren"], ["rode paprika", "rode paprika's"], ["citroen", "citroenen"], ["wortel", "wortels"], ["aardappel", "aardappelen"]]) assert.equal(itemKey(a), itemKey(b), a);
+  for (const [a, b] of [["ui", "prei"], ["melk", "kokosmelk"], ["rode ui", "ui"], ["bes", "bessensap"]]) assert.notEqual(itemKey(a), itemKey(b));
+  assert.deepEqual(["tomatenblokjes", "kokosmelk", "kippenbouillon", "tomaten", "melk"].map(guessAisle), ["Houdbaar", "Houdbaar", "Houdbaar", "Groente & fruit", "Zuivel & eieren"]);
+  assert.equal(amountText(333.333, "g"), "333 g");
 });

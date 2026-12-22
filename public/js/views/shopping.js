@@ -1,6 +1,6 @@
 // The shopping list: grouped by aisle, tick off in the shop, swipe to remove.
 import { $, $$, app, state, api, esc, icon, toast, haptic, plural, replaceRecipe } from "../core.js";
-import { guessAisle, toBuy } from "../ingredients.js";
+import { guessAisle, itemKey, toBuy } from "../ingredients.js";
 import { shell, go, refreshBadge, onAct, showAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
@@ -11,7 +11,7 @@ import { mergeAmounts } from "../backend.js";
 export function groupItems(items) {
   const groups = new Map();
   for (const s of items) {
-    const key = `${s.checked ? 1 : 0}|${s.aisle}|${s.name.trim().toLowerCase()}`;
+    const key = `${s.checked ? 1 : 0}|${s.aisle}|${itemKey(s.name)}`;
     const g = groups.get(key);
     if (!g) { groups.set(key, { key, name: s.name, aisle: s.aisle, checked: s.checked, amount: s.amount, source: s.source, items: [s] }); continue; }
     g.items.push(s); g.amount = mergeAmounts(g.amount, s.amount);

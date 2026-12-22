@@ -1,5 +1,6 @@
 // The frame around every page, built from the shared Brooks blocks (kit .app-shell):
 // phone = .phone-top + the floating .hand-bar; Mac = the labelled .gside + .mac-bar. The window scrolls in both.
+import { itemKey } from "./ingredients.js";
 import { $, $$, app, state, icon, esc } from "./core.js";
 
 const PLACES = [
@@ -61,7 +62,7 @@ addEventListener("popstate", (e) => {
 export const isMac = () => matchMedia("(width >= 48rem) and (height >= 500px)").matches;
 
 // The same thing from two dishes is one row on the list, so it counts once.
-const openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size;
+const openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${itemKey(s.name)}`)).size;
 const countHtml = () => { const n = openCount(); return n ? `<span class="place-count" aria-label="${n} nog te halen">${n}</span>` : ""; };
 
 /** Update the number on Boodschappen without redrawing the page. */
