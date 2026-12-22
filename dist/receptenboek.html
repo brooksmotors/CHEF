@@ -1994,6 +1994,7 @@ button.check:active { transform: scale(0.85); }
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; max-height: calc(100dvh - var(--st) - 12px);
   background: var(--paper); border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; padding-bottom: env(safe-area-inset-bottom); will-change: transform;
+  translate: none; min-height: 0; /* the kit's own .sheet starts off screen and waits for its .is-in; ours moves with transform */
 }
 .sheet::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--paper); } /* no gap when pulled up */
 .sheet.fade { opacity: 0; transition: opacity 200ms ease; }
