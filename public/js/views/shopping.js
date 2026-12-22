@@ -34,11 +34,11 @@ export function splitItem(v) {
 
 // The list you emptied last, on this device: it can come back for a day, also next to a new one.
 const WAS = "rb_was";
-const lastList = () => { try { const w = JSON.parse(localStorage.getItem(WAS) || "null"); return w && Date.now() - w.at < 86_400_000 ? w.items : null; } catch { return null; } };
+const lastList = (wiped = false) => { try { const w = JSON.parse(localStorage.getItem(WAS) || "null"); return w && Date.now() - w.at < 86_400_000 && (!wiped || w.wiped) ? w.items : null; } catch { return null; } };
 const ADD = "rb_add"; // what you were typing in the box, or could not be saved
 const keepAdd = (v) => { try { if (v) localStorage.setItem(ADD, v); else localStorage.removeItem(ADD); } catch { /* private mode */ } };
 const lastAdd = () => { try { return localStorage.getItem(ADD) || ""; } catch { return ""; } };
-const keepLast = (items) => { try { if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items })); else localStorage.removeItem(WAS); } catch { /* private mode */ } };
+const keepLast = (items, wiped = false) => { try { if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items, wiped })); else localStorage.removeItem(WAS); } catch { /* private mode */ } };
 
 export function renderShopping() {
   const order = state.me.aisles;
@@ -94,7 +94,8 @@ export function renderShopping() {
       (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") +
       (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") +
-      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "") +
+      (total && lastList(true) ? `<p class="hint"><button class="link" data-was>Zet gewiste lijst terug</button></p>` : ""); // someone added something since: the way back stays in sight
     refreshBadge();
     showAct("more", total > 0);
     $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
@@ -199,7 +200,7 @@ export function renderShopping() {
     } },
     lastList() && { label: "Zet vorige lijst terug", icon: "again", run: () => putBack(lastList()) },
     { label: "Wis hele lijst", icon: "trash", danger: true, run: () => confirmDanger({ title: "Hele lijst wissen?", text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.", action: "Wis hele lijst",
-      onConfirm: async () => { keepLast([...state.shopping]); try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
+      onConfirm: async () => { keepLast([...state.shopping], true); try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { toast(ex.message); } } }) },
   ]));
   draw();
   return draw;

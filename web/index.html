@@ -3546,6 +3546,8 @@ ${fullRecipe(r)}`,
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
       const there = onList().some((s) => s.recipe === r.id);
+      const old = body.add ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.length > 0 && old.every((s) => s.checked);
+      if (again) for (const s of old) await takeOff(s);
       const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || body.add && shoppingList().some((s) => s.recipe === r.id)) && r.list?.since ? r.list.since : sqlNow() } });
       if (body.sync) {
         if (there) await syncList(u);
@@ -6979,7 +6981,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
           delete want[rec.id];
         });
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button>${lastList() ? `<button class="link" data-was>Zet vorige lijst terug</button>` : ""}</div>` : "") + (total && !open2.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<section><h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div></section>`).join("") + (done.length ? `<section><div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-finish>Boodschappen gedaan</button></div><div class="group">${done.map(row).join("")}</div></section>` : "") + (total && lastList(true) ? `<p class="hint"><button class="link" data-was>Zet gewiste lijst terug</button></p>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
@@ -7161,7 +7163,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
         text: "Alles gaat van de lijst af, ook wat nog niet in het mandje ligt.",
         action: "Wis hele lijst",
         onConfirm: async () => {
-          keepLast([...state.shopping]);
+          keepLast([...state.shopping], true);
           try {
             state.shopping = await api("/api/shopping?all=1", { method: "DELETE" });
             draw2();
@@ -7224,10 +7226,10 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       init_backend();
       init_owed();
       WAS = "rb_was";
-      lastList = () => {
+      lastList = (wiped = false) => {
         try {
           const w = JSON.parse(localStorage.getItem(WAS) || "null");
-          return w && Date.now() - w.at < 864e5 ? w.items : null;
+          return w && Date.now() - w.at < 864e5 && (!wiped || w.wiped) ? w.items : null;
         } catch {
           return null;
         }
@@ -7247,9 +7249,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           return "";
         }
       };
-      keepLast = (items) => {
+      keepLast = (items, wiped = false) => {
         try {
-          if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items }));
+          if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items, wiped }));
           else localStorage.removeItem(WAS);
         } catch {
         }
