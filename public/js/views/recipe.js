@@ -108,12 +108,13 @@ export async function renderRecipe(id) {
   if (r.thumb_url && r.photo_url === r.thumb_url) api(`/api/photo/${r.id}`).then(({ url }) => { const img = $(".hero img", app); if (url && img && currentHash() === `#/recept/${r.id}`) img.src = url; }).catch(() => {});
 
   // The chosen servings are remembered; when this recipe is on the list, the list follows.
-  let syncT;
+  let syncT, saved = null;
   const follow = () => {
-    drawIngs(); r.list = { ...(r.list || { skip: [] }), servings: m.n };
-    clearTimeout(syncT);
+    drawIngs(); const was = r.list; r.list = { ...(was || { skip: [] }), servings: m.n };
+    clearTimeout(syncT); saved ??= { list: was };
     syncT = setTimeout(async () => {
-      try { const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); } catch { /* the list catches up next time */ }
+      try { const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { servings: m.n, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge(); } catch { r.list = saved.list; /* not saved: the list keeps the number its amounts belong to */ }
+      saved = null;
     }, 500);
   };
   bindStepper($("#serv"), (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); follow(); });

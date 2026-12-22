@@ -34,6 +34,9 @@ export function splitItem(v) {
 // The list you emptied last, on this device: it can come back until you start a new one.
 const WAS = "rb_was";
 const lastList = () => { try { const w = JSON.parse(localStorage.getItem(WAS) || "null"); return w && Date.now() - w.at < 86_400_000 ? w.items : null; } catch { return null; } };
+const ADD = "rb_add"; // what you were typing in the box, or could not be saved
+const keepAdd = (v) => { try { if (v) localStorage.setItem(ADD, v); else localStorage.removeItem(ADD); } catch { /* private mode */ } };
+const lastAdd = () => { try { return localStorage.getItem(ADD) || ""; } catch { return ""; } };
 const keepLast = (items) => { try { if (items) localStorage.setItem(WAS, JSON.stringify({ at: Date.now(), items })); else localStorage.removeItem(WAS); } catch { /* private mode */ } };
 
 export function renderShopping() {
@@ -73,11 +76,15 @@ export function renderShopping() {
       const el = $(`[data-rec="${CSS.escape(rec.id)}"]`);
       const step = (d) => {
         const n = nOf(rec), v = Math.max(1, Math.min(100, n + d)); if (v === n) return;
-        haptic(); rec.list = { ...(rec.list || { skip: [] }), servings: v }; draw();
+        haptic(); replaceRecipe({ ...rec, list: { ...(rec.list || { skip: [] }), servings: v } }); draw(); // a copy: when saving fails the real one is still right
         clearTimeout(syncT[rec.id]);
         syncT[rec.id] = setTimeout(async () => {
-          try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: rec.list.servings, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(res.recipe); draw(); }
-          catch (ex) { toast(ex.message); }
+          try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { json: { servings: v, sync: true } }); state.shopping = res.list; if (res.recipe) replaceRecipe(res.recipe); draw(); }
+          catch (ex) { // back to the number the amounts below really belong to
+            toast(ex.message); await loadShopping();
+            try { replaceRecipe(await api(`/api/recipes/${rec.id}`)); } catch { /* gone meanwhile */ }
+            draw();
+          }
         }, 400);
       };
       bindStepper(el, step);
@@ -164,12 +171,17 @@ export function renderShopping() {
   }
 
   const f = $(".add-row");
+  const input = $("input", f); input.value = lastAdd(); input.addEventListener("input", () => keepAdd(input.value));
   f.onsubmit = async (e) => {
-    e.preventDefault(); const input = $("#add"), v = input.value.trim(); if (!v) return;
+    e.preventDefault(); const v = input.value.trim(); if (!v) return;
     const { name, amount } = splitItem(v);
     input.value = "";
-    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); draw(); }
-    catch (ex) { toast(ex.message); input.value = v; }
+    try { state.shopping = await api("/api/shopping", { json: { items: [{ name, amount, aisle: guessAisle(name) }] } }); keepAdd(input.value); draw(); }
+    catch (ex) { // it goes on the list by itself once the line is back, unless you changed it
+      toast(ex.message); input.value = v; keepAdd(v);
+      addEventListener("online", () => { if (input.isConnected && input.value.trim() === v) f.requestSubmit(); }, { once: true });
+      return;
+    }
     input.focus();
   };
   const listText = () => {

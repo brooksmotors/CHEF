@@ -64,7 +64,7 @@ const writeError = (e) => {
   if (e instanceof ApiError) return e;
   if (e?.code === "quota_exceeded") return fail("De opslag is vol. Verwijder eerst iets.", 507);
   if (e?.code === "invalid_argument") { return fail(me.readOnly ? "Je kunt hier alleen meelezen. Vraag de eigenaar om bewerkrechten." : "Bewaren lukte niet. Misschien is dit te groot, of mag je hier niet schrijven.", 403); }
-  return Object.assign(fail("Bewaren lukte niet. Probeer het zo nog eens.", 503), { code: e?.code });
+  return Object.assign(fail("Niet bewaard. Probeer het zo opnieuw.", 503), { code: e?.code });
 };
 const write = async (fn) => { try { return await fn(); } catch (e) { throw writeError(e); } };
 /** Change what is on screen at once, then store it; storing failed: as it was, so trying again never counts double. */
