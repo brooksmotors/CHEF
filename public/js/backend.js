@@ -211,17 +211,27 @@ const listItems = (r, servings, skipNames) => {
   const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
   return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? amountText(i.qty * factor, i.unit) : "" }));
 };
-/** Put this recipe's items on the list again for its remembered servings; what you ticked stays ticked. */
+/** What is still to get, once `got` is in the basket. Amounts that cannot be compared: what you ticked is enough. */
+export function stillToGet(need, got) {
+  const a = parseAmount(need), b = parseAmount(got);
+  if (!a || !b || unitOne(a.unit) !== unitOne(b.unit)) return "";
+  const whole = (n) => (a.unit ? n : Math.ceil(n - 0.01)), more = whole(a.n) - whole(b.n); // half a pepper is bought as a whole one
+  return more > 0.01 ? amountText(more, a.unit) : "";
+}
+/** Put this recipe's items on the list again for its remembered servings; what you ticked stays as it is, and only what comes on top is asked. */
 async function syncList(r) {
   const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
   if (!mine.length) return;
-  const ticked = new Set(mine.filter((s) => s.checked).map((s) => s.name.toLowerCase()));
+  const got = new Map(); // in the basket already
+  for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
   const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
   // What you changed by hand stays as you wrote it; only the rest follows the number of people.
   const own = mine.filter((s) => s.own).map((s) => s.own);
-  for (const s of mine) if (!s.own) await dropItem(s.id);
-  await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
-  for (const s of [...shopping.values()]) if (s.recipe === r.id && ticked.has(s.name.toLowerCase())) await putItem({ ...s, checked: true });
+  for (const s of mine) if (!s.own && !s.checked) await dropItem(s.id);
+  await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).flatMap((i) => {
+    const key = i.name.toLowerCase(), amount = got.has(key) ? stillToGet(i.amount, got.get(key)) : i.amount;
+    return got.has(key) && !amount ? [] : [{ ...i, amount, aisle: aisles.get(key) || i.aisle }];
+  }), r.title, false, r.id);
   emit("shopping"); // the screens on this device follow too
 }
 

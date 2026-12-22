@@ -2,7 +2,7 @@
 // a reload), and show as a small pill above the tab bar.
 import { $, state, esc, icon, toast, haptic } from "./core.js";
 import { fmtClock, findTimers } from "./ingredients.js";
-import { go, currentHash, cookPlace } from "./shell.js";
+import { go, currentHash, cookStep, cookPlace, cookingNow } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000;
@@ -106,11 +106,11 @@ function draw() {
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
   root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
-  // The pill brings you back to where you were: its cooking step, or the recipe if you were not in cook mode.
+  // The pill brings you back to the step you were at; while cooking, to the step of that timer. Not cooking: the recipe.
   root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => {
     const hash = `#/recept/${p.dataset.of}`;
     if (e.target.closest("button") || !state.recipes.some((r) => r.id === p.dataset.of)) return;
-    if (cookPlace(hash)) go(hash, Number(p.dataset.step)); else if (currentHash() !== hash) go(hash);
+    if (cookStep() != null && currentHash() === hash) go(hash, Number(p.dataset.step)); else if (cookingNow(hash)) go(hash, cookPlace(hash)); else if (currentHash() !== hash) go(hash);
   }));
 }
 

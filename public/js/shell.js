@@ -32,14 +32,18 @@ export const back = () => { if (depth > 0 && here()) return history.back(); curr
 const PLACE = "rb_cook", STILL_COOKING = 6 * 3600_000;
 let places = {};
 try { places = JSON.parse(localStorage.getItem(PLACE) || "{}"); } catch { /* start clean */ }
-const keepPlace = (hash, step) => { places[hash] = { step, at: Date.now() }; try { localStorage.setItem(PLACE, JSON.stringify(places)); } catch { /* private mode */ } };
+const keepPlace = (hash, step, done) => { places[hash] = { step, done, at: Date.now() }; try { localStorage.setItem(PLACE, JSON.stringify(places)); } catch { /* private mode */ } };
+const cookingNow = (hash) => !!places[hash] && !places[hash].done && Date.now() - places[hash].at < STILL_COOKING;
 /** The step you left this recipe at; 0 = from the start. */
-export const cookPlace = (hash = current) => { const p = places[hash]; return p && Date.now() - p.at < STILL_COOKING ? p.step : 0; };
+export const cookPlace = (hash = current) => (cookingNow(hash) ? places[hash].step : 0);
+/** The recipe on the stove (past its first step), the last one you touched: { hash, step }, or null. */
+export const onTheStove = () => Object.entries(places).filter(([h, p]) => p.step > 0 && cookingNow(h)).sort((a, b) => b[1].at - a[1].at).map(([hash, p]) => ({ hash, step: p.step }))[0] || null;
+export { cookingNow };
 
 /** Cook mode lies on top of a recipe: Back closes it, and a reload opens it again at the same step. */
 export const cookStep = () => here()?.cook ?? null;
 export function setCookStep(step, done = false) {
-  keepPlace(current, done ? 0 : step);
+  keepPlace(current, done ? 0 : step, done);
   if (cookStep() == null) put("pushState", { chef: current, depth: ++depth, cook: step });
   else put("replaceState", { ...here(), cook: step });
 }

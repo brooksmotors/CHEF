@@ -194,9 +194,9 @@ export function shopSheet(r, onDone, save) {
   let s;
   const draw = () => {
     const n = r.ingredients.length - skip.size, f = people / (r.servings || 1);
-    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink uit wat je al hebt.</p>
-      <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
-        <span class="done-tick" aria-hidden="true" aria-checked="${!skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
+    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink aan wat je al hebt.</p>
+      <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${skip.has(idx)}">
+        <span class="done-tick" aria-hidden="true" aria-checked="${skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
     bindStepper(body, (d) => { people = Math.max(1, Math.min(100, people + d)); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; });
     $$(".pick", body).forEach((b) => (b.onclick = () => { const i = Number(b.dataset.i); skip.has(i) ? skip.delete(i) : skip.add(i); haptic(); const top = s.scroller.scrollTop; draw(); s.scroller.scrollTop = top; }));
@@ -294,6 +294,7 @@ export function editSheet(r, { fresh = false } = {}) {
   const body = document.createElement("form");
   body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
+    <label class="labelled"><span>Voor hoeveel personen</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
     <label class="labelled"><span>Ingrediënten</span><textarea class="field" name="ingredients" rows="7" placeholder="Eén per regel, bijv.&#10;6 cl pisco&#10;1 eiwit&#10;2 el suikersiroop">${esc(r.ingredients.map(ingToLine).join("\n"))}</textarea><small>Eén per regel: hoeveelheid, eenheid, naam. Na een komma een notitie.</small></label>
     <label class="labelled"><span>Bereiding</span><textarea class="field" name="steps" rows="7" placeholder="Eén stap per regel. Noem tijden ('bak 8 minuten'), dan krijg je er een timer bij.">${esc(r.steps.join("\n"))}</textarea></label>
     <details class="fold-row"><summary><span class="fold-label">Meer invullen</span>${icon("next")}</summary><div class="fold-body">
@@ -303,7 +304,6 @@ export function editSheet(r, { fresh = false } = {}) {
     </div>
     <label class="labelled"><span>Waar vandaan</span><input class="field" name="origin" value="${esc(r.origin)}" placeholder="Bijv. Peru, of 'zelf bedacht'"></label>
     <div class="two">
-      <label class="labelled"><span>Voor hoeveel</span><input class="field" name="servings" type="number" inputmode="numeric" min="1" value="${r.servings}"></label>
       <label class="labelled"><span>Minuten</span><input class="field" name="minutes" type="number" inputmode="numeric" min="0" value="${r.minutes || ""}"></label>
     </div>
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>

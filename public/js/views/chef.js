@@ -10,7 +10,7 @@ const scrollToEnd = (smooth = true) => requestAnimationFrame(() =>
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: smooth ? "smooth" : "auto" }));
 
 function suggestions() {
-  const own = state.recipes.slice(0, 40);
+  const own = state.recipes.filter((r) => r.ingredients.length && r.steps.length).slice(0, 40);
   const pick = own.length ? own[Math.floor(Math.random() * own.length)] : null;
   return [
     "Ik wil vanavond pasta maken voor 2",
@@ -55,7 +55,7 @@ export async function renderChef() {
 
   const drawExtra = () => {
     const ctx = state.chefContext;
-    const tag = (inner, label, attr) => `<span class="chat-chip" data-quiet>${inner}<button class="chip-x hit" type="button" aria-label="${label}" ${attr}>${icon("x")}</button></span>`;
+    const tag = (inner, label, attr) => `<span class="chat-chip chip-of" data-quiet>${inner}<button class="chip-x hit" type="button" aria-label="${label}" ${attr}>${icon("x")}</button></span>`;
     extra.innerHTML = (canTalk ? (talk
       ? `<button class="chat-chip talk-on" type="button" data-stoptalk aria-label="Stop gesprek"><i class="pulse"></i>Ik luister, tik om te stoppen</button>` +
         (dutchVoice() ? `<button class="chat-chip" data-quiet type="button" data-aloud aria-pressed="${readAloud}">${icon("speaker")}Voorlezen ${readAloud ? "aan" : "uit"}</button>` : "")

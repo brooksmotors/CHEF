@@ -250,7 +250,7 @@ h1, h2, h3, p { margin: 0; }
 .servings-pick { display: grid; place-items: center; margin-block: var(--sp-8) var(--sp-20); }
 .servings-pick > * { zoom: 1.4; }
 .stepper-value { white-space: nowrap; padding-inline: var(--sp-4); }
-.pick[aria-checked="false"] .item-name { color: var(--stone); }
+.pick[aria-checked="true"] .item-name { color: var(--stone); }
 .star-input { display: flex; justify-content: center; margin-block: var(--sp-8) var(--sp-16); }
 .star-pick { display: grid; place-items: center; width: var(--sp-56); height: var(--sp-56); padding: 0; border: 0; background: none; color: var(--line); cursor: pointer; transition: scale var(--dur-tap); }
 .star-pick:active { scale: 0.9; }
@@ -336,7 +336,8 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .composer-extra:empty { display: none; }
 .composer-extra svg { flex: none; width: var(--sp-16); height: var(--sp-16); }
 .chip-x { display: grid; place-items: center; width: var(--sp-20); height: var(--sp-20); padding: 0; border: 0; background: none; color: var(--stone); cursor: pointer; }
-.chip-name { max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
+.chip-of { min-width: 0; flex: 0 1 auto; }
+.chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip-img { width: var(--sp-24); height: var(--sp-24); border-radius: var(--radius-sm, 4px); object-fit: cover; }
 .talk-on { background: var(--danger-fill, var(--danger)); color: var(--on-fill); }
 .pulse { width: var(--sp-8); height: var(--sp-8); border-radius: 50%; background: currentColor; animation: pulse 1.4s infinite; }

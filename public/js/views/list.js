@@ -1,6 +1,6 @@
 // The book: every recipe as a tile, with search and quick filters.
 import { $, $$, app, state, api, esc, icon, hue, kindIcon, plural, toast, attachMic, shrinkPhoto, replaceRecipe, cheffing } from "../core.js";
-import { shell, go, currentHash, onAct } from "../shell.js";
+import { shell, go, currentHash, onAct, onTheStove } from "../shell.js";
 import { openSheet, openMenu, confirmDanger } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
@@ -57,7 +57,9 @@ function readyRows() {
   const pic = (r) => (r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r));
   // Everything for a dish is in: that one is ready to cook.
   const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
-  if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
+  const stove = onTheStove(), pot = stove && all.find((r) => `#/recept/${r.id}` === stove.hash);
+  if (pot?.steps.length > stove?.step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${stove.step + 1} van ${pot.steps.length}`, run: () => go(stove.hash, stove.step) });
+  else if (inHouse) rows.push({ sign: pic(inHouse), title: `${inHouse.title} maken`, sub: "Alle boodschappen zijn binnen", run: () => go(`#/recept/${inHouse.id}`) });
   else {
     const ideas = dinnerIdeas(), r = ideas[ideaTurn % (ideas.length || 1)], h = new Date().getHours();
     const sub = r && [cookedLine(r), r.minutes ? `${r.minutes} min` : ""].filter(Boolean).join(" · ");
@@ -266,8 +268,12 @@ export function newRecipeSheet() {
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <button class="link wide" data-self>Vul het zelf in</button>`;
-  const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => keepDraft(text.value) });
-  const text = $("textarea", body); text.value = newDraft; text.addEventListener("input", () => keepDraft(text.value)); // closed by accident: your words are still there
+  let keep = false;
+  const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => { // closed: a clean sheet next time, with one tap back; only a closed app keeps your words by itself
+    const words = text.value; if (!words.trim() || keep) return;
+    keepDraft(""); toast("Tekst weggegooid", { action: "Zet terug", run: () => { keepDraft(words); newRecipeSheet(); } });
+  } });
+  const text = $("textarea", body); text.value = newDraft; text.addEventListener("input", () => keepDraft(text.value));
   const err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
   let photo = null;
   attachMic($(".mic", body), text);
@@ -283,7 +289,7 @@ export function newRecipeSheet() {
     };
     inp.click();
   };
-  $("[data-self]", body).onclick = async () => { s.close(); await createAndEdit({ title: "" }); };
+  $("[data-self]", body).onclick = async () => { keep = true; s.close(); await createAndEdit({ title: "" }); };
   read.onclick = async () => {
     const value = text.value.trim();
     if (!value && !photo) { err.textContent = "Plak of typ eerst een recept, of kies een foto."; return; }

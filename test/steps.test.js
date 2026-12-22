@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { ingredientsIn, amountText, toBuy } from "../public/js/ingredients.js";
 
 globalThis.addEventListener ||= () => {}; // backend.js listens for "online"; Node has no window
-const { mergeAmounts } = await import("../public/js/backend.js");
+const { mergeAmounts, stillToGet } = await import("../public/js/backend.js");
 
 const list = ["rode paprika", "ui", "eieren", "tomatenblokjes", "komijn", "extra vierge olijfolie", "citroenen", "zout"].map((name) => ({ name }));
 const names = (s) => ingredientsIn(s, list).map((i) => i.name);
@@ -34,4 +34,13 @@ test("an amount is written one way: fractions, and the unit follows the number",
   assert.equal(mergeAmounts("1 stengel", "2 stengels"), "3 stengels");
   assert.equal(mergeAmounts("1½ el", "0,5 el"), "2 el");
   assert.equal(mergeAmounts("1 el", "100 g"), "1 el + 100 g");
+});
+
+test("what is in the basket stays, more people only ask for the rest", () => {
+  assert.equal(stillToGet("450 g", "300 g"), "150 g");
+  assert.equal(stillToGet("300 g", "450 g"), "");
+  assert.equal(stillToGet("3 tenen", "1 teen"), "2 tenen");
+  assert.equal(stillToGet("1", "½"), "");
+  assert.equal(stillToGet("2½", "1"), "2");
+  assert.equal(stillToGet("", ""), "");
 });
