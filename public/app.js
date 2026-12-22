@@ -7,7 +7,7 @@ import { closeSheet, closeMenu } from "./js/ui.js";
 import { refreshBadge, go, currentHash, onTheStove } from "./js/shell.js";
 import { start, onChange, status, chefNotes } from "./js/backend.js";
 import { renderList } from "./js/views/list.js";
-import { renderRecipe } from "./js/views/recipe.js";
+import { renderRecipe, followOpen } from "./js/views/recipe.js";
 import { closeCook } from "./js/views/cook.js";
 import { renderChef, stopTalking } from "./js/views/chef.js";
 import { renderShopping } from "./js/views/shopping.js";
@@ -44,8 +44,8 @@ onChange(async (topic) => {
   if (topic === "settings") { state.me.notes = chefNotes(); return; }
   if (topic === "shopping") { state.shopping = await api("/api/shopping"); refreshBadge(); if (page === "boodschappen") redrawShopping?.(); else redrawList(page); }
   if (topic === "recipes") {
-    state.recipes = await api("/api/recipes");
-    redrawList(page); if (page === "boodschappen") redrawShopping?.(); // how many people a dish is for stands on the list too
+    [state.recipes, state.shopping] = await Promise.all([api("/api/recipes"), api("/api/shopping")]); // a new name shows on the list too
+    redrawList(page); if (page === "recept") followOpen(); if (page === "boodschappen") redrawShopping?.(); // how many people a dish is for stands on the list too
   }
 });
 

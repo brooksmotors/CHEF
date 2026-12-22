@@ -8,6 +8,7 @@ import { placeholder } from "./list.js";
 import { flag } from "../flags.js";
 import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
+import { mergeLines } from "../outbox.js";
 import { owe, owedServings, saveServings } from "../owed.js";
 
 export const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
@@ -25,9 +26,22 @@ const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, ha
 
 let stopTimerWatch = null;
 
+// What stands on the page, so it is only drawn again when the other person really changed something.
+const onPage = (r) => JSON.stringify(["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags", "favorite", "thumb", "log"].map((k) => r[k] ?? null));
+let shown = null, later = 0;
+/** The other person changed this recipe while it is open here: follow, but never under an open sheet or while cooking. */
+export async function followOpen() {
+  clearTimeout(later);
+  const r = shown && currentHash() === `#/recept/${shown.id}` && state.recipes.find((x) => x.id === shown.id);
+  if (!r || onPage(r) === onPage(shown)) return;
+  if (cookStep() != null || document.querySelector(".sheet-shade, .menu-pop")) { later = setTimeout(followOpen, 800); return; }
+  const y = scrollY; if (r.servings !== shown.servings) memory.delete(r.id);
+  await renderRecipe(r.id); window.scrollTo(0, y);
+}
 export async function renderRecipe(id) {
   let r = state.recipes.find((x) => x.id == id);
   if (!r) { try { r = replaceRecipe(await api(`/api/recipes/${id}`)); } catch { return go("#/recepten"); } }
+  shown = r;
   const m = mem(r);
   const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
   let source = "";
@@ -168,22 +182,31 @@ function shareRecipe(r) {
 // ---------- to the shopping list: leave out what you already have ----------
 /** Another dish (or something typed) is already on the list: choose to add this one or start over. */
 const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
-const listButtons = (r, label, disabled = false) => othersOnList(r)
+/** Part of this dish is in the basket: only you know if this is the same shop or the next one. */
+const inBasket = (r) => { const off = state.recipes.find((x) => x.id === r.id)?.list?.off, mine = state.shopping.filter((x) => x.recipe === r.id); return !mine.some((x) => x.checked) ? "" : off || mine.some((x) => !x.checked) ? "part" : "all"; };
+const listButtons = (r, label, disabled = false) => inBasket(r)
+  ? `${inBasket(r) === "part" ? `<button class="btn btn-primary wide" data-to="rest" ${disabled ? "disabled" : ""}>${icon("cart")}Alleen wat nog mist</button>` : ""}<button class="btn ${inBasket(r) === "part" ? "btn-accent" : "btn-primary"} wide" data-to="again" ${disabled ? "disabled" : ""}>${icon("again")}Vraag alles opnieuw</button>`
+  : othersOnList(r)
   ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>`
   : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
 /** The list as it was before it was replaced. */
-export async function listBack(was) {
-  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } }); refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
+export async function listBack(was, r, servings) {
+  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } }); state.recipes = await api("/api/recipes");
+    if (servings && r.list?.servings !== servings) await saveServings(r.id, servings); // the number of people goes back with it
+    refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
   catch (ex) { toast(ex.message); }
 }
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
-  const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
+  const got = btn.dataset.to !== "rest" && state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
+  const again = btn.dataset.to === "again"; // asked whole, and that can be taken back
+  const before = r.list?.servings;
+  const was = got || again || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;
   try {
-    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, again, add: btn.dataset.to === "add" || btn.dataset.to === "rest" || again || (!got && !othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
-    return { ...res, was };
+    return { ...res, was, before, again };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
 }
 /** The one way onto the list, from a recipe and from the chef's answer: how many people, and leave out what you have. */
@@ -195,7 +218,7 @@ export function shopSheet(r, onDone, save) {
   let s;
   const draw = () => {
     const n = r.ingredients.length - skip.size, f = people / (r.servings || 1);
-    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">Vink aan wat je al hebt.</p>
+    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${people} ${servingsWord(r, people)}`)}</div><p class="sheet-lead">${{ part: "Een deel ligt al in het mandje.", all: "Dit ligt al in het mandje." }[inBasket(r)] || "Vink aan wat je al hebt."}</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
@@ -210,8 +233,9 @@ export function shopSheet(r, onDone, save) {
       }
       const res = await toList(to, { servings: people, skip: left }, b); if (!res) return;
       m.n = people; s.close(); onDone?.();
-      if (res.was) return toast("Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was) });
-      toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`, { action: "Bekijk", run: () => go("#/boodschappen") });
+      if (res.was) return toast(res.again ? "Opnieuw op de lijst ✓" : "Lijst vervangen", { action: "Zet terug", run: () => listBack(res.was, to, res.again && res.before) });
+      const open = res.list.filter((x) => x.recipe === to.id && !x.checked).length;
+      toast(open ? `${plural(open, "ding", "dingen")} op de lijst ✓` : "Ligt al in het mandje ✓", { action: "Bekijk", run: () => go("#/boodschappen") });
     }));
   };
   draw();
@@ -329,6 +353,7 @@ const EDIT = "rb_edit";
 const unsaved = () => { try { return JSON.parse(localStorage.getItem(EDIT) || "{}"); } catch { return {}; } };
 const keepUnsaved = (id, fields) => { const all = unsaved(); if (fields) all[id] = fields; else if (all[id]) delete all[id]; else return; try { localStorage.setItem(EDIT, JSON.stringify(all)); } catch { /* private mode */ } };
 export function editSheet(r, { fresh = false } = {}) {
+  Object.assign(r, state.recipes.find((x) => x.id === r.id)); // always start from how it is now, also when the other person just changed it
   const body = document.createElement("form");
   body.innerHTML = `
     <label class="labelled"><span>Naam</span><input class="field" name="title" value="${esc(r.title === "Nieuw recept" ? "" : r.title)}" placeholder="Bijv. Pisco sour" autocomplete="off"></label>
@@ -347,6 +372,9 @@ export function editSheet(r, { fresh = false } = {}) {
     <label class="labelled"><span>Verhaal of herinnering</span><textarea class="field" name="story" rows="3" placeholder="Waar aten we dit? Wat maakt het bijzonder?">${esc(r.story)}</textarea></label>
     <label class="labelled"><span>Labels</span><input class="field" name="tags" value="${esc(r.tags.join(", "))}" placeholder="vegetarisch, zomer, feest" autocapitalize="none"></label></div></details>`;
   body.kind.value = r.kind;
+  // Only what you change here goes out: what the other person changes meanwhile stays.
+  const start = Object.fromEntries(new FormData(body)), touched = new Set();
+  const mine = () => { for (const [k, v] of new FormData(body)) if (v !== start[k]) touched.add(k); return Object.fromEntries([...touched].map((k) => [k, body[k].value])); };
   const waiting = unsaved()[r.id]; for (const [k, v] of Object.entries(waiting || {})) if (body[k]) body[k].value = v;
   body.onsubmit = (e) => e.preventDefault();
   const s = openSheet({ title: fresh ? "Nieuw recept" : "Bewerk", left: "Klaar", body, focus: fresh, onClose: () => flush() });
@@ -359,14 +387,20 @@ export function editSheet(r, { fresh = false } = {}) {
     steps: body.steps.value.split("\n").map((x) => x.replace(/^\s*\d+[.)]\s*/, "").trim()).filter(Boolean),
     tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean),
   });
+  let from = { ingredients: r.ingredients, steps: r.steps }; // the lines this form last sent or started with
   let first = !fresh; // the recipe as it was before this edit stays behind "Zet vorige versie terug"
   // One save at a time: "Klaar" also waits for one that is still under way, so the page never shows the old recipe.
   let busy = Promise.resolve();
   const save = () => (busy = busy.then(saveNow));
   const saveNow = async () => {
     pending = false; s.saved.textContent = "Bewaren…";
-    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
-    catch (ex) { keepUnsaved(r.id, Object.fromEntries(new FormData(body))); s.saved.textContent = "Niet bewaard"; toast(ex.message); }
+    const sent = mine(), all = collect(), json = Object.fromEntries(Object.keys(sent).map((k) => [k, all[k]]));
+    // You both wrote the same part while this form was open: theirs stays behind "Zet vorige versie terug".
+    const live = state.recipes.find((x) => x.id === r.id), crossed = live && ["title", "ingredients", "steps"].some((k) => k in json && JSON.stringify(live[k]) !== JSON.stringify(r[k]));
+    const mineNow = { ingredients: all.ingredients, steps: all.steps };
+    for (const k of ["ingredients", "steps"]) if (json[k] && live) json[k] = mergeLines(from[k], all[k], live[k]); // the lines the other wrote meanwhile stay
+    try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...json, keep: first || crossed } }); first = false; from = mineNow; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); keepUnsaved(r.id); s.saved.textContent = "Bewaard ✓"; }
+    catch (ex) { keepUnsaved(r.id, mine()); s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
   // A new recipe that was closed without anything filled in does not belong in the book.
   const untouched = () => fresh && isBlank(r) && !unsaved()[r.id];

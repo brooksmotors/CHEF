@@ -114,7 +114,7 @@ function toRecipe(id, d) {
   return {
     ...cleanRecipe(d), id, favorite: !!d.favorite, thumb: d.thumb || null,
     created_by: d.created_by || "", created_at: d.created_at || "", updated_at: d.updated_at || "",
-    prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null, log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
+    prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null, log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off, since: String(d.list.since || "") } : null,
     cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
     rating: rated.length ? Math.round((rated.reduce((s, l) => s + l.rating, 0) / rated.length) * 2) / 2 : null,
     thumb_url: d.thumb || null, photo_url: d.thumb ? photos.get(id) || d.thumb : null,
@@ -168,14 +168,20 @@ export function mergeAmounts(have, add) {
   return have ? `${have} + ${add}` : add;
 }
 // `gone`: bought and tidied away. Not shown, but remembered until the list is done: more people then only ask for the rest.
-const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone"];
-const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
+const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source, loose: !!recipes.get(s.recipe)?.list?.off })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"]; // `into`: made into one row with that one
+// `off`: taken off by hand. Remembered for a day, so a phone without a line can tell what came last.
+const onList = () => [...shopping.values()].filter((s) => !s.off);
+const takeOff = async (s) => { if (!s.off) await putItem({ ...s, off: true, gone: true }); };
+const shopDoc = (s) => ({ ...Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]])), gone: !!s.gone, off: !!s.off, own: s.own || "", tick: s.tick || 0, into: s.into || "" }); // always said out loud: what is left out would keep its old value
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
-async function putItem(item) { await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item))); }
+async function putItem(row) { const item = { ...row, at: Date.now() }; await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item))); }
 /** Put rows back exactly as they were (undo): same dish, same tick. */
-async function restoreItems(items) { for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s }); } }
+async function restoreItems(items) {
+  for (const id of new Set(items.map((s) => !s?.loose && s?.recipe).filter(Boolean))) { const r = recipes.get(id); if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } }); }
+  for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s, off: false, into: "" }); }
+}
 /** Taken off by hand: also off when the number of people changes. Put back: on again. */
 async function skipOnList(s, off) {
   const r = recipes.get(s.recipe), name = s.own || s.name; if (!r?.list || r.list.skip.includes(name) === off) return;
@@ -191,7 +197,7 @@ async function sendTicks() {
   clearTimeout(tickTimer); tickTimer = null;
   for (const [id, checked] of Object.entries(ticks)) {
     const s = shopping.get(id);
-    try { if (s) await store.set("shopping", id, shopDoc({ ...s, checked })); } catch { tickTimer = setTimeout(sendTicks, 5000); return; }
+    try { if (s) await store.set("shopping", id, shopDoc({ ...s, checked, tick: s.tick || Date.now() })); } catch { tickTimer = setTimeout(sendTicks, 5000); return; }
     if (ticks[id] === checked) delete ticks[id];
     saveTicks();
   }
@@ -203,26 +209,33 @@ async function tickItem(u) {
 }
 
 /** Nothing left to see: what was tidied away is forgotten too. */
-async function forgetGone() { if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id); }
+async function forgetGone() { const empty = !shoppingList().length; for (const s of [...shopping.values()]) if (s.off ? Date.now() - s.at > 86_400_000 : empty) await dropItem(s.id); }
 async function dropItem(id) { await change(shopping, id, null, resignShop, () => store.del("shopping", id)); }
 
+/** A dish's row has the same name on every device, so two people who both ask for the rest get one row. */
+function rowId(recipe, name) {
+  if (!recipe) return store.newId("shopping");
+  let h = 5381; for (const c of name.toLowerCase()) h = (h * 33 + c.codePointAt(0)) % 4294967296;
+  for (let n = 0; ; n++) { const id = `${String(recipe).slice(0, 50)}.${h.toString(36)}.${n}`; if (!shopping.has(id)) return id; }
+}
 let lost = null; // a row you typed that seemed not to arrive: sent again it is the same row with the same amount, never double
 async function addShopping(items, source, replace = false, recipe = "") {
   let count = 0;
-  if (replace) for (const s of [...shopping.values()]) await dropItem(s.id); // a new recipe starts a fresh list
+  if (replace) for (const s of onList()) await takeOff(s); // a new recipe starts a fresh list
   for (const it of items) {
     const name = String(it?.name || "").trim().slice(0, 200);
     if (!name) continue;
     count++;
     const amount = String(it.amount || "").trim().slice(0, 60);
     const aisle = AISLES.includes(it.aisle) ? it.aisle : "Overig";
-    const have = [...shopping.values()].find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase()); // each dish keeps its own rows
-    if (!recipe && !replace) {
+    const have = onList().find((s) => !s.checked && (s.recipe || "") === recipe && s.name.toLowerCase() === name.toLowerCase()); // each dish keeps its own rows
+    if (!recipe && !replace) { // always a row of its own, added up only on screen: two people adding the same never lose one
       const text = `${name}|${amount}`;
-      if (lost?.text !== text) lost = { text, row: have ? { ...have, amount: mergeAmounts(have.amount, amount) } : { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
+      if (have && !amount) continue; // it is there already
+      if (lost?.text !== text) lost = { text, row: { id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() } };
       await putItem(lost.row); lost = null; continue;
     }
-    if (!have) { await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() }); continue; }
+    if (!have) { await putItem({ id: rowId(recipe, name), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() }); continue; }
     const src = [...new Set([...have.source.split(" · "), source].filter(Boolean))].join(" · ");
     await putItem({ ...have, amount: mergeAmounts(have.amount, amount), source: src });
   }
@@ -233,20 +246,40 @@ const listItems = (r, servings, skipNames) => {
   const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
   return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? amountText(i.qty * factor, i.unit) : "" }));
 };
+const comparable = (x, y) => { const a = parseAmount(x), b = parseAmount(y); return !!a && !!b && unitOne(small(a).unit) === unitOne(small(b).unit); };
+/** Kilos in grams, litres in millilitres: the same thing in another measure. */
+const SMALL = { kg: [1000, "g"], kilo: [1000, "g"], gr: [1, "g"], gram: [1, "g"], l: [1000, "ml"], liter: [1000, "ml"], dl: [100, "ml"], cl: [10, "ml"] };
+const small = (x) => { const [n, unit] = SMALL[x.unit] || [1, x.unit]; return { n: x.n * n, unit }; };
 /** What is still to get, once `got` is in the basket. Amounts that cannot be compared: what you ticked is enough. */
 export function stillToGet(need, got) {
-  const a = parseAmount(need), b = parseAmount(got);
-  if (!a || !b || unitOne(a.unit) !== unitOne(b.unit)) return "";
+  let a = parseAmount(need), b = parseAmount(got);
+  if (!a || !b) return "";
+  if (unitOne(a.unit) !== unitOne(b.unit)) { a = small(a); b = small(b); if (unitOne(a.unit) !== unitOne(b.unit)) return need; } // cannot be compared: in doubt it is asked
   const whole = (n) => (a.unit ? n : Math.ceil(n - 0.01)), more = whole(a.n) - whole(b.n); // half a pepper is bought as a whole one
   return more > 0.01 ? amountText(more, a.unit) : "";
 }
 /** Put this recipe's items on the list again for its remembered servings; what you ticked stays as it is, and only what comes on top is asked. */
 const behind = new Set(); // lists that could not follow because the line dropped: they do once it is back
 addEventListener("online", async () => { for (const id of [...behind]) { const r = recipes.get(id); behind.delete(id); if (r?.list) await syncList(r).catch(() => {}); } });
+addEventListener("chef-crossed", async (e) => {
+  for (const { id, amount } of e.detail || []) {
+    const s = shopping.get(id), got = [...shopping.values()].filter((x) => x.into === id && x.id !== id && x.checked && !x.off).reduce((sum, x) => mergeAmounts(sum, x.amount), s?.amount || "");
+    const rest = !s?.checked || s.off ? "" : comparable(amount, got) ? stillToGet(amount, got) : amount; // in doubt both stand on the list
+    if (rest && !shopping.has(`${id}.m`)) await putItem({ ...s, id: `${id}.m`, amount: rest, checked: false, tick: 0, gone: false }).catch(() => {});
+  }
+  for (const id of new Set(onList().map((s) => s.recipe))) { const r = recipes.get(id); if (r?.list) { await stillIn(r); await syncList(r).catch(() => {}); } }
+  emit("shopping");
+});
+/** One took the dish off, the other wanted it after all: what lay in the basket for it still does. `since`: when it was put on. */
+async function stillIn(r) {
+  if (r.list.off || !r.list.since) return;
+  for (const s of [...shopping.values()]) if (s.off && s.checked && s.recipe === r.id && s.created_at >= r.list.since && !r.list.skip.includes(s.own || s.name)) await putItem({ ...s, off: false, gone: false });
+}
 async function syncList(r) { try { await followRecipe(r); } catch (e) { behind.add(r.id); throw e; } }
 async function followRecipe(r) {
-  const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
+  const mine = onList().filter((s) => s.recipe === r.id);
   if (!mine.length) return;
+  if (r.list.off) { for (const s of mine) if (!s.checked) await takeOff({ ...s, into: s.id }); return void emit("shopping"); } // the dish was taken off last
   const got = new Map(); // in the basket already
   for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
   const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
@@ -258,11 +291,11 @@ async function followRecipe(r) {
   // A row stays the same row, so a finger on it or a row just taken off is never surprised by a new one.
   const inRecipe = new Set(r.ingredients.map((i) => i.name.toLowerCase()));
   for (const s of mine) {
-    if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) { await dropItem(s.id); continue; } // you changed the amount, but the recipe no longer asks for it
+    if (s.own && !s.checked && !inRecipe.has(s.own.toLowerCase())) { await takeOff({ ...s, into: s.id }); continue; } // you changed the amount, but the recipe no longer asks for it
     if (s.own || s.checked) continue;
     const key = s.name.toLowerCase(), i = wanted.get(key); wanted.delete(key);
     if (!shopping.has(s.id)) continue; // taken off meanwhile
-    if (i) await putItem({ ...shopping.get(s.id), amount: i.amount }); else await dropItem(s.id);
+    if (i) { if (i.amount !== s.amount) await putItem({ ...shopping.get(s.id), amount: i.amount }); } else await takeOff({ ...shopping.get(s.id), into: s.id }); // softly: the other may just have put it in the basket
   }
   await addShopping([...wanted.values()].map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
   emit("shopping"); // the screens on this device follow too
@@ -504,7 +537,7 @@ export async function api(path, opts = {}) {
   if ((x = m(/^\/api\/recipes\/([^/]+)$/))) {
     const r = needRecipe(x[1]);
     if (method === "GET") return r;
-    if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ source_url: r.source_url, ...body }), ...(body.keep ? { prev: versionOf(r) } : {}), updated_at: sqlNow() });
+    if (method === "PUT") return saveRecipe(r.id, { ...docOf(r), ...cleanRecipe({ ...versionOf(r), source_url: r.source_url, ...body }), ...(body.keep ? { prev: versionOf(r) } : {}), updated_at: sqlNow() });
     if (method === "DELETE") {
       await change(recipes, r.id, null, resignRecipes, () => store.del("recipes", r.id));
       photos.delete(r.id);
@@ -566,17 +599,31 @@ export async function api(path, opts = {}) {
     const r = needRecipe(x[1]); if (!r.prev) throw fail("Er is geen vorige versie.", 404);
     return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
   }
+  if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) { // the whole dish off the list; what lies in the basket stays there
+    const was = onList().filter((s) => s.recipe === x[1]), r = recipes.get(x[1]);
+    if (r) await saveRecipe(r.id, { ...docOf(r), list: { ...(r.list || { servings: r.servings, skip: [] }), off: true, at: Date.now() } });
+    for (const s of was) if (!r || !s.checked || s.gone) await takeOff({ ...s, into: s.checked ? "" : s.id });
+    return { was, list: shoppingList(), recipe: recipes.get(x[1]) };
+  }
   if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
     const r = needRecipe(x[1]);
     const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
     const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
     const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
     // Only the servings changed on a recipe that is on the list: remember and follow, do not start a new list.
-    const onList = [...shopping.values()].some((s) => s.recipe === r.id);
-    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
-    if (body.sync) { if (onList) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
+    const there = onList().some((s) => s.recipe === r.id);
+    // `again`: what lies in the basket was for last time, so the dish is asked whole.
+    const old = body.add && body.again ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
+    if (again) for (const s of old) await takeOff(s);
+    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), ...(body.sync && r.list?.off ? { off: true } : {}), since: (body.sync || (body.add && !again && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
+    if (body.sync) { if (there) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
     // "add": next to the other dishes (this dish's old rows go); otherwise this dish replaces the list.
-    if (body.add) for (const s of [...shopping.values()]) if (s.recipe === u.id) await dropItem(s.id);
+    // Already on it: what lies in the basket stays there. What was tidied away was another time, so that is asked again.
+    if (body.add) {
+      for (const s of onList()) if (s.recipe === u.id && s.gone) await dropItem(s.id);
+      const rows = () => shoppingList().filter((s) => s.recipe === u.id);
+      if (rows().length) { await syncList(u); return { ok: true, count: rows().length, list: shoppingList(), recipe: u }; }
+    }
     const count = await addShopping(listItems(u, servings, skipNames), u.title, !body.add, u.id);
     return { ok: true, count, list: shoppingList(), recipe: u };
   }
@@ -588,24 +635,25 @@ export async function api(path, opts = {}) {
     return shoppingList();
   }
   if (p === "/api/shopping" && method === "DELETE") {
-    for (const s of [...shopping.values()]) { if (query === "all=1" || (s.checked && !s.recipe)) await dropItem(s.id); else if (s.checked && !s.gone) await putItem({ ...s, gone: true }); }
+    for (const s of onList()) { if (query === "all=1" || (s.checked && !s.recipe)) await takeOff(s); else if (s.checked && !s.gone) await putItem({ ...s, gone: true }); }
     await forgetGone();
     return shoppingList();
   }
   if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
     const s = shopping.get(x[1]);
-    if (method === "DELETE") { if (s) { await skipOnList(s, true); await dropItem(s.id); } await forgetGone(); return { ok: true }; }
+    if (method === "DELETE") { if (s) { await skipOnList(s, true); await takeOff({ ...s, into: query.startsWith("into=") ? query.slice(5) : s.checked ? "" : s.id }); } await forgetGone(); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
     if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;
-    if ("checked" in body) u.checked = !!body.checked;
+    if ("checked" in body) { u.checked = !!body.checked; u.tick = Date.now(); } // the last tap decides
     if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
     if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
+    if (s.checked && !u.checked && recipes.get(s.recipe)?.list?.off) Object.assign(u, { recipe: "", own: "" }); // its dish is off the list: from now on it is just a thing to get
     if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
     await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
     // Out of the basket again: the amount is what the dish asks now, not what it asked when you ticked it.
-    const r = s.checked && !u.checked && !u.own && recipes.get(s.recipe);
-    if (r?.list) await syncList(r).catch(() => {});
+    const r = s.checked && !u.checked && !u.own && recipes.get(u.recipe);
+    if (r?.list) await syncList(r).catch(() => {}); else if (u.recipe !== s.recipe) emit("shopping");
     return { ok: true };
   }
 
@@ -638,7 +686,7 @@ function watchAll() {
       if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
-      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "" });
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, off: !!d.off, checked: !!d.checked, created_at: d.created_at || "", at: Number(d.at) || 0, tick: Number(d.tick) || 0, into: String(d.into || "") });
       for (const [id, checked] of Object.entries(ticks)) { const s = shopping.get(id); if (s) s.checked = checked; } // not sent yet
       if (Object.keys(ticks).length) tickTimer ??= setTimeout(sendTicks, 500);
       const sig = shopSig();
