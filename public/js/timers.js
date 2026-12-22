@@ -1,7 +1,8 @@
 // Kitchen timers. They keep running while you move around the app (and survive
 // a reload), and show as a small pill above the tab bar.
-import { $, esc, icon, toast, haptic } from "./core.js";
-import { fmtClock } from "./ingredients.js";
+import { $, state, esc, icon, toast, haptic } from "./core.js";
+import { fmtClock, findTimers } from "./ingredients.js";
+import { go, currentHash } from "./shell.js";
 import { notify, askNotify } from "./backend.js";
 
 const KEY = "rb_timers", RING_EVERY = 3000, RING_MS = 60_000;
@@ -12,6 +13,24 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(timers)); } 
 
 export const allTimers = () => timers;
 export const onTimers = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
+/** The timers of one step, on the recipe and in cook mode. Running: a clock with its own ✕, so a tap on the clock never throws it away.
+ *  Only redrawn when something starts or stops: a button that is replaced under your finger misses the tap. */
+export function stepTimers(box, r, i, { look, on, off }) {
+  const all = findTimers(r.steps[i]).map((t, k) => { const key = `${r.id}:${i}:${k}`, run = timerFor(key); return { ...t, key, run, left: run ? (run.end - Date.now()) / 1000 : 0 }; });
+  const sig = all.map((t) => !!t.run).join();
+  const clock = (t) => (t.left <= 0 ? "Klaar" : fmtClock(t.left));
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig;
+    box.innerHTML = all.map((t, k) => t.run
+      ? `<span class="${look} ${on} timer-run"${on ? "" : ' aria-pressed="true"'}>${icon("timer")}<span class="clock"></span><button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>`
+      : `<button class="${look} ${off}" data-k="${k}">${icon("timer")}<span>Timer ${esc(t.label)}</span></button>`).join("");
+    box.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => {
+      const t = all[Number(b.dataset.k)];
+      if (t.run) stopTimer(t.key); else startTimer({ key: t.key, label: t.label, seconds: t.seconds, title: `${r.title}, stap ${i + 1}` });
+    }));
+  }
+  box.querySelectorAll(".clock").forEach((el, k) => { el.textContent = clock(all.filter((t) => t.run)[k]); });
+}
 export const timerFor = (key) => timers.find((t) => t.key === key);
 
 export function startTimer({ key, label, seconds, title }) {
@@ -76,11 +95,13 @@ function draw() {
   drawn = sig;
   root.innerHTML = timers.map((t) => {
     const left = (t.end - now) / 1000, done = left <= 0;
-    return `<div class="timer-pill ${done ? "done" : ""}" role="timer" aria-label="Timer ${esc(t.label)}">
+    return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" role="timer" aria-label="Timer ${esc(t.label)}">
       ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
   }).join("");
-  root.querySelectorAll("button").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
+  root.querySelectorAll(".timer-stop").forEach((b) => (b.onclick = () => stopTimer(b.dataset.key)));
+  // The pill brings you back to the dish it belongs to.
+  root.querySelectorAll(".timer-pill").forEach((p) => (p.onclick = (e) => { if (!e.target.closest("button") && state.recipes.some((r) => r.id === p.dataset.of) && currentHash() !== `#/recept/${p.dataset.of}`) go(`#/recept/${p.dataset.of}`); }));
 }
 
 setInterval(tick, 500);

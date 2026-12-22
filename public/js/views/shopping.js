@@ -73,8 +73,8 @@ export function renderShopping() {
       bindStepper(el, step);
     }
     $("#items").innerHTML =
-      (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Open een recept en tik op 'Op de lijst', of typ hierboven wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") +
-      (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><p class="empty-line">Jullie hebben alles van de lijst.</p><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
+      (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") +
+      (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") +
       order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") +
       (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
     refreshBadge();
@@ -89,7 +89,8 @@ export function renderShopping() {
   const finish = async () => {
     const was = [...state.shopping];
     try { state.shopping = await api("/api/shopping?all=1", { method: "DELETE" }); draw(); } catch (ex) { return toast(ex.message); }
-    toast("Boodschappen gedaan ✓", { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { restore: was } }); draw(); } catch (ex) { toast(ex.message); } } });
+    const left = groupItems(was).filter((s) => !s.checked).length;
+    toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan ✓", { action: "Zet terug", run: async () => { try { state.shopping = await api("/api/shopping", { json: { restore: was } }); draw(); } catch (ex) { toast(ex.message); } } });
   };
 
   const remove = async (g) => {
@@ -112,7 +113,7 @@ export function renderShopping() {
       setTimeout(draw, 320); // let the tick land before the row moves
     };
     $("[data-del]", el).onclick = () => remove(item);
-    $("[data-tick]", el).onclick = () => { if (!moved) check.click(); }; // the whole row ticks: that is what you do in the shop
+    face.onclick = (e) => { if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click(); }; // the whole row ticks: that is what you do in the shop
     $("[data-edit]", el).onclick = () => { if (!moved) editItem(item, draw, remove); };
 
     // Swipe left to remove: follows the finger, a flick or a long pull commits.

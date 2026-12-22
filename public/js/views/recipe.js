@@ -1,9 +1,9 @@
 // One recipe: photo, ingredients that scale, steps with timers, and the cooking log.
 import { $, $$, app, state, api, esc, icon, niceDate, plural, toast, haptic, shrinkPhoto, pickFile, replaceRecipe, cheffing } from "../core.js";
-import { amountText, ingToLine, lineToIng, findTimers, fmtClock } from "../ingredients.js";
-import { shell, go, currentHash, refreshBadge, onAct } from "../shell.js";
+import { amountText, ingToLine, lineToIng } from "../ingredients.js";
+import { shell, go, back, currentHash, cookStep, refreshBadge, onAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
-import { startTimer, stopTimer, timerFor, onTimers } from "../timers.js";
+import { stepTimers, onTimers } from "../timers.js";
 import { placeholder } from "./list.js";
 import { flag } from "../flags.js";
 import { momentOf, CATEGORIES } from "../moments.js";
@@ -14,7 +14,11 @@ export const qtyText = (i, f = 1) => (i.qty ? amountText(i.qty * f, i.unit) : i.
 export const starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
 
 // Per recipe, for as long as the app is open: chosen servings and what you already have.
+// Also kept over a reload of this window.
 const memory = new Map();
+const MEM = "rb_mem";
+try { for (const [id, v] of Object.entries(JSON.parse(sessionStorage.getItem(MEM) || "{}"))) memory.set(id, { n: v.n, have: new Set(v.have) }); } catch { /* start clean */ }
+addEventListener("pagehide", () => { try { sessionStorage.setItem(MEM, JSON.stringify(Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }])))); } catch { /* private mode */ } });
 const mem = (r) => { if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: new Set() }); const m = memory.get(r.id); if (r.list?.servings) m.n = r.list.servings; return m; };
 
 let stopTimerWatch = null;
@@ -87,27 +91,15 @@ export async function renderRecipe(id) {
     $("#log").innerHTML = log.length
       ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
           <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>`
-      : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
+      : `<p class="hint">Nog niet gemaakt.</p>`;
     $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
     $$("[data-dellog]").forEach((b) => (b.onclick = () => confirmDanger({ title: "Uit het kooklog halen?", text: "De sterren, notitie en foto van deze keer verdwijnen.", action: "Haal weg",
       onConfirm: async () => { try { update(await api(`/api/cooked/${b.dataset.dellog}`, { method: "DELETE" })); } catch (ex) { toast(ex.message); } } })));
   };
   const update = (u) => { Object.assign(r, u); replaceRecipe(r); drawStats(); drawLog(); };
 
-  // Timers named in the steps: tap to start, tap again to stop.
-  const drawTimers = () => {
-    $$(".step-timers").forEach((box) => {
-      const i = Number(box.dataset.step);
-      box.innerHTML = findTimers(r.steps[i]).map((t, k) => {
-        const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1000 : 0;
-        return `<button class="chip timer" aria-pressed="${!!run}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}${run ? (left <= 0 ? "Klaar" : fmtClock(left)) : esc(t.label)}</button>`;
-      }).join("");
-    });
-    $$(".chip.timer").forEach((b) => (b.onclick = () => {
-      if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
-      else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
-    }));
-  };
+  // Timers named in the steps: tap to start.
+  const drawTimers = () => $$(".step-timers").forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "chip", on: "", off: "" }));
   stopTimerWatch?.(); stopTimerWatch = onTimers(() => { if ($(".step-timers")) drawTimers(); });
 
   drawIngs(); drawStats(); drawLog(); drawTimers();
@@ -126,7 +118,9 @@ export async function renderRecipe(id) {
   };
   bindStepper($("#serv"), (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); follow(); });
   $("[data-shop]").onclick = () => shopSheet(r, m);
-  $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
+  const cook = () => openCook(r, m.n, () => cookedSheet(r, update));
+  $("[data-cook]").onclick = cook;
+  if (cookStep() != null && r.steps.length) cook();
   $("[data-cooked]").onclick = () => cookedSheet(r, update);
   onAct("fav", async () => {
     const show = (on) => { r.favorite = on; $$('[data-act="fav"]', app).forEach((b) => { b.setAttribute("aria-pressed", on); b.innerHTML = icon("heart", "", on); }); };
@@ -139,12 +133,13 @@ export async function renderRecipe(id) {
   $("[data-addphoto]")?.addEventListener("click", () => choosePhoto(r));
   onAct("more", (b) => openMenu(b, [
     { label: "Bewerk", icon: "pencil", run: () => editSheet(r) },
+    r.prev && { label: "Zet vorige versie terug", icon: "again", run: () => swapVersion(r) },
     { label: r.photo_url ? "Andere foto" : "Foto toevoegen", icon: "photo", run: () => choosePhoto(r) },
     r.photo_url && { label: "Verwijder foto", icon: "trash", run: async () => { try { replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "DELETE" })); renderRecipe(r.id); } catch (ex) { toast(ex.message); } } },
     { label: "Kopieer recept", icon: "copy", run: () => shareRecipe(r) },
     { label: "Verwijder", icon: "trash", danger: true, run: () => confirmDanger({
       title: "Recept verwijderen?", text: `"${r.title}" gaat er voorgoed uit, met kooklog en foto. Dit kan niet terug.`, action: "Verwijder",
-      onConfirm: async () => { try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); state.recipes = state.recipes.filter((x) => x.id !== r.id); toast(`${r.title} verwijderd`); go("#/recepten"); } catch (ex) { toast(ex.message); } },
+      onConfirm: async () => { try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); state.recipes = state.recipes.filter((x) => x.id !== r.id); back(); } catch (ex) { toast(ex.message); } },
     }) },
   ]));
 }
@@ -156,7 +151,7 @@ async function choosePhoto(r) {
   const fd = new FormData(); fd.append("photo", await shrinkPhoto(file));
   try {
     replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "POST", body: fd }));
-    toast("Foto staat erin ✓");
+    $("#toast").classList.remove("show");
     if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
   } catch (ex) { toast(ex.message); }
 }
@@ -188,7 +183,7 @@ function shopSheet(r, m) {
   let s;
   const draw = () => {
     const n = r.ingredients.length - skip.size;
-    body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
+    body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al hebt.</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${!skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
@@ -209,14 +204,13 @@ export function servingsSheet(r) {
   let s;
   const draw = () => {
     const f = m.n / (r.servings || 1);
-    body.innerHTML = `<p class="sheet-lead">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${othersOnList(r) ? " Er staat al iets op je boodschappenlijst." : ""}</p>
-      <div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
+    body.innerHTML = `<div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
       <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="set-row is-plain"><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="set-row is-plain"><span class="set-text set-sub">en ${r.ingredients.length - 5} meer</span></div>` : ""}</div>
       <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
     bindStepper(body, (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); haptic(); draw(); });
     $$("[data-to]", body).forEach((b) => (b.onclick = async () => {
       const res = await toList(r, { servings: m.n, skip: [] }, b); if (!res) return;
-      s.close(); go("#/boodschappen"); toast(`${plural(res.count, "ding", "dingen")} op de lijst ✓`);
+      s.close(); go("#/boodschappen");
     }));
   };
   draw();
@@ -225,12 +219,15 @@ export function servingsSheet(r) {
 
 // ---------- the same dish, done differently: as a new recipe beside it, or in this recipe ----------
 const VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
-const FIELDS = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+/** The version before the last change by the chef; pressing it again brings the changed one back. */
+async function swapVersion(r) {
+  try { Object.assign(r, await api(`/api/recipes/${r.id}/previous`, { method: "POST" })); replaceRecipe(r); memory.delete(r.id); if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id); }
+  catch (ex) { toast(ex.message); }
+}
 function variantSheet(r) {
   const body = document.createElement("div");
   let pick = "";
-  body.innerHTML = `<p class="sheet-lead">Wat moet er anders aan ${esc(r.title)}?</p>
-    <div class="chip-row" role="group" aria-label="Soort aanpassing">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
+  body.innerHTML = `<div class="chip-row" role="group" aria-label="Soort aanpassing">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
     <label class="labelled"><span>Of zeg het zelf</span><input class="field" name="wish" placeholder="Bijv. zonder room, of met prei en feta" autocomplete="off"></label>
     <p class="form-error" role="alert"></p>
     <div class="list-acts"><button class="btn btn-primary wide" data-make="new">${icon("plus")}Bewaar als nieuw recept</button>
@@ -238,6 +235,7 @@ function variantSheet(r) {
   const s = openSheet({ title: "Pas aan", body });
   const buttons = $$("[data-make]", body), err = $(".form-error", body);
   $$("[data-v]", body).forEach((b) => (b.onclick = () => { pick = pick === b.dataset.v ? "" : b.dataset.v; $$("[data-v]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === pick)); }));
+  $("input", body).onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); buttons[0].click(); } };
   buttons.forEach((btn) => (btn.onclick = async () => {
     const wish = [pick, $("input", body).value.trim()].filter(Boolean).join(". ");
     if (!wish) { err.textContent = "Kies of typ eerst wat er anders moet."; return; }
@@ -245,16 +243,13 @@ function variantSheet(r) {
     btn.innerHTML = cheffing();
     try {
       if (btn.dataset.make === "here") {
-        const before = structuredClone(Object.fromEntries(FIELDS.map((k) => [k, r[k]])));
         Object.assign(r, await api("/api/adjust", { json: { id: r.id, wish } })); replaceRecipe(r); memory.delete(r.id);
         s.close(); renderRecipe(r.id);
-        toast("Recept is aangepast ✓", { action: "Zet terug", run: async () => {
-          try { Object.assign(r, await api(`/api/recipes/${r.id}`, { method: "PUT", json: before })); replaceRecipe(r); memory.delete(r.id); if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id); } catch (ex) { toast(ex.message); }
-        } });
+        toast("Recept is aangepast ✓", { action: "Zet terug", run: () => swapVersion(r) });
         return;
       }
       const v = replaceRecipe(await api("/api/recipes", { json: await api("/api/variant", { json: { id: r.id, wish } }) }));
-      s.close(); go(`#/recept/${v.id}`); toast("Nieuw recept staat in jullie boek ✓");
+      s.close(); go(`#/recept/${v.id}`);
     } catch (ex) { err.textContent = ex.message; buttons.forEach((b) => (b.disabled = false)); btn.innerHTML = label; }
   }));
 }
@@ -263,13 +258,12 @@ function variantSheet(r) {
 export function cookedSheet(r, onSaved) {
   let rating = 0;
   const body = document.createElement("div");
-  body.innerHTML = `<p class="sheet-lead">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
-    <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
+  body.innerHTML = `<div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
     <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
     <div class="chip-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
     <button class="btn btn-primary wide" data-save>${icon("check")}Zet in kooklog</button>`;
-  const s = openSheet({ title: "Gemaakt", body });
+  const s = openSheet({ title: "Hoe was het?", body });
   let photo = null;
   const picked = $(".picked", body);
   $("[data-photo]", body).onclick = async () => {
@@ -285,7 +279,7 @@ export function cookedSheet(r, onSaved) {
     e.currentTarget.disabled = true;
     try { const fd = new FormData(); fd.append("rating", rating); fd.append("note", $("textarea", body).value);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
-      const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); s.close(); onSaved(u); toast("Staat in het kooklog ✓"); }
+      const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd }); s.close(); onSaved(u); }
     catch (ex) { toast(ex.message); e.currentTarget.disabled = false; }
   };
 }

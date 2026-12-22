@@ -65,7 +65,7 @@ export async function renderChef() {
     $("[data-nophoto]", extra)?.addEventListener("click", () => { photo = null; drawExtra(); sizeTa(); });
   };
   const drawAll = () => {
-    chat.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
+    chat.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast.</p></div>
       <div class="group suggest">${suggestions().map((t) => `<button class="set-row is-plain plain-btn" data-say><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div>`;
     state.chat.forEach((m) => chat.append(bubble(m)));
     $$("[data-say]", chat).forEach((b) => (b.onclick = () => { ta.value = b.textContent.trim(); submit(); }));
@@ -172,8 +172,13 @@ function bubble(m, animate = true) {
     if (d.recipe) card.innerHTML = `<div class="answer-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "glazen" : "personen"}`, plural(d.recipe.ingredients.length, "ingrediënt", "ingrediënten")].filter(Boolean).join(" · ")}</span></div>`;
     const acts = document.createElement("div"); acts.className = "answer-acts";
     // A recipe (also from a photo): save it, ask for how many, and its ingredients replace the list.
-    let saved = null;
-    const save = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
+    let saved = state.recipes.find((r) => r.id === d.saved) || null; // also after a reload: never a second copy
+    const save = async () => {
+      if (saved) return saved;
+      saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })); d.saved = saved.id;
+      api("/api/chat/saved", { json: { recipe: d.recipe, id: saved.id } }).catch(() => {});
+      return saved;
+    };
     if (d.recipe?.ingredients?.length) {
       const b = document.createElement("button"); b.className = "btn btn-primary btn-sm"; b.innerHTML = `${icon("cart")}Op de boodschappenlijst`;
       b.onclick = async () => {
@@ -192,12 +197,14 @@ function bubble(m, animate = true) {
       acts.append(b);
     }
     if (d.recipe) {
-      const b = document.createElement("button"); b.className = "btn btn-accent btn-sm"; b.innerHTML = `${icon("book")}Bewaar recept`;
+      const b = document.createElement("button"); b.className = "btn btn-accent btn-sm"; const kept = () => { b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${saved.id}`); };
+      b.innerHTML = `${icon("book")}Bewaar recept`;
       b.onclick = async () => {
         b.disabled = true;
-        try { const r = await save(); toast("Recept staat in jullie boek ✓"); b.innerHTML = `${icon("check")}Bekijk recept`; b.disabled = false; b.onclick = () => go(`#/recept/${r.id}`); }
+        try { await save(); kept(); }
         catch (ex) { toast(ex.message); b.disabled = false; }
       };
+      if (saved) kept();
       acts.append(b);
     }
     card.append(acts); el.append(card);

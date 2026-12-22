@@ -66,7 +66,7 @@ export function makeFeedback(env, store) {
 
   /** Maakt het issue. Gooit een duidelijke fout als GitHub het niet doet, zodat de gebruiker het ziet. */
   async function create(user, b) {
-    if (!enabled()) throw new StoreError("Feedback staat nog uit: GITHUB_FEEDBACK_TOKEN ontbreekt in Railway.", 503);
+    if (!enabled()) throw new StoreError("Feedback versturen staat nog niet aan. Vraag het de beheerder; je tekst blijft staan.", 503);
     const body = String(b.body || "").trim().slice(0, 4000), shot = shotFrom(b.shot);
     if (!body && !shot) throw new StoreError("Schrijf kort wat er is, of omcirkel het op het scherm.");
     const mine = (await store.list(user.id, "feedback")).docs;

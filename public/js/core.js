@@ -7,7 +7,7 @@ export const app = $("#app");
 
 export const state = {
   me: null, recipes: [], shopping: [], chat: null,
-  moment: "", fav: false, origin: "", diet: "", q: "", chefContext: null, setup: false,
+  moment: "", fav: false, origin: "", diet: [], q: "", chefContext: null, setup: false,
 };
 
 // ---------- icons (SF Symbols-like, drawn inline) ----------

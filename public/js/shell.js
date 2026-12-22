@@ -8,12 +8,31 @@ const PLACES = [
   { id: "boodschappen", label: "Boodschappen", icon: "cart" },
 ];
 
-// Routes live in memory: inside Claude only a plain #name survives in the address.
-let current = "#/recepten";
-const trail = [];
+// Where you are lives in the browser's own history, not in the address: inside Claude only a plain #name survives there.
+// So the browser's Back works, and a reload brings you back to the same page (and the same cooking step).
+const HOME = "#/recepten";
+const here = () => { try { return history.state?.chef ? history.state : null; } catch { return null; } };
+let current = here()?.chef || HOME, depth = here()?.depth || 0;
+const put = (how, state) => { try { history[how](state, ""); return true; } catch { return false; } };
+try { history.scrollRestoration = "manual"; } catch { /* the page keeps its own place */ }
+if (!here()) put("replaceState", { chef: current, depth });
+const paint = () => dispatchEvent(new Event("rb-route"));
 export const currentHash = () => current;
-export const go = (hash) => { if (hash !== current) { trail.push(current); if (trail.length > 50) trail.shift(); } current = hash; dispatchEvent(new Event("rb-route")); };
-export const back = () => { current = trail.pop() || "#/recepten"; dispatchEvent(new Event("rb-route")); };
+export const go = (hash) => { if (hash !== current) put("pushState", { chef: hash, depth: ++depth }); current = hash; paint(); };
+export const back = () => { if (depth > 0 && here()) return history.back(); current = HOME; depth = 0; put("replaceState", { chef: HOME, depth }); paint(); };
+
+/** Cook mode lies on top of a recipe: Back closes it, and a reload opens it again at the same step. */
+export const cookStep = () => here()?.cook ?? null;
+export function setCookStep(step) {
+  if (cookStep() == null) put("pushState", { chef: current, depth: ++depth, cook: step });
+  else put("replaceState", { ...here(), cook: step });
+}
+export const leaveCook = () => { if (cookStep() != null) history.back(); };
+addEventListener("popstate", (e) => {
+  const to = e.state?.chef || HOME, same = to === current;
+  current = to; depth = e.state?.depth || 0;
+  if (same && e.state?.cook == null) dispatchEvent(new Event("rb-cook-closed")); else paint();
+});
 
 /** Mac = the wide window of the kit (48rem wide and 500 high); below that the phone shape. */
 export const isMac = () => matchMedia("(width >= 48rem) and (height >= 500px)").matches;
@@ -43,10 +62,10 @@ export function shell(active, inner, { page = active, title = "", back: hasBack 
   document.body.dataset.page = page;
   window.onscroll = null;
   const acts = actions.map(actHtml).join("");
-  const here = (t) => (t.id === active ? 'aria-current="page"' : "");
+  const isHere = (t) => (t.id === active ? 'aria-current="page"' : "");
   const slot = (t) => (t.id === "boodschappen" ? countHtml() : "");
-  const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${here(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
-  const tab = (t) => `<a class="hand-tab${t.id === active ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${here(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
+  const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
+  const tab = (t) => `<a class="hand-tab${t.id === active ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
   const row = `${hasBack ? `<button class="round-btn round-nav" data-back aria-label="Terug" title="Terug">${icon("back")}</button>` : ""}${quiet ? `<div class="top-name" aria-hidden="true">${esc(title)}</div>` : `<h1>${esc(title)}</h1>`}${acts}`;
   const top = `<header class="phone-top page-top">${row}</header>
       <header class="mac-bar page-top">${row}</header>`;

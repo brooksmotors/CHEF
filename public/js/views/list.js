@@ -5,7 +5,7 @@ import { openSheet, openMenu, confirmDanger } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
 import { MOMENTS, momentOf, nowMoment, greeting } from "../moments.js";
-import { editSheet, servingsSheet } from "./recipe.js";
+import { editSheet } from "./recipe.js";
 
 export const originOf = (r) => r.origin.split(",")[0].trim();
 const withFlag = (o) => (flag(o) ? `${flag(o)} ${o}` : o);
@@ -31,7 +31,7 @@ function matches(r) {
   if (state.moment && momentOf(r).id !== state.moment) return false;
   if (state.fav && !r.favorite) return false;
   if (state.origin && originOf(r) !== state.origin) return false;
-  if (state.diet && !hasDiet(r, state.diet)) return false;
+  if (!state.diet.every((k) => hasDiet(r, k))) return false;
   if (!q) return true;
   const hay = [r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" ").toLowerCase();
   return q.split(/\s+/).every((w) => hay.includes(w));
@@ -67,7 +67,7 @@ function readyRows() {
   if (n) rows.push({ sign: icon("cart"), title: `Nog ${plural(n, "ding", "dingen")} te halen`, sub: [...new Set(open.map((s) => s.source).filter(Boolean))].join(", ") || "Op jullie boodschappenlijst", run: () => go("#/boodschappen") });
   const half = all.find((r) => !r.steps.length || !r.ingredients.length);
   if (half) rows.push({ sign: icon("pencil"), title: `${half.title} is nog niet af`, sub: half.ingredients.length ? "Er staan nog geen stappen in" : "Er staan nog geen ingrediënten in", run: () => { go(`#/recept/${half.id}`); setTimeout(() => editSheet(half), 250); } });
-  else if (all.length < 6) rows.push({ sign: icon("plus"), title: "Zet er een recept bij", sub: `Jullie boek heeft er nu ${all.length}. Een link of foto is genoeg.`, run: newRecipeSheet });
+  else if (all.length < 6) rows.push({ sign: icon("plus"), title: "Zet er een recept bij", sub: "Een link of foto is genoeg", run: newRecipeSheet });
   return rows.slice(0, 3);
 }
 
@@ -76,14 +76,13 @@ export function renderList() {
   const origins = [...new Set(all.map(originOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl"));
   if (state.origin && !origins.includes(state.origin)) state.origin = "";
   const diets = DIETS.filter(([k]) => all.some((r) => hasDiet(r, k)));
-  if (state.diet && !diets.some(([k]) => k === state.diet)) state.diet = "";
+  state.diet = state.diet.filter((x) => diets.some(([k]) => k === x));
   const count = (id) => all.filter((r) => momentOf(r).id === id).length;
   const now = nowMoment();
   const hello = `${greeting()}${state.me.name ? `, ${state.me.name}` : ""}`;
-  const lead = all.length ? `${hello} · ${plural(all.length, "recept", "recepten")}` : hello;
   const face = state.me.name ? esc(state.me.name.slice(0, 1).toUpperCase()) : icon("person");
 
-  shell("recepten", `<p class="lead">${esc(lead)}</p>
+  shell("recepten", `<p class="lead">${esc(hello)}</p>
     <div id="ready"></div>
     ${all.length ? `<label class="search-field-wrap find">${icon("search")}<span class="sr">Zoek</span><input class="search-field" type="search" enterkeyhint="search" placeholder="Zoek op naam, land of ingrediënt" value="${esc(state.q)}"></label>
     <div class="rail moments" role="group" aria-label="Moment van de dag"></div>
@@ -96,39 +95,40 @@ export function renderList() {
       <span class="moment-sign">${icon(m.icon)}</span><span class="moment-name">${m.label}</span><span class="moment-count">${count(m.id)}</span>${m.id === now.id && count(m.id) ? `<i class="now-dot" title="Past bij dit moment"></i>` : ""}</button>`).join("");
     $$("[data-m]", rail).forEach((b) => (b.onclick = () => { state.moment = state.moment === b.dataset.m ? "" : b.dataset.m; drawFilters(); drawGrid(); }));
     box.innerHTML = `<button class="chip" data-fav aria-pressed="${state.fav}">${icon("heart")}Favorieten</button>` +
-      diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet === k}">${l}</button>`).join("") +
+      diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet.includes(k)}">${l}</button>`).join("") +
       (origins.length ? `<span class="rail-sep"></span>` + origins.map((o) => `<button class="chip" data-o="${esc(o)}" aria-pressed="${state.origin === o}">${flag(o) ? `<span class="flag">${flag(o)}</span>` : icon("pin")}${esc(o)}</button>`).join("") : "");
     $("[data-fav]", box).onclick = () => { state.fav = !state.fav; drawFilters(); drawGrid(); };
-    $$("[data-d]", box).forEach((b) => (b.onclick = () => { state.diet = state.diet === b.dataset.d ? "" : b.dataset.d; drawFilters(); drawGrid(); }));
+    $$("[data-d]", box).forEach((b) => (b.onclick = () => { const k = b.dataset.d; state.diet = state.diet.includes(k) ? state.diet.filter((x) => x !== k) : [...state.diet, k]; drawFilters(); drawGrid(); }));
     $$("[data-o]", box).forEach((b) => (b.onclick = () => { state.origin = state.origin === b.dataset.o ? "" : b.dataset.o; drawFilters(); drawGrid(); }));
   };
   // Nothing chosen: one shelf per moment, the one that fits the clock first and largest.
   const shelves = () => {
+    const night = new Date().getHours() >= 2 && new Date().getHours() < 5;
     const order = [now, ...MOMENTS.filter((m) => m.id !== now.id)];
     return `<div class="shelves">${order.map((m) => {
       const items = all.filter((r) => momentOf(r).id === m.id);
       if (!items.length) return "";
       const first = m.id === now.id;
       return `<section class="shelf m-${m.id}${first ? " first" : ""}" aria-label="${m.label}">
-        <div class="shelf-head"><h2><span class="moment-sign">${icon(m.icon)}</span>${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2>${items.length > 2 ? `<button class="link" data-all="${m.id}">Alles (${items.length})</button>` : ""}</div>
+        <div class="shelf-head"><h2><span class="moment-sign">${icon(m.icon)}</span>${first ? `${night ? "Straks" : "Nu"}: ${m.label.toLowerCase()}` : m.label}</h2>${items.length > 2 ? `<button class="link" data-all="${m.id}">Alles (${items.length})</button>` : ""}</div>
         <div class="rail">${items.slice(0, 12).map((r) => cardHtml(r)).join("")}</div></section>`;
     }).join("")}${discoverBanner()}</div>`;
   };
-  const discoverBanner = (country = "") => (state.me.ai ? `<button class="discover" data-discover="${esc(country)}">${icon("sparkle")}<span class="discover-text"><strong>${country ? `Ontdek meer uit ${esc(country)}` : "Nieuwe gerechten ontdekken"}</strong><small>${country ? "De chef stelt gerechten voor die nog niet in jullie boek staan." : "Kies een land en de chef stelt voor wat jullie nog niet kennen."}</small></span>${icon("next")}</button>` : "");
+  const discoverBanner = (country = "") => (state.me.ai ? `<button class="discover" data-discover="${esc(country)}">${icon("sparkle")}<span class="discover-text"><strong>${country ? `Ontdek meer uit ${esc(country)}` : "Nieuwe gerechten ontdekken"}</strong></span>${icon("next")}</button>` : "");
   // Nothing found says what you asked for: a chosen chip can be scrolled out of sight.
-  const filters = () => [MOMENTS.find((m) => m.id === state.moment)?.label, state.fav && "Favorieten", diets.find(([k]) => k === state.diet)?.[1], state.origin].filter(Boolean);
+  const filters = () => [MOMENTS.find((m) => m.id === state.moment)?.label, state.fav && "Favorieten", ...diets.filter(([k]) => state.diet.includes(k)).map(([, l]) => l), state.origin].filter(Boolean);
   const why = () => {
     const f = filters(), q = state.q.trim();
     if (f.length) return `Geen recept past bij ${[...f, q && `"${q}"`].filter(Boolean).join(" + ")}.`;
-    return `"${q}" staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.`;
+    return `"${q}" staat nog niet in jullie boek.`;
   };
   const drawGrid = () => {
     const list = all.filter(matches);
-    const active = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
+    const active = state.q.trim() || state.moment || state.fav || state.origin || state.diet.length;
     const picked = MOMENTS.find((m) => m.id === state.moment);
     drawReady(!active);
     $("#list").innerHTML = all.length === 0
-      ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak een recept, spreek het in of maak een foto van een gerecht. De chef werkt het uit.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>`
+      ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak, vertel of fotografeer je eerste recept.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>`
       : !active ? shelves()
       : list.length === 0
         ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>`
@@ -137,7 +137,7 @@ export function renderList() {
     $$("#list [data-discover]").forEach((b) => (b.onclick = () => discoverSheet(b.dataset.discover, state.moment)));
     $$("#list [data-new]").forEach((b) => (b.onclick = newRecipeSheet));
     $$("#list [data-all]").forEach((b) => (b.onclick = () => { state.moment = b.dataset.all; drawFilters(); drawGrid(); window.scrollTo({ top: 0 }); }));
-    $("#list [data-clear]")?.addEventListener("click", () => { Object.assign(state, { moment: "", fav: false, origin: "", diet: "", q: "" }); const inp = $(".find input", app); if (inp) inp.value = ""; drawFilters(); drawGrid(); });
+    $("#list [data-clear]")?.addEventListener("click", () => { Object.assign(state, { moment: "", fav: false, origin: "", diet: [], q: "" }); const inp = $(".find input", app); if (inp) inp.value = ""; drawFilters(); drawGrid(); });
     $("#list [data-ask]")?.addEventListener("click", () => { state.chefDraft = state.q; go("#/chef"); });
   };
   // Ready for you: at most three things you can do right now, all from the book and the list itself.
@@ -155,9 +155,10 @@ export function renderList() {
     { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
     { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
     installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
-    window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => window.open("/admin", "_blank") },
+    window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => location.assign("/admin") },
     window.chefAccount?.addToHome && { label: "Zet op beginscherm", icon: "plus", run: homeScreenSheet },
     window.chefAccount?.installPrompt && { label: "Installeer Chef", icon: "plus", run: () => window.chefAccount.installPrompt() },
+    globalThis.chFeedback && { label: "Feedback", icon: "pencil", run: () => globalThis.chFeedback.open() },
     window.chefAccount && { label: "Uitloggen", icon: "logout", run: () => window.chefAccount.logout() },
     window.chefAccount && { label: "Account verwijderen", icon: "trash", danger: true, run: () => confirmDanger({ title: "Account verwijderen?", text: "Je chat en, als je alleen was, al je recepten worden gewist. Dit kan niet ongedaan.", action: "Verwijder alles", onConfirm: () => window.chefAccount.remove() }) },
   ]));
@@ -167,7 +168,7 @@ export function renderList() {
 
 function homeScreenSheet() {
   const body = document.createElement("p");
-  body.className = "sheet-lead"; body.textContent = "Tik onderin Safari op het deel-icoon en kies 'Zet op beginscherm'. Dan opent Chef als een gewone app.";
+  body.className = "sheet-lead"; body.textContent = "Tik in Safari op het deel-icoon en kies 'Zet op beginscherm'.";
   openSheet({ title: "Zet Chef op je beginscherm", left: "Klaar", body });
 }
 
@@ -183,23 +184,24 @@ export function discoverSheet(country = "", moment = "") {
     <button class="btn btn-primary wide" data-find>${icon("sparkle")}<span>Kom met ideeën</span></button>
     <div class="ideas" aria-live="polite"></div>`;
   const s = openSheet({ title: "Ontdekken", left: "Klaar", body });
-  const err = $(".form-error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
-  $$("[data-c]", body).forEach((b) => (b.onclick = () => { country = country === b.dataset.c ? "" : b.dataset.c; $$("[data-c]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.c === country)); }));
-  $$("[data-mo]", body).forEach((b) => (b.onclick = () => { moment = moment === b.dataset.mo ? "" : b.dataset.mo; $$("[data-mo]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.mo === moment)); }));
+  const clear = () => { ideas.innerHTML = ""; }, err = $(".form-error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
+  $$("[data-c]", body).forEach((b) => (b.onclick = () => { clear(); country = country === b.dataset.c ? "" : b.dataset.c; $$("[data-c]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.c === country)); }));
+  $$("[data-mo]", body).forEach((b) => (b.onclick = () => { clear(); moment = moment === b.dataset.mo ? "" : b.dataset.mo; $$("[data-mo]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.mo === moment)); }));
   find.onclick = async () => {
     const label = find.innerHTML; find.disabled = true; find.innerHTML = cheffing(); err.textContent = "";
     try {
       const list = await api("/api/discover", { json: { country, moment: MOMENTS.find((m) => m.id === moment)?.label || "", wish: wish.value.trim() } });
       if (!list.length) throw new Error("Daar kwam niets uit. Probeer een ander land.");
-      ideas.innerHTML = `<div class="group">${list.map((d, i) => `<div class="set-row is-plain"><div class="set-text"><div class="set-title"><strong>${esc(d.title)}</strong></div>
+      ideas.innerHTML = `<div class="group">${list.map((d, i) => `<div class="set-row is-plain idea"><div class="set-text"><div class="set-title"><strong>${esc(d.title)}</strong></div>
         <div class="set-sub">${[withFlag(d.origin), momentOf(d).label, d.minutes ? `${d.minutes} min` : ""].filter(Boolean).map(esc).join(" · ")}</div><p class="idea-pitch">${esc(d.pitch)}</p></div>
         <button class="btn btn-accent btn-sm" data-make="${i}">Maak recept</button></div>`).join("")}</div>`;
+      $$(".idea", ideas).forEach((row) => (row.onclick = (e) => { if (!e.target.closest("button")) $("[data-make]", row).click(); }));
       $$("[data-make]", ideas).forEach((b) => (b.onclick = async () => {
         const d = list[Number(b.dataset.make)], was = b.innerHTML;
         $$("[data-make]", ideas).forEach((x) => (x.disabled = true)); b.innerHTML = cheffing();
         try {
           const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title: d.title, origin: d.origin, wish: wish.value.trim() } }) }));
-          s.close(); go(`#/recept/${r.id}`); toast("Recept staat in jullie boek ✓");
+          s.close(); go(`#/recept/${r.id}`);
         } catch (ex) { toast(ex.message); b.innerHTML = was; $$("[data-make]", ideas).forEach((x) => (x.disabled = false)); }
       }));
       find.innerHTML = `${icon("sparkle")}<span>Andere ideeën</span>`; find.disabled = false;
@@ -219,8 +221,8 @@ function installApp() {
 function profileSheet() {
   const body = document.createElement("div");
   body.innerHTML = `<label class="labelled"><span>Goed om te weten voor de chef</span>
-    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Een van ons eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
-    <small>De chef houdt hier altijd rekening mee. Jullie delen deze notitie.</small></label>`;
+    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken voor 2, geen koriander, doordeweeks snel klaar.">${esc(state.me.notes || "")}</textarea>
+    </label>`;
   const s = openSheet({ title: "Over ons", left: "Klaar", body, focus: true, onClose: () => flush() });
   const ta = $("textarea", body);
   let timer, dirty = false;
@@ -236,10 +238,12 @@ function profileSheet() {
 // ---------- new recipe: paste text or a link, dictate, photograph, or fill in yourself ----------
 const looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
 
+let newDraft = ""; try { newDraft = sessionStorage.getItem("rb_draft") || ""; } catch { /* private mode */ }
+const keepDraft = (t) => { newDraft = t; try { sessionStorage.setItem("rb_draft", t); } catch { /* in memory */ } };
 export function newRecipeSheet() {
   const body = document.createElement("div");
   body.innerHTML = `
-    <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit…'"></textarea></label>
+    <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Een link, de tekst, of wat je nog weet"></textarea></label>
     <div class="chip-row">
       <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
       <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
@@ -249,8 +253,9 @@ export function newRecipeSheet() {
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <button class="btn btn-accent wide" data-self>Vul het zelf in</button>`;
-  const s = openSheet({ title: "Nieuw recept", body, focus: true });
-  const text = $("textarea", body), err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
+  const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => keepDraft(text.value) });
+  const text = $("textarea", body); text.value = newDraft; text.addEventListener("input", () => keepDraft(text.value)); // closed by accident: your words are still there
+  const err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
   let photo = null;
   attachMic($(".mic", body), text);
   // "recept": a cookbook page or a note to copy. "gerecht": a plate or loose ingredients to recognise.
@@ -284,8 +289,7 @@ export function newRecipeSheet() {
       const fd = new FormData(); fd.append("text", content); fd.append("mode", photo ? mode : "recept"); if (source) fd.append("source", source);
       if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
       const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
-      replaceRecipe(r); s.close(); go(`#/recept/${r.id}`); toast("Recept staat in jullie boek ✓");
-      if (!(photo && mode === "gerecht") && r.ingredients?.length) setTimeout(() => servingsSheet(r), 350);
+      replaceRecipe(r); text.value = ""; s.close(); go(`#/recept/${r.id}`);
     } catch (ex) { err.textContent = ex.message; read.disabled = false; read.innerHTML = label; }
   };
 }

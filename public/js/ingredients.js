@@ -88,9 +88,9 @@ export const fmtClock = (s) => {
 // ---------- which ingredients does this step use? ----------
 const PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
 const words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
-const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
+const stem = (w) => (w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w);
 // "citroen" is in "citroensap", "olie" in "olijfolie"; short words (ui, ei) only match themselves.
-const same = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
+const same = (a, b) => a === b || (b === "kip" && a.startsWith(b)) || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a)));
 /** The ingredients named in a step, so cook mode can show their amounts right there. */
 export function ingredientsIn(step, ingredients) {
   const said = words(step).map(stem);

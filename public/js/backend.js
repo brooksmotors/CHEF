@@ -94,7 +94,9 @@ export function cleanRecipe(input = {}) {
   };
 }
 
-const RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list"];
+const RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list", "prev"];
+const VERSION = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+const versionOf = (r) => Object.fromEntries(VERSION.map((k) => [k, r[k]]));
 const docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
 
 function toRecipe(id, d) {
@@ -103,7 +105,7 @@ function toRecipe(id, d) {
   return {
     ...cleanRecipe(d), id, favorite: !!d.favorite, thumb: d.thumb || null,
     created_by: d.created_by || "", created_at: d.created_at || "", updated_at: d.updated_at || "",
-    log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
+    prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null, log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
     cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
     rating: rated.length ? Math.round((rated.reduce((s, l) => s + l.rating, 0) / rated.length) * 2) / 2 : null,
     thumb_url: d.thumb || null, photo_url: d.thumb ? photos.get(id) || d.thumb : null,
@@ -158,7 +160,7 @@ export function mergeAmounts(have, add) {
   return have ? `${have} + ${add}` : add;
 }
 const shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe"];
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own"];
 const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
@@ -214,8 +216,11 @@ async function syncList(r) {
   const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
   if (!mine.length) return;
   const ticked = new Set(mine.filter((s) => s.checked).map((s) => s.name.toLowerCase()));
-  for (const s of mine) await dropItem(s.id);
-  await addShopping(listItems(r, r.list.servings, r.list.skip), r.title, false, r.id);
+  const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
+  // What you changed by hand stays as you wrote it; only the rest follows the number of people.
+  const own = mine.filter((s) => s.own).map((s) => s.own);
+  for (const s of mine) if (!s.own) await dropItem(s.id);
+  await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
   for (const s of [...shopping.values()]) if (s.recipe === r.id && ticked.has(s.name.toLowerCase())) await putItem({ ...s, checked: true });
   emit("shopping"); // the screens on this device follow too
 }
@@ -291,7 +296,7 @@ async function adjust({ id, wish = "" }) {
   const prompt = `${RULES}\n\nPas dit recept uit hun boek aan. Dit moet er anders: ${wish}.\nVerander alleen wat daarvoor nodig is en laat de rest zoals het was. Reken hoeveelheden, stappen en tijden mee. Houd de titel gelijk, tenzij de aanpassing de naam van het gerecht verandert. Houd het aantal personen gelijk, tenzij de wens anders zegt. Zet in "story" één zin over wat je hebt aangepast.${me.notes ? `\nGoed om te weten over dit huishouden: ${me.notes}` : ""}\n\nHet recept:\n${fullRecipe(r)}\n\nAntwoord met alleen één JSON-object in deze vorm, zonder andere tekst:\n${RECIPE_SHAPE}`;
   let v;
   try { v = cleanRecipe({ kind: r.kind, category: r.category, origin: r.origin, ...(await sample.json(prompt, { cache: false })) }); } catch (e) { throw aiError(e); }
-  return saveRecipe(r.id, { ...docOf(r), ...v, source_url: r.source_url, updated_at: sqlNow() });
+  return saveRecipe(r.id, { ...docOf(r), ...v, prev: versionOf(r), source_url: r.source_url, updated_at: sqlNow() });
 }
 
 /** New dishes to try: a short list of ideas that are not in the book yet. */
@@ -450,6 +455,10 @@ export async function api(path, opts = {}) {
     if (r.log.find((l) => l.id === x[1])?.photo) store.del("logphotos", x[1]).catch(() => {});
     return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
   }
+  if ((x = m(/^\/api\/recipes\/([^/]+)\/previous$/))) {
+    const r = needRecipe(x[1]); if (!r.prev) throw fail("Er is geen vorige versie.", 404);
+    return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
+  }
   if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
     const r = needRecipe(x[1]);
     const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
@@ -480,6 +489,7 @@ export async function api(path, opts = {}) {
     if (method === "DELETE") { if (s) await dropItem(s.id); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
+    if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;
     if ("checked" in body) u.checked = !!body.checked;
     if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
     if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
@@ -497,6 +507,7 @@ export async function api(path, opts = {}) {
     if (!chat) { const d = chatColl ? await store.get(chatColl, "chat").catch(() => null) : null; chat = Array.isArray(d?.messages) ? [...d.messages] : []; }
     return [...chat];
   }
+  if (p === "/api/chat/saved") { const said = chat?.find((c) => c.data?.recipe === body.recipe); if (said) { said.data.saved = body.id; await saveChat(); } return { ok: true }; }
   if (p === "/api/chat" && method === "DELETE") { chat = []; await saveChat(); return { ok: true }; }
   throw fail("Niet gevonden.", 404);
 }
@@ -515,7 +526,7 @@ function watchAll() {
       if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
-      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), checked: !!d.checked, created_at: d.created_at || "" });
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), checked: !!d.checked, created_at: d.created_at || "" });
       for (const [id, checked] of Object.entries(ticks)) { const s = shopping.get(id); if (s) s.checked = checked; } // not sent yet
       if (Object.keys(ticks).length) tickTimer ??= setTimeout(sendTicks, 500);
       const sig = shopSig();

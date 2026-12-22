@@ -1,13 +1,15 @@
 // Cook mode: one step at a time, large enough to read from across the kitchen.
 // Swipe or tap to move, the screen stays on, timers are one tap away.
 import { $, $$, esc, icon, haptic } from "../core.js";
-import { findTimers, fmtClock, ingredientsIn } from "../ingredients.js";
+import { ingredientsIn } from "../ingredients.js";
 import { spring, project, rubberband, velocityTracker } from "../motion.js";
-import { startTimer, stopTimer, timerFor, onTimers } from "../timers.js";
+import { stepTimers, onTimers } from "../timers.js";
+import { cookStep, setCookStep, leaveCook } from "../shell.js";
 import { qtyText } from "./recipe.js";
 
 let active = null;
 export const closeCook = () => active?.close(true);
+addEventListener("rb-cook-closed", () => active?.close());
 
 export function openCook(r, servings, onFinished) {
   active?.close(true);
@@ -39,7 +41,8 @@ export function openCook(r, servings, onFinished) {
 
   const view = $(".cook-view", root), track = $(".cook-track", root);
   const last = steps.length; // index of the "done" page
-  let index = 0;
+  let index = Math.max(0, Math.min(last, Number(cookStep()) || 0)); // after a reload: the step you were on
+  setCookStep(index);
   const width = () => view.clientWidth;
   const pos = spring((x) => { track.style.transform = `translate3d(${x}px,0,0)`; }, { damping: 1, response: 0.4 });
 
@@ -55,7 +58,7 @@ export function openCook(r, servings, onFinished) {
   const goTo = (i, velocity = 0) => {
     const n = Math.max(0, Math.min(last, i));
     if (n !== index) haptic();
-    index = n; paint();
+    index = n; setCookStep(n); paint();
     pos.to(-index * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.36 });
   };
 
@@ -89,19 +92,7 @@ export function openCook(r, servings, onFinished) {
   view.addEventListener("pointerup", release); view.addEventListener("pointercancel", release);
 
   // Timers on each step.
-  const drawTimers = () => {
-    $$(".cook-timers", root).forEach((box) => {
-      const i = Number(box.dataset.step);
-      box.innerHTML = findTimers(steps[i]).map((t, k) => {
-        const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1000 : 0;
-        return `<button class="btn ${run ? "btn-primary" : "btn-accent"} cook-go" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? (left <= 0 ? "Klaar" : fmtClock(left)) : `Timer ${esc(t.label)}`}</span></button>`;
-      }).join("");
-    });
-    $$(".cook-timers button", root).forEach((b) => (b.onclick = () => {
-      if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
-      else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
-    }));
-  };
+  const drawTimers = () => $$(".cook-timers", root).forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "btn cook-go", on: "btn-primary", off: "btn-accent" }));
   const unwatch = onTimers(drawTimers);
 
   // Keep the screen on while cooking.
@@ -113,7 +104,7 @@ export function openCook(r, servings, onFinished) {
   const onKey = (e) => {
     // Typing somewhere, or something open on top (feedback, a sheet): the keys belong to that.
     if (e.target.closest?.("input, textarea, select, .mark") || document.querySelector(".sheet-shade, .mark, .alert-shade")) return;
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") { if (!ings.hidden) { ingBtn.click(); ingBtn.focus(); return; } return leave(); }
     if (e.key === " " && e.target.closest?.("button")) return; // space presses the button that has the focus
     if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); goTo(index + 1); }
     if (e.key === "ArrowLeft") goTo(index - 1);
@@ -134,14 +125,16 @@ export function openCook(r, servings, onFinished) {
     if (instant === true) root.remove(); else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
   }
 
-  $("[data-close]", root).onclick = () => close();
+  // Closing yourself also steps back in the history, so the next Back leaves the recipe and not "nothing".
+  const leave = () => { leaveCook(); close(); };
+  $("[data-close]", root).onclick = leave;
   $("[data-prev]", root).onclick = () => goTo(index - 1);
   $("[data-next]", root).onclick = () => goTo(index + 1);
-  $("[data-log]", root).onclick = () => { close(); onFinished?.(); };
+  $("[data-log]", root).onclick = () => { leave(); onFinished?.(); };
   const ings = $(".cook-ings", root), ingBtn = $("[data-ings]", root);
   ingBtn.onclick = () => { ings.hidden = !ings.hidden; ingBtn.setAttribute("aria-expanded", !ings.hidden); onResize(); };
 
-  paint(); drawTimers();
+  pos.set(-index * width()); paint(); drawTimers();
   active = { close };
   $("[data-next]", root).focus({ preventScroll: true });
 }

@@ -1869,6 +1869,8 @@ h1, h2, h3, p { margin: 0; }
 .cook-mark svg { width: var(--sp-40); height: var(--sp-40); }
 .cook-timers { display: flex; flex-wrap: wrap; gap: var(--sp-10); }
 .cook-timers:empty { display: none; }
+.timer-run { padding-right: var(--sp-6); cursor: default; }
+.cook-timers .timer-run { display: inline-flex; align-items: center; }
 /* Wet or floury hands: these are the only buttons in the app that are taller than the kit's. */
 .cook-go { min-height: var(--sp-56); padding-inline: var(--sp-20); font-size: var(--text-body); }
 .cook-nav { display: flex; gap: var(--sp-10); width: min(100%, var(--container-wide, 47.5rem)); margin-inline: auto; padding: var(--sp-10) var(--gutter) var(--sp-12); }
@@ -1888,11 +1890,13 @@ h1, h2, h3, p { margin: 0; }
 .timer-pill .clock { min-width: var(--sp-44); font-variant-numeric: tabular-nums; }
 .timer-pill .what { font-weight: 400; font-size: var(--text-subheadline); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .timer-pill.done { background: var(--success-fill, var(--success)); color: var(--on-fill); }
-.timer-stop { display: grid; place-items: center; flex: none; width: var(--sp-32); height: var(--sp-32); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.timer-stop { position: relative; z-index: 1; /* above the press area of the button it sits in */ display: grid; place-items: center; flex: none; width: var(--sp-32); height: var(--sp-32); padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 #toast { position: fixed; z-index: var(--z-toast, 90); left: calc(50% + var(--side) / 2); bottom: calc(var(--dock-clear) + var(--sp-12)); display: flex; align-items: center; min-height: var(--sp-44); max-width: calc(100% - var(--sp-32)); padding: 0 var(--sp-20); border-radius: var(--radius-panel, 22px); background: var(--ink); color: var(--paper); font-size: var(--text-subheadline); font-weight: 500; box-shadow: var(--shadow-float); white-space: nowrap; opacity: 0; pointer-events: none; translate: -50% var(--sp-16); transition: translate var(--dur-base) var(--ease-move), opacity var(--dur-fast); }
 #toast.show { opacity: 1; pointer-events: auto; translate: -50% 0; }
 #toast span { overflow: hidden; text-overflow: ellipsis; }
 #toast > :nth-child(2) { min-height: var(--sp-44); margin-right: calc(-1 * var(--sp-8)); padding: 0 var(--sp-8) 0 var(--sp-14); border: 0; background: none; color: var(--on-ink-link); font: inherit; font-weight: 700; cursor: pointer; }
+/* A running timer floats too: the page gets that much longer, so its last row stays free. */
+body:has(.timer-pill) .page { padding-bottom: calc(var(--dock-clear) + var(--sp-88, 5.5rem)); }
 :has(.timer-pill) > #toast { bottom: calc(var(--dock-clear) + var(--sp-72)); }
 [data-page="chef"] > #toast { bottom: calc(var(--dock-clear) + var(--chat-room)); }
 [data-page="chef"] #timer-root { bottom: calc(var(--dock-clear) + var(--chat-room)); }
@@ -1945,15 +1949,20 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .swipe-under svg { width: var(--sp-24); height: var(--sp-24); transition: scale var(--dur-fast); }
 .armed .swipe-under svg { scale: 1.3; }
 .item { background: var(--card); padding-block: var(--sp-4); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .item .done-tick { --line: var(--stone); }
+}
+:root[data-theme="dark"] .item .done-tick { --line: var(--stone); } /* own-variant: the open circle was almost invisible in the dark */
 .item .done-tick { margin-left: calc(-1 * var(--sp-10)); margin-right: calc(-1 * var(--sp-12)); }
 .item-from { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .item-x, .item-edit { background: none; color: var(--stone); }
 @media (pointer: coarse) { .item-x { display: none; } } /* on a phone you swipe, and the edit sheet has the button */
 
-/* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ---------- */
-.mark-tab { position: fixed; z-index: var(--z-sheet-over, 55); right: 0; top: 50%; display: grid; place-items: center; width: var(--sp-24); height: var(--sp-48); margin-top: calc(-1 * var(--sp-24)); padding: 0; border: 0; border-radius: var(--radius-field, 10px) 0 0 var(--radius-field, 10px); background: var(--card); color: var(--stone); box-shadow: var(--shadow-pop-edge); cursor: pointer; }
+/* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ----------
+   As narrow as the page margin, so it never lies on a button; the same thing is in the menu. */
+.mark-tab { position: fixed; z-index: var(--z-sheet-over, 55); right: 0; top: 50%; display: grid; place-items: center; width: var(--gutter); max-width: var(--sp-24); height: var(--sp-48); margin-top: calc(-1 * var(--sp-24)); padding: 0; border: 0; border-radius: var(--radius-field, 10px) 0 0 var(--radius-field, 10px); background: var(--card); color: var(--stone); box-shadow: var(--shadow-pop-edge); cursor: pointer; }
 .mark-tab:active { opacity: 0.6; }
-.mark-tab svg { width: var(--sp-16); height: var(--sp-16); }
+.mark-tab svg { width: var(--sp-12); height: var(--sp-12); }
 .mark-tab i { position: absolute; top: calc(-1 * var(--sp-4)); left: calc(-1 * var(--sp-4)); width: var(--sp-10); height: var(--sp-10); border-radius: 50%; background: var(--danger-fill, var(--danger)); }
 body:has(.sheet-shade) > .mark-tab { display: none; }
 .mark { position: fixed; inset: 0; z-index: var(--z-feedback-panel, 120); background: var(--mark-back); }
@@ -1974,6 +1983,13 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   .plain-btn:hover, .dish:hover .dish-name, .list-for:hover { color: var(--brick); }
 }
 :is(.moment, .dish, .discover, .link, .plain-btn, .timer-stop, .mark-tab, .star-pick):focus-visible { outline: 2px solid var(--brick); outline-offset: 2px; }
+
+/* ---------- /admin: the owner's page ---------- */
+.admin { max-width: var(--container-wide, 47.5rem); margin-inline: auto; padding: 0 var(--gutter) var(--sp-40); }
+.admin .page-top { display: flex; align-items: center; gap: var(--sp-12); margin-inline: calc(-1 * var(--gutter)); padding-block: calc(env(safe-area-inset-top, 0px) + var(--sp-8)) var(--sp-8); }
+.admin .group + .group-label, .admin #f { margin-top: var(--sp-16); }
+.admin h1 { margin: 0; font-size: var(--text-title3); }
+.admin img { max-width: 100%; border-radius: var(--radius-card, 14px); }
 
 </style>
 </head>
@@ -2435,8 +2451,8 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       };
       PLAIN = new Set("rode groene gele witte zwarte bruine verse vers gedroogde gemalen geraspte grote kleine halve hele extra vierge zoete zoute gerookte gekookte rauwe fijne grove middelgrote rijpe volle magere van met voor uit een het de naar smaak beetje snufje".split(" "));
       words = (t) => t.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1 && !PLAIN.has(w));
-      stem = (w) => w === "eieren" ? "ei" : w === "uien" ? "ui" : w.length > 5 ? w.replace(/(en|s)$/, "") : w;
-      same = (a, b) => a === b || Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a));
+      stem = (w) => w === "eieren" ? "ei" : w === "uien" ? "ui" : /^toma(at|ten)$/.test(w) ? "tomat" : w.length > 5 ? w.replace(/(en|s)$/, "") : w;
+      same = (a, b) => a === b || b === "kip" && a.startsWith(b) || Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a) || a.endsWith(b) || b.endsWith(a));
     }
   });
 
@@ -2541,6 +2557,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       created_by: d.created_by || "",
       created_at: d.created_at || "",
       updated_at: d.updated_at || "",
+      prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
       list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
       cooked_count: log.length,
@@ -2654,8 +2671,10 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     const mine = [...shopping.values()].filter((s) => s.recipe === r.id);
     if (!mine.length) return;
     const ticked = new Set(mine.filter((s) => s.checked).map((s) => s.name.toLowerCase()));
-    for (const s of mine) await dropItem(s.id);
-    await addShopping(listItems(r, r.list.servings, r.list.skip), r.title, false, r.id);
+    const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
+    const own = mine.filter((s) => s.own).map((s) => s.own);
+    for (const s of mine) if (!s.own) await dropItem(s.id);
+    await addShopping(listItems(r, r.list.servings, [...r.list.skip, ...own]).map((i) => ({ ...i, aisle: aisles.get(i.name.toLowerCase()) || i.aisle })), r.title, false, r.id);
     for (const s of [...shopping.values()]) if (s.recipe === r.id && ticked.has(s.name.toLowerCase())) await putItem({ ...s, checked: true });
     emit("shopping");
   }
@@ -2744,7 +2763,7 @@ ${RECIPE_SHAPE}`;
     } catch (e) {
       throw aiError(e);
     }
-    return saveRecipe(r.id, { ...docOf(r), ...v, source_url: r.source_url, updated_at: sqlNow() });
+    return saveRecipe(r.id, { ...docOf(r), ...v, prev: versionOf(r), source_url: r.source_url, updated_at: sqlNow() });
   }
   async function discover({ country = "", moment = "", wish = "" }) {
     if (!sample) throw fail2("De AI-chef is hier niet beschikbaar.", 503);
@@ -2829,9 +2848,9 @@ ${me.notes}` : "",
 
 ${focus.map(fullRecipe).join("\n\n")}` : ""
     ].filter(Boolean).join("\n\n");
-    const history = (chat || []).slice(-24).map((m) => ({ role: m.role, content: m.content }));
-    while (history.length && history[0].role !== "user") history.shift();
-    const turns = [{ role: "user", content: intro }, ...history, { role: "user", content: text }];
+    const history2 = (chat || []).slice(-24).map((m) => ({ role: m.role, content: m.content }));
+    while (history2.length && history2[0].role !== "user") history2.shift();
+    const turns = [{ role: "user", content: intro }, ...history2, { role: "user", content: text }];
     let raw;
     try {
       ({ text: raw } = await sample(turns, { cache: false, images, onText: ({ text: t }) => {
@@ -2953,6 +2972,11 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       });
       return saveRecipe(r.id, { ...docOf(r), log: r.log.filter((l) => l.id !== x[1]) });
     }
+    if (x = m(/^\/api\/recipes\/([^/]+)\/previous$/)) {
+      const r = needRecipe(x[1]);
+      if (!r.prev) throw fail2("Er is geen vorige versie.", 404);
+      return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
+    }
     if (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/)) {
       const r = needRecipe(x[1]);
       const servings = Math.max(1, Math.min(100, parseInt(body.servings, 10) || r.servings));
@@ -2991,6 +3015,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       }
       if (!s) throw fail2("Niet gevonden.", 404);
       const u = { ...s };
+      if (s.recipe && !s.own && (typeof body.name === "string" && body.name.trim() !== s.name || typeof body.amount === "string" && body.amount.trim() !== s.amount)) u.own = s.name;
       if ("checked" in body) u.checked = !!body.checked;
       if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
       if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
@@ -3009,6 +3034,14 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         chat = Array.isArray(d?.messages) ? [...d.messages] : [];
       }
       return [...chat];
+    }
+    if (p === "/api/chat/saved") {
+      const said = chat?.find((c) => c.data?.recipe === body.recipe);
+      if (said) {
+        said.data.saved = body.id;
+        await saveChat();
+      }
+      return { ok: true };
     }
     if (p === "/api/chat" && method === "DELETE") {
       chat = [];
@@ -3051,7 +3084,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), checked: !!d.checked, created_at: d.created_at || "" });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), checked: !!d.checked, created_at: d.created_at || "" });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -3142,7 +3175,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
     }).catch(() => {
     });
   }
-  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, RECIPE_FIELDS, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, listItems, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, installState, chefNotes, requestInstall, dictation2;
+  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, listItems, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, installState, chefNotes, requestInstall, dictation2;
   var init_backend = __esm({
     "public/js/backend.js"() {
       init_logo();
@@ -3198,7 +3231,9 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
           throw writeError(e);
         }
       };
-      RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list"];
+      RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list", "prev"];
+      VERSION = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+      versionOf = (r) => Object.fromEntries(VERSION.map((k) => [k, r[k]]));
       docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
       listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
       needRecipe = (id) => {
@@ -3211,7 +3246,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
       shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe"];
+      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own"];
       shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
       TICKS = "rb_ticks";
@@ -3419,7 +3454,7 @@ Verhaal: ${r.story}` : "");
         moment: "",
         fav: false,
         origin: "",
-        diet: "",
+        diet: [],
         q: "",
         chefContext: null,
         setup: false
@@ -3594,6 +3629,10 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/shell.js
+  function setCookStep(step) {
+    if (cookStep() == null) put("pushState", { chef: current2, depth: ++depth, cook: step });
+    else put("replaceState", { ...here(), cook: step });
+  }
   function refreshBadge() {
     $$(".place-count").forEach((b) => b.remove());
     $$('[data-place="boodschappen"] .place-slot').forEach((el) => el.insertAdjacentHTML("beforeend", countHtml()));
@@ -3602,10 +3641,10 @@ Verhaal: ${r.story}` : "");
     document.body.dataset.page = page;
     window.onscroll = null;
     const acts = actions.map(actHtml).join("");
-    const here = (t) => t.id === active2 ? 'aria-current="page"' : "";
+    const isHere = (t) => t.id === active2 ? 'aria-current="page"' : "";
     const slot = (t) => t.id === "boodschappen" ? countHtml() : "";
-    const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${here(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
-    const tab = (t) => `<a class="hand-tab${t.id === active2 ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${here(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
+    const sideRow = (t) => `<a class="gside-row" href="#${t.id}" data-place="${t.id}" ${isHere(t)}>${icon(t.icon)}<span class="gside-label">${t.label}</span><span class="place-slot">${slot(t)}</span></a>`;
+    const tab = (t) => `<a class="hand-tab${t.id === active2 ? " hand-tab-on" : ""}" href="#${t.id}" data-place="${t.id}" ${isHere(t)}><span class="hand-tab-sign place-slot">${icon(t.icon)}${slot(t)}</span><span class="hand-tab-word">${t.label}</span></a>`;
     const row = `${hasBack ? `<button class="round-btn round-nav" data-back aria-label="Terug" title="Terug">${icon("back")}</button>` : ""}${quiet ? `<div class="top-name" aria-hidden="true">${esc(title)}</div>` : `<h1>${esc(title)}</h1>`}${acts}`;
     const top = `<header class="phone-top page-top">${row}</header>
       <header class="mac-bar page-top">${row}</header>`;
@@ -3625,7 +3664,7 @@ Verhaal: ${r.story}` : "");
       window.onscroll = on;
     }
   }
-  var PLACES, current2, trail, currentHash, go, back, openCount, countHtml, actHtml, onAct, showAct;
+  var PLACES, HOME, here, current2, depth, put, paint, currentHash, go, back, cookStep, leaveCook, openCount, countHtml, actHtml, onAct, showAct;
   var init_shell = __esm({
     "public/js/shell.js"() {
       init_core();
@@ -3634,21 +3673,54 @@ Verhaal: ${r.story}` : "");
         { id: "chef", label: "Chef", icon: "chef" },
         { id: "boodschappen", label: "Boodschappen", icon: "cart" }
       ];
-      current2 = "#/recepten";
-      trail = [];
+      HOME = "#/recepten";
+      here = () => {
+        try {
+          return history.state?.chef ? history.state : null;
+        } catch {
+          return null;
+        }
+      };
+      current2 = here()?.chef || HOME;
+      depth = here()?.depth || 0;
+      put = (how, state2) => {
+        try {
+          history[how](state2, "");
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      try {
+        history.scrollRestoration = "manual";
+      } catch {
+      }
+      if (!here()) put("replaceState", { chef: current2, depth });
+      paint = () => dispatchEvent(new Event("rb-route"));
       currentHash = () => current2;
       go = (hash) => {
-        if (hash !== current2) {
-          trail.push(current2);
-          if (trail.length > 50) trail.shift();
-        }
+        if (hash !== current2) put("pushState", { chef: hash, depth: ++depth });
         current2 = hash;
-        dispatchEvent(new Event("rb-route"));
+        paint();
       };
       back = () => {
-        current2 = trail.pop() || "#/recepten";
-        dispatchEvent(new Event("rb-route"));
+        if (depth > 0 && here()) return history.back();
+        current2 = HOME;
+        depth = 0;
+        put("replaceState", { chef: HOME, depth });
+        paint();
       };
+      cookStep = () => here()?.cook ?? null;
+      leaveCook = () => {
+        if (cookStep() != null) history.back();
+      };
+      addEventListener("popstate", (e) => {
+        const to = e.state?.chef || HOME, same2 = to === current2;
+        current2 = to;
+        depth = e.state?.depth || 0;
+        if (same2 && e.state?.cook == null) dispatchEvent(new Event("rb-cook-closed"));
+        else paint();
+      });
       openCount = () => new Set(state.shopping.filter((s) => !s.checked).map((s) => `${s.aisle}|${s.name.trim().toLowerCase()}`)).size;
       countHtml = () => {
         const n = openCount();
@@ -3755,6 +3827,26 @@ Verhaal: ${r.story}` : "");
   });
 
   // public/js/timers.js
+  function stepTimers(box, r, i, { look, on, off }) {
+    const all = findTimers(r.steps[i]).map((t, k) => {
+      const key = `${r.id}:${i}:${k}`, run = timerFor(key);
+      return { ...t, key, run, left: run ? (run.end - Date.now()) / 1e3 : 0 };
+    });
+    const sig = all.map((t) => !!t.run).join();
+    const clock = (t) => t.left <= 0 ? "Klaar" : fmtClock(t.left);
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = all.map((t, k) => t.run ? `<span class="${look} ${on} timer-run"${on ? "" : ' aria-pressed="true"'}>${icon("timer")}<span class="clock"></span><button class="timer-stop hit" data-k="${k}" aria-label="Stop timer" title="Stop timer">${icon("x")}</button></span>` : `<button class="${look} ${off}" data-k="${k}">${icon("timer")}<span>Timer ${esc(t.label)}</span></button>`).join("");
+      box.querySelectorAll("[data-k]").forEach((b) => b.onclick = () => {
+        const t = all[Number(b.dataset.k)];
+        if (t.run) stopTimer(t.key);
+        else startTimer({ key: t.key, label: t.label, seconds: t.seconds, title: `${r.title}, stap ${i + 1}` });
+      });
+    }
+    box.querySelectorAll(".clock").forEach((el, k) => {
+      el.textContent = clock(all.filter((t) => t.run)[k]);
+    });
+  }
   function startTimer({ key, label, seconds, title }) {
     stopTimer(key, false);
     timers.push({ key, label, title, seconds, end: Date.now() + seconds * 1e3, rang: false });
@@ -3844,17 +3936,21 @@ Verhaal: ${r.story}` : "");
     drawn = sig;
     root.innerHTML = timers.map((t) => {
       const left = (t.end - now) / 1e3, done = left <= 0;
-      return `<div class="timer-pill ${done ? "done" : ""}" role="timer" aria-label="Timer ${esc(t.label)}">
+      return `<div class="timer-pill ${done ? "done" : ""}" data-of="${esc(t.key.split(":")[0])}" role="timer" aria-label="Timer ${esc(t.label)}">
       ${icon("timer")}<span class="clock">${done ? "Klaar" : fmtClock(left)}</span>${t.title ? `<span class="what">${esc(t.title)}</span>` : ""}
       <button class="timer-stop hit" data-key="${esc(t.key)}" aria-label="Stop timer">${icon("x")}</button></div>`;
     }).join("");
-    root.querySelectorAll("button").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
+    root.querySelectorAll(".timer-stop").forEach((b) => b.onclick = () => stopTimer(b.dataset.key));
+    root.querySelectorAll(".timer-pill").forEach((p) => p.onclick = (e) => {
+      if (!e.target.closest("button") && state.recipes.some((r) => r.id === p.dataset.of) && currentHash() !== `#/recept/${p.dataset.of}`) go(`#/recept/${p.dataset.of}`);
+    });
   }
   var KEY, RING_EVERY, RING_MS, timers, listeners2, save, onTimers, timerFor, audio, session, quietAgain, drawn;
   var init_timers = __esm({
     "public/js/timers.js"() {
       init_core();
       init_ingredients();
+      init_shell();
       init_backend();
       KEY = "rb_timers";
       RING_EVERY = 3e3;
@@ -4020,12 +4116,13 @@ Verhaal: ${r.story}` : "");
     document.body.classList.add("cooking");
     const view = $(".cook-view", root), track = $(".cook-track", root);
     const last = steps.length;
-    let index = 0;
+    let index = Math.max(0, Math.min(last, Number(cookStep()) || 0));
+    setCookStep(index);
     const width = () => view.clientWidth;
     const pos = spring((x) => {
       track.style.transform = `translate3d(${x}px,0,0)`;
     }, { damping: 1, response: 0.4 });
-    const paint = () => {
+    const paint2 = () => {
       $("#cook-count", root).textContent = index === last ? "Klaar" : `Stap ${index + 1} van ${steps.length}`;
       $$(".cook-progress li", root).forEach((el, i) => el.classList.toggle("is-done", i <= index));
       $("[data-prev]", root).disabled = index === 0;
@@ -4040,7 +4137,8 @@ Verhaal: ${r.story}` : "");
       const n = Math.max(0, Math.min(last, i));
       if (n !== index) haptic();
       index = n;
-      paint();
+      setCookStep(n);
+      paint2();
       pos.to(-index * width(), { velocity, damping: velocity ? 0.86 : 1, response: 0.36 });
     };
     const vt = velocityTracker();
@@ -4083,19 +4181,7 @@ Verhaal: ${r.story}` : "");
     };
     view.addEventListener("pointerup", release);
     view.addEventListener("pointercancel", release);
-    const drawTimers = () => {
-      $$(".cook-timers", root).forEach((box) => {
-        const i = Number(box.dataset.step);
-        box.innerHTML = findTimers(steps[i]).map((t, k) => {
-          const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1e3 : 0;
-          return `<button class="btn ${run ? "btn-primary" : "btn-accent"} cook-go" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}<span>${run ? left <= 0 ? "Klaar" : fmtClock(left) : `Timer ${esc(t.label)}`}</span></button>`;
-        }).join("");
-      });
-      $$(".cook-timers button", root).forEach((b) => b.onclick = () => {
-        if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
-        else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
-      });
-    };
+    const drawTimers = () => $$(".cook-timers", root).forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "btn cook-go", on: "btn-primary", off: "btn-accent" }));
     const unwatch = onTimers(drawTimers);
     let lock = null;
     const wake = async () => {
@@ -4111,7 +4197,14 @@ Verhaal: ${r.story}` : "");
     document.addEventListener("visibilitychange", onVisible);
     const onKey = (e) => {
       if (e.target.closest?.("input, textarea, select, .mark") || document.querySelector(".sheet-shade, .mark, .alert-shade")) return;
-      if (e.key === "Escape") close();
+      if (e.key === "Escape") {
+        if (!ings.hidden) {
+          ingBtn.click();
+          ingBtn.focus();
+          return;
+        }
+        return leave();
+      }
       if (e.key === " " && e.target.closest?.("button")) return;
       if (e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
@@ -4146,11 +4239,15 @@ Verhaal: ${r.story}` : "");
       if (instant === true) root.remove();
       else rise.to(innerHeight + 40, { response: 0.34 }).then(() => root.remove());
     }
-    $("[data-close]", root).onclick = () => close();
+    const leave = () => {
+      leaveCook();
+      close();
+    };
+    $("[data-close]", root).onclick = leave;
     $("[data-prev]", root).onclick = () => goTo(index - 1);
     $("[data-next]", root).onclick = () => goTo(index + 1);
     $("[data-log]", root).onclick = () => {
-      close();
+      leave();
       onFinished?.();
     };
     const ings = $(".cook-ings", root), ingBtn = $("[data-ings]", root);
@@ -4159,7 +4256,8 @@ Verhaal: ${r.story}` : "");
       ingBtn.setAttribute("aria-expanded", !ings.hidden);
       onResize();
     };
-    paint();
+    pos.set(-index * width());
+    paint2();
     drawTimers();
     active = { close };
     $("[data-next]", root).focus({ preventScroll: true });
@@ -4171,9 +4269,11 @@ Verhaal: ${r.story}` : "");
       init_ingredients();
       init_motion();
       init_timers();
+      init_shell();
       init_recipe();
       active = null;
       closeCook = () => active?.close(true);
+      addEventListener("rb-cook-closed", () => active?.close());
     }
   });
 
@@ -4257,7 +4357,7 @@ Verhaal: ${r.story}` : "");
     const drawLog = () => {
       const log = r.log || [];
       $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><div class="set-text"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</div>
-          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : `<p class="hint">Nog niet gemaakt. Na het koken kun je hier opschrijven hoe het was en wat je de volgende keer anders doet.</p>`;
+          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : `<p class="hint">Nog niet gemaakt.</p>`;
       $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
         if (url) {
           img.src = url;
@@ -4284,19 +4384,7 @@ Verhaal: ${r.story}` : "");
       drawStats();
       drawLog();
     };
-    const drawTimers = () => {
-      $$(".step-timers").forEach((box) => {
-        const i = Number(box.dataset.step);
-        box.innerHTML = findTimers(r.steps[i]).map((t, k) => {
-          const key = `${r.id}:${i}:${k}`, run = timerFor(key), left = run ? (run.end - Date.now()) / 1e3 : 0;
-          return `<button class="chip timer" aria-pressed="${!!run}" data-key="${key}" data-sec="${t.seconds}" data-label="${esc(t.label)}">${icon("timer")}${run ? left <= 0 ? "Klaar" : fmtClock(left) : esc(t.label)}</button>`;
-        }).join("");
-      });
-      $$(".chip.timer").forEach((b) => b.onclick = () => {
-        if (timerFor(b.dataset.key)) stopTimer(b.dataset.key);
-        else startTimer({ key: b.dataset.key, label: b.dataset.label, seconds: Number(b.dataset.sec), title: r.title });
-      });
-    };
+    const drawTimers = () => $$(".step-timers").forEach((box) => stepTimers(box, r, Number(box.dataset.step), { look: "chip", on: "", off: "" }));
     stopTimerWatch?.();
     stopTimerWatch = onTimers(() => {
       if ($(".step-timers")) drawTimers();
@@ -4330,7 +4418,9 @@ Verhaal: ${r.story}` : "");
       follow();
     });
     $("[data-shop]").onclick = () => shopSheet(r, m);
-    $("[data-cook]").onclick = () => openCook(r, m.n, () => cookedSheet(r, update));
+    const cook = () => openCook(r, m.n, () => cookedSheet(r, update));
+    $("[data-cook]").onclick = cook;
+    if (cookStep() != null && r.steps.length) cook();
     $("[data-cooked]").onclick = () => cookedSheet(r, update);
     onAct("fav", async () => {
       const show = (on) => {
@@ -4358,6 +4448,7 @@ Verhaal: ${r.story}` : "");
     $("[data-addphoto]")?.addEventListener("click", () => choosePhoto(r));
     onAct("more", (b) => openMenu(b, [
       { label: "Bewerk", icon: "pencil", run: () => editSheet(r) },
+      r.prev && { label: "Zet vorige versie terug", icon: "again", run: () => swapVersion(r) },
       { label: r.photo_url ? "Andere foto" : "Foto toevoegen", icon: "photo", run: () => choosePhoto(r) },
       r.photo_url && { label: "Verwijder foto", icon: "trash", run: async () => {
         try {
@@ -4376,8 +4467,7 @@ Verhaal: ${r.story}` : "");
           try {
             await api(`/api/recipes/${r.id}`, { method: "DELETE" });
             state.recipes = state.recipes.filter((x) => x.id !== r.id);
-            toast(`${r.title} verwijderd`);
-            go("#/recepten");
+            back();
           } catch (ex) {
             toast(ex.message);
           }
@@ -4393,7 +4483,7 @@ Verhaal: ${r.story}` : "");
     fd.append("photo", await shrinkPhoto(file));
     try {
       replaceRecipe(await api(`/api/recipes/${r.id}/photo`, { method: "POST", body: fd }));
-      toast("Foto staat erin \u2713");
+      $("#toast").classList.remove("show");
       if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
     } catch (ex) {
       toast(ex.message);
@@ -4431,7 +4521,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     let s;
     const draw2 = () => {
       const n = r.ingredients.length - skip.size;
-      body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al in huis hebt.</p>
+      body.innerHTML = `<p class="sheet-lead">Voor ${m.n} ${servingsWord(r, m.n)}. Vink uit wat je al hebt.</p>
       <div class="group">${r.ingredients.map((i, idx) => `<button class="set-row is-plain plain-btn pick" data-i="${idx}" role="checkbox" aria-checked="${!skip.has(idx)}">
         <span class="done-tick" aria-hidden="true" aria-checked="${!skip.has(idx)}"><span class="done-ring">${icon("check")}</span></span><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></button>`).join("")}</div>
       <div class="list-acts">${listButtons(r, `Zet ${plural(n, "ding", "dingen")} op de lijst`, !n)}</div>`;
@@ -4459,8 +4549,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     let s;
     const draw2 = () => {
       const f = m.n / (r.servings || 1);
-      body.innerHTML = `<p class="sheet-lead">Voor hoeveel ${r.kind === "drinken" ? "glazen" : "personen"} maak je dit? De hoeveelheden reken ik om.${othersOnList(r) ? " Er staat al iets op je boodschappenlijst." : ""}</p>
-      <div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
+      body.innerHTML = `<div class="servings-pick">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div>
       <div class="group">${r.ingredients.slice(0, 5).map((i) => `<div class="set-row is-plain"><span class="set-text item-name">${esc(i.name)}</span><span class="set-value">${esc(qtyText(i, f))}</span></div>`).join("")}${r.ingredients.length > 5 ? `<div class="set-row is-plain"><span class="set-text set-sub">en ${r.ingredients.length - 5} meer</span></div>` : ""}</div>
       <div class="list-acts">${listButtons(r, "Zet op de boodschappenlijst")}</div>`;
       bindStepper(body, (d) => {
@@ -4473,17 +4562,25 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         if (!res) return;
         s.close();
         go("#/boodschappen");
-        toast(`${plural(res.count, "ding", "dingen")} op de lijst \u2713`);
       });
     };
     draw2();
     s = openSheet({ title: "Voor hoeveel?", left: "Later", body });
   }
+  async function swapVersion(r) {
+    try {
+      Object.assign(r, await api(`/api/recipes/${r.id}/previous`, { method: "POST" }));
+      replaceRecipe(r);
+      memory.delete(r.id);
+      if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
+    } catch (ex) {
+      toast(ex.message);
+    }
+  }
   function variantSheet(r) {
     const body = document.createElement("div");
     let pick = "";
-    body.innerHTML = `<p class="sheet-lead">Wat moet er anders aan ${esc(r.title)}?</p>
-    <div class="chip-row" role="group" aria-label="Soort aanpassing">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
+    body.innerHTML = `<div class="chip-row" role="group" aria-label="Soort aanpassing">${VARIANTS.map((v) => `<button class="chip" type="button" data-v="${v}" aria-pressed="false">${v}</button>`).join("")}</div>
     <label class="labelled"><span>Of zeg het zelf</span><input class="field" name="wish" placeholder="Bijv. zonder room, of met prei en feta" autocomplete="off"></label>
     <p class="form-error" role="alert"></p>
     <div class="list-acts"><button class="btn btn-primary wide" data-make="new">${icon("plus")}Bewaar als nieuw recept</button>
@@ -4494,6 +4591,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       pick = pick === b.dataset.v ? "" : b.dataset.v;
       $$("[data-v]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === pick));
     });
+    $("input", body).onkeydown = (e) => {
+      if (e.key === "Enter" && !e.isComposing) {
+        e.preventDefault();
+        buttons[0].click();
+      }
+    };
     buttons.forEach((btn) => btn.onclick = async () => {
       const wish = [pick, $("input", body).value.trim()].filter(Boolean).join(". ");
       if (!wish) {
@@ -4506,28 +4609,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       btn.innerHTML = cheffing();
       try {
         if (btn.dataset.make === "here") {
-          const before = structuredClone(Object.fromEntries(FIELDS.map((k) => [k, r[k]])));
           Object.assign(r, await api("/api/adjust", { json: { id: r.id, wish } }));
           replaceRecipe(r);
           memory.delete(r.id);
           s.close();
           renderRecipe(r.id);
-          toast("Recept is aangepast \u2713", { action: "Zet terug", run: async () => {
-            try {
-              Object.assign(r, await api(`/api/recipes/${r.id}`, { method: "PUT", json: before }));
-              replaceRecipe(r);
-              memory.delete(r.id);
-              if (currentHash() === `#/recept/${r.id}`) renderRecipe(r.id);
-            } catch (ex) {
-              toast(ex.message);
-            }
-          } });
+          toast("Recept is aangepast \u2713", { action: "Zet terug", run: () => swapVersion(r) });
           return;
         }
         const v = replaceRecipe(await api("/api/recipes", { json: await api("/api/variant", { json: { id: r.id, wish } }) }));
         s.close();
         go(`#/recept/${v.id}`);
-        toast("Nieuw recept staat in jullie boek \u2713");
       } catch (ex) {
         err.textContent = ex.message;
         buttons.forEach((b) => b.disabled = false);
@@ -4538,13 +4630,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function cookedSheet(r, onSaved) {
     let rating = 0;
     const body = document.createElement("div");
-    body.innerHTML = `<p class="sheet-lead">Hoe was het? Sterren en een notitie helpen de volgende keer.</p>
-    <div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
+    body.innerHTML = `<div class="star-input" role="radiogroup" aria-label="Sterren">${[1, 2, 3, 4, 5].map((i) => `<button type="button" role="radio" class="star-pick" aria-checked="false" aria-label="${plural(i, "ster", "sterren")}" data-s="${i}">${icon("star", "", true)}</button>`).join("")}</div>
     <label class="labelled"><span>Notitie voor de volgende keer</span><textarea class="field" rows="3" placeholder="Bijv. iets minder zout, 2 minuten korter bakken"></textarea></label>
     <div class="chip-row"><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
     <button class="btn btn-primary wide" data-save>${icon("check")}Zet in kooklog</button>`;
-    const s = openSheet({ title: "Gemaakt", body });
+    const s = openSheet({ title: "Hoe was het?", body });
     let photo = null;
     const picked = $(".picked", body);
     $("[data-photo]", body).onclick = async () => {
@@ -4579,7 +4670,6 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         const u = await api(`/api/recipes/${r.id}/cooked`, { method: "POST", body: fd });
         s.close();
         onSaved(u);
-        toast("Staat in het kooklog \u2713");
       } catch (ex) {
         toast(ex.message);
         e.currentTarget.disabled = false;
@@ -4657,7 +4747,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       timer = setTimeout(save2, 700);
     });
   }
-  var servingsWord, qtyText, starsHtml, memory, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS, FIELDS;
+  var servingsWord, qtyText, starsHtml, memory, MEM, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS;
   var init_recipe = __esm({
     "public/js/views/recipe.js"() {
       init_core();
@@ -4673,6 +4763,17 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       qtyText = (i, f = 1) => i.qty ? amountText(i.qty * f, i.unit) : i.unit;
       starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
       memory = /* @__PURE__ */ new Map();
+      MEM = "rb_mem";
+      try {
+        for (const [id, v] of Object.entries(JSON.parse(sessionStorage.getItem(MEM) || "{}"))) memory.set(id, { n: v.n, have: new Set(v.have) });
+      } catch {
+      }
+      addEventListener("pagehide", () => {
+        try {
+          sessionStorage.setItem(MEM, JSON.stringify(Object.fromEntries([...memory].map(([id, m]) => [id, { n: m.n, have: [...m.have] }]))));
+        } catch {
+        }
+      });
       mem = (r) => {
         if (!memory.has(r.id)) memory.set(r.id, { n: r.servings, have: /* @__PURE__ */ new Set() });
         const m = memory.get(r.id);
@@ -4683,7 +4784,6 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
       listButtons = (r, label, disabled = false) => othersOnList(r) ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
-      FIELDS = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
     }
   });
 
@@ -4700,7 +4800,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     if (state.moment && momentOf(r).id !== state.moment) return false;
     if (state.fav && !r.favorite) return false;
     if (state.origin && originOf(r) !== state.origin) return false;
-    if (state.diet && !hasDiet(r, state.diet)) return false;
+    if (!state.diet.every((k) => hasDiet(r, k))) return false;
     if (!q) return true;
     const hay = [r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" ").toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
@@ -4731,7 +4831,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       go(`#/recept/${half.id}`);
       setTimeout(() => editSheet(half), 250);
     } });
-    else if (all.length < 6) rows.push({ sign: icon("plus"), title: "Zet er een recept bij", sub: `Jullie boek heeft er nu ${all.length}. Een link of foto is genoeg.`, run: newRecipeSheet });
+    else if (all.length < 6) rows.push({ sign: icon("plus"), title: "Zet er een recept bij", sub: "Een link of foto is genoeg", run: newRecipeSheet });
     return rows.slice(0, 3);
   }
   function renderList() {
@@ -4739,13 +4839,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const origins = [...new Set(all.map(originOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl"));
     if (state.origin && !origins.includes(state.origin)) state.origin = "";
     const diets = DIETS.filter(([k]) => all.some((r) => hasDiet(r, k)));
-    if (state.diet && !diets.some(([k]) => k === state.diet)) state.diet = "";
+    state.diet = state.diet.filter((x) => diets.some(([k]) => k === x));
     const count = (id) => all.filter((r) => momentOf(r).id === id).length;
     const now = nowMoment();
     const hello = `${greeting()}${state.me.name ? `, ${state.me.name}` : ""}`;
-    const lead = all.length ? `${hello} \xB7 ${plural(all.length, "recept", "recepten")}` : hello;
     const face = state.me.name ? esc(state.me.name.slice(0, 1).toUpperCase()) : icon("person");
-    shell("recepten", `<p class="lead">${esc(lead)}</p>
+    shell("recepten", `<p class="lead">${esc(hello)}</p>
     <div id="ready"></div>
     ${all.length ? `<label class="search-field-wrap find">${icon("search")}<span class="sr">Zoek</span><input class="search-field" type="search" enterkeyhint="search" placeholder="Zoek op naam, land of ingredi\xEBnt" value="${esc(state.q)}"></label>
     <div class="rail moments" role="group" aria-label="Moment van de dag"></div>
@@ -4761,14 +4860,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         drawFilters();
         drawGrid();
       });
-      box.innerHTML = `<button class="chip" data-fav aria-pressed="${state.fav}">${icon("heart")}Favorieten</button>` + diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet === k}">${l}</button>`).join("") + (origins.length ? `<span class="rail-sep"></span>` + origins.map((o) => `<button class="chip" data-o="${esc(o)}" aria-pressed="${state.origin === o}">${flag(o) ? `<span class="flag">${flag(o)}</span>` : icon("pin")}${esc(o)}</button>`).join("") : "");
+      box.innerHTML = `<button class="chip" data-fav aria-pressed="${state.fav}">${icon("heart")}Favorieten</button>` + diets.map(([k, l]) => `<button class="chip" data-d="${k}" aria-pressed="${state.diet.includes(k)}">${l}</button>`).join("") + (origins.length ? `<span class="rail-sep"></span>` + origins.map((o) => `<button class="chip" data-o="${esc(o)}" aria-pressed="${state.origin === o}">${flag(o) ? `<span class="flag">${flag(o)}</span>` : icon("pin")}${esc(o)}</button>`).join("") : "");
       $("[data-fav]", box).onclick = () => {
         state.fav = !state.fav;
         drawFilters();
         drawGrid();
       };
       $$("[data-d]", box).forEach((b) => b.onclick = () => {
-        state.diet = state.diet === b.dataset.d ? "" : b.dataset.d;
+        const k = b.dataset.d;
+        state.diet = state.diet.includes(k) ? state.diet.filter((x) => x !== k) : [...state.diet, k];
         drawFilters();
         drawGrid();
       });
@@ -4779,29 +4879,30 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       });
     };
     const shelves = () => {
+      const night = (/* @__PURE__ */ new Date()).getHours() >= 2 && (/* @__PURE__ */ new Date()).getHours() < 5;
       const order = [now, ...MOMENTS.filter((m) => m.id !== now.id)];
       return `<div class="shelves">${order.map((m) => {
         const items = all.filter((r) => momentOf(r).id === m.id);
         if (!items.length) return "";
         const first = m.id === now.id;
         return `<section class="shelf m-${m.id}${first ? " first" : ""}" aria-label="${m.label}">
-        <div class="shelf-head"><h2><span class="moment-sign">${icon(m.icon)}</span>${first ? `Nu: ${m.label.toLowerCase()}` : m.label}</h2>${items.length > 2 ? `<button class="link" data-all="${m.id}">Alles (${items.length})</button>` : ""}</div>
+        <div class="shelf-head"><h2><span class="moment-sign">${icon(m.icon)}</span>${first ? `${night ? "Straks" : "Nu"}: ${m.label.toLowerCase()}` : m.label}</h2>${items.length > 2 ? `<button class="link" data-all="${m.id}">Alles (${items.length})</button>` : ""}</div>
         <div class="rail">${items.slice(0, 12).map((r) => cardHtml(r)).join("")}</div></section>`;
       }).join("")}${discoverBanner()}</div>`;
     };
-    const discoverBanner = (country = "") => state.me.ai ? `<button class="discover" data-discover="${esc(country)}">${icon("sparkle")}<span class="discover-text"><strong>${country ? `Ontdek meer uit ${esc(country)}` : "Nieuwe gerechten ontdekken"}</strong><small>${country ? "De chef stelt gerechten voor die nog niet in jullie boek staan." : "Kies een land en de chef stelt voor wat jullie nog niet kennen."}</small></span>${icon("next")}</button>` : "";
-    const filters = () => [MOMENTS.find((m) => m.id === state.moment)?.label, state.fav && "Favorieten", diets.find(([k]) => k === state.diet)?.[1], state.origin].filter(Boolean);
+    const discoverBanner = (country = "") => state.me.ai ? `<button class="discover" data-discover="${esc(country)}">${icon("sparkle")}<span class="discover-text"><strong>${country ? `Ontdek meer uit ${esc(country)}` : "Nieuwe gerechten ontdekken"}</strong></span>${icon("next")}</button>` : "";
+    const filters = () => [MOMENTS.find((m) => m.id === state.moment)?.label, state.fav && "Favorieten", ...diets.filter(([k]) => state.diet.includes(k)).map(([, l]) => l), state.origin].filter(Boolean);
     const why = () => {
       const f = filters(), q = state.q.trim();
       if (f.length) return `Geen recept past bij ${[...f, q && `"${q}"`].filter(Boolean).join(" + ")}.`;
-      return `"${q}" staat nog niet in jullie boek. Laat de chef iets nieuws voorstellen.`;
+      return `"${q}" staat nog niet in jullie boek.`;
     };
     const drawGrid = () => {
       const list = all.filter(matches);
-      const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet;
+      const active2 = state.q.trim() || state.moment || state.fav || state.origin || state.diet.length;
       const picked = MOMENTS.find((m) => m.id === state.moment);
       drawReady(!active2);
-      $("#list").innerHTML = all.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak een recept, spreek het in of maak een foto van een gerecht. De chef werkt het uit.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
+      $("#list").innerHTML = all.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("book")}</span><h2 class="empty-title">Jullie boek is nog leeg</h2><p class="empty-line">Plak, vertel of fotografeer je eerste recept.</p><button class="btn btn-primary empty-action" data-new>Voeg eerste recept toe</button></div>` : !active2 ? shelves() : list.length === 0 ? `<div class="empty-state"><span class="empty-icon">${icon("search")}</span><h2 class="empty-title">Niets gevonden</h2><p class="empty-line">${esc(why())}</p><div class="chip-row empty-action">${filters().length ? `<button class="btn btn-primary" data-clear>Wis filters</button>` : ""}${state.me.ai ? `<button class="btn ${filters().length ? "btn-accent" : "btn-primary"}" data-discover="${esc(state.origin || (flag(state.q) ? state.q.trim() : ""))}">${icon("sparkle")}Ontdek nieuwe gerechten</button>` : ""}<button class="btn btn-accent" data-ask>Vraag de chef</button></div></div>` : `<div class="shelf-head"><h2>${picked ? picked.label : "Gevonden"}</h2><span class="shelf-note">${plural(list.length, "recept", "recepten")}</span><button class="link" data-clear>Wis filters</button></div>
            <div class="dishes">${list.map((r) => cardHtml(r, { badge: !picked })).join("")}</div>${state.origin ? `${discoverBanner(state.origin)}` : ""}`;
       $$("#list [data-discover]").forEach((b) => b.onclick = () => discoverSheet(b.dataset.discover, state.moment));
       $$("#list [data-new]").forEach((b) => b.onclick = newRecipeSheet);
@@ -4812,7 +4913,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         window.scrollTo({ top: 0 });
       });
       $("#list [data-clear]")?.addEventListener("click", () => {
-        Object.assign(state, { moment: "", fav: false, origin: "", diet: "", q: "" });
+        Object.assign(state, { moment: "", fav: false, origin: "", diet: [], q: "" });
         const inp = $(".find input", app);
         if (inp) inp.value = "";
         drawFilters();
@@ -4842,9 +4943,10 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       { header: state.me.name ? `Hallo ${state.me.name}` : "Chef" },
       { label: "Over ons, voor de chef", icon: "person", run: profileSheet },
       installState() === "available" && { label: "Installeer als Mac-app", icon: "plus", run: installApp },
-      window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => window.open("/admin", "_blank") },
+      window.chefAccount?.owner && { label: "Toegang en gebruik", icon: "person", run: () => location.assign("/admin") },
       window.chefAccount?.addToHome && { label: "Zet op beginscherm", icon: "plus", run: homeScreenSheet },
       window.chefAccount?.installPrompt && { label: "Installeer Chef", icon: "plus", run: () => window.chefAccount.installPrompt() },
+      globalThis.chFeedback && { label: "Feedback", icon: "pencil", run: () => globalThis.chFeedback.open() },
       window.chefAccount && { label: "Uitloggen", icon: "logout", run: () => window.chefAccount.logout() },
       window.chefAccount && { label: "Account verwijderen", icon: "trash", danger: true, run: () => confirmDanger({ title: "Account verwijderen?", text: "Je chat en, als je alleen was, al je recepten worden gewist. Dit kan niet ongedaan.", action: "Verwijder alles", onConfirm: () => window.chefAccount.remove() }) }
     ]));
@@ -4857,7 +4959,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function homeScreenSheet() {
     const body = document.createElement("p");
     body.className = "sheet-lead";
-    body.textContent = "Tik onderin Safari op het deel-icoon en kies 'Zet op beginscherm'. Dan opent Chef als een gewone app.";
+    body.textContent = "Tik in Safari op het deel-icoon en kies 'Zet op beginscherm'.";
     openSheet({ title: "Zet Chef op je beginscherm", left: "Klaar", body });
   }
   function discoverSheet(country = "", moment = "") {
@@ -4871,12 +4973,16 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <button class="btn btn-primary wide" data-find>${icon("sparkle")}<span>Kom met idee\xEBn</span></button>
     <div class="ideas" aria-live="polite"></div>`;
     const s = openSheet({ title: "Ontdekken", left: "Klaar", body });
-    const err = $(".form-error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
+    const clear = () => {
+      ideas.innerHTML = "";
+    }, err = $(".form-error", body), find = $("[data-find]", body), ideas = $(".ideas", body), wish = $("input", body);
     $$("[data-c]", body).forEach((b) => b.onclick = () => {
+      clear();
       country = country === b.dataset.c ? "" : b.dataset.c;
       $$("[data-c]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.c === country));
     });
     $$("[data-mo]", body).forEach((b) => b.onclick = () => {
+      clear();
       moment = moment === b.dataset.mo ? "" : b.dataset.mo;
       $$("[data-mo]", body).forEach((x) => x.setAttribute("aria-pressed", x.dataset.mo === moment));
     });
@@ -4888,9 +4994,12 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       try {
         const list = await api("/api/discover", { json: { country, moment: MOMENTS.find((m) => m.id === moment)?.label || "", wish: wish.value.trim() } });
         if (!list.length) throw new Error("Daar kwam niets uit. Probeer een ander land.");
-        ideas.innerHTML = `<div class="group">${list.map((d, i) => `<div class="set-row is-plain"><div class="set-text"><div class="set-title"><strong>${esc(d.title)}</strong></div>
+        ideas.innerHTML = `<div class="group">${list.map((d, i) => `<div class="set-row is-plain idea"><div class="set-text"><div class="set-title"><strong>${esc(d.title)}</strong></div>
         <div class="set-sub">${[withFlag(d.origin), momentOf(d).label, d.minutes ? `${d.minutes} min` : ""].filter(Boolean).map(esc).join(" \xB7 ")}</div><p class="idea-pitch">${esc(d.pitch)}</p></div>
         <button class="btn btn-accent btn-sm" data-make="${i}">Maak recept</button></div>`).join("")}</div>`;
+        $$(".idea", ideas).forEach((row) => row.onclick = (e) => {
+          if (!e.target.closest("button")) $("[data-make]", row).click();
+        });
         $$("[data-make]", ideas).forEach((b) => b.onclick = async () => {
           const d = list[Number(b.dataset.make)], was = b.innerHTML;
           $$("[data-make]", ideas).forEach((x) => x.disabled = true);
@@ -4899,7 +5008,6 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
             const r = replaceRecipe(await api("/api/recipes", { json: await api("/api/discover/recipe", { json: { title: d.title, origin: d.origin, wish: wish.value.trim() } }) }));
             s.close();
             go(`#/recept/${r.id}`);
-            toast("Recept staat in jullie boek \u2713");
           } catch (ex) {
             toast(ex.message);
             b.innerHTML = was;
@@ -4925,8 +5033,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function profileSheet() {
     const body = document.createElement("div");
     body.innerHTML = `<label class="labelled"><span>Goed om te weten voor de chef</span>
-    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken meestal voor 2. Een van ons eet geen koriander. Doordeweeks liever binnen 30 minuten. We hebben een airfryer.">${esc(state.me.notes || "")}</textarea>
-    <small>De chef houdt hier altijd rekening mee. Jullie delen deze notitie.</small></label>`;
+    <textarea class="field" name="notes" rows="6" placeholder="Bijv. we koken voor 2, geen koriander, doordeweeks snel klaar.">${esc(state.me.notes || "")}</textarea>
+    </label>`;
     const s = openSheet({ title: "Over ons", left: "Klaar", body, focus: true, onClose: () => flush() });
     const ta = $("textarea", body);
     let timer, dirty = false;
@@ -4956,7 +5064,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function newRecipeSheet() {
     const body = document.createElement("div");
     body.innerHTML = `
-    <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Plak een link of de tekst van een recept. Of typ wat je nog weet: 'Pisco sour uit Cusco: 6 cl pisco, limoen, eiwit\u2026'"></textarea></label>
+    <label class="labelled"><span>Plak, typ of vertel</span><textarea class="field" name="text" rows="6" placeholder="Een link, de tekst, of wat je nog weet"></textarea></label>
     <div class="chip-row">
       <button class="btn btn-accent btn-sm mic" type="button" aria-pressed="false">${icon("mic")}Inspreken</button>
       <button class="btn btn-accent btn-sm" type="button" data-photo="recept">${icon("book")}Foto van recept</button>
@@ -4966,8 +5074,11 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <p class="form-error" role="alert"></p>
     <button class="btn btn-primary wide" data-read>${icon("sparkle")}<span>Maak er een recept van</span></button>
     <button class="btn btn-accent wide" data-self>Vul het zelf in</button>`;
-    const s = openSheet({ title: "Nieuw recept", body, focus: true });
-    const text = $("textarea", body), err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
+    const s = openSheet({ title: "Nieuw recept", body, focus: true, onClose: () => keepDraft(text.value) });
+    const text = $("textarea", body);
+    text.value = newDraft;
+    text.addEventListener("input", () => keepDraft(text.value));
+    const err = $(".form-error", body), picked = $(".picked", body), read = $("[data-read]", body);
     let photo = null;
     attachMic($(".mic", body), text);
     let mode = "recept";
@@ -5034,10 +5145,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         if (photo) fd.append("photo", await shrinkPhoto(photo, 1600));
         const r = await api("/api/recipes", { json: await api("/api/ai/parse", { method: "POST", body: fd }) });
         replaceRecipe(r);
+        text.value = "";
         s.close();
         go(`#/recept/${r.id}`);
-        toast("Recept staat in jullie boek \u2713");
-        if (!(photo && mode === "gerecht") && r.ingredients?.length) setTimeout(() => servingsSheet(r), 350);
       } catch (ex) {
         err.textContent = ex.message;
         read.disabled = false;
@@ -5052,7 +5162,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     setTimeout(() => editSheet(r, { fresh: true }), 200);
     return r;
   }
-  var originOf, withFlag, DIETS, hasDiet, meta, placeholder, ideaTurn, DAY, daysAgo, cookedLine, looksLikeUrl;
+  var originOf, withFlag, DIETS, hasDiet, meta, placeholder, ideaTurn, DAY, daysAgo, cookedLine, looksLikeUrl, newDraft, keepDraft;
   var init_list = __esm({
     "public/js/views/list.js"() {
       init_core();
@@ -5076,6 +5186,18 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         return d == null ? "nog niet gemaakt" : d < 1 ? "vandaag nog gemaakt" : d < 14 ? `${plural(d, "dag", "dagen")} geleden gemaakt` : `al ${Math.floor(d / 7)} weken niet gemaakt`;
       };
       looksLikeUrl = (t) => /^https?:\/\/\S+$/i.test(t.trim());
+      newDraft = "";
+      try {
+        newDraft = sessionStorage.getItem("rb_draft") || "";
+      } catch {
+      }
+      keepDraft = (t) => {
+        newDraft = t;
+        try {
+          sessionStorage.setItem("rb_draft", t);
+        } catch {
+        }
+      };
     }
   });
 
@@ -5134,7 +5256,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       });
     };
     const drawAll = () => {
-      chat2.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast. Je krijgt de bereiding en een boodschappenlijst.</p></div>
+      chat2.innerHTML = state.chat.length ? "" : `<div class="empty-state is-compact">${logoImg()}<h2 class="empty-title">Wat gaan we maken?</h2><p class="empty-line">Zeg waar je zin in hebt, of stuur een foto van je koelkast.</p></div>
       <div class="group suggest">${suggestions().map((t) => `<button class="set-row is-plain plain-btn" data-say><span class="set-text item-name">${esc(t)}</span>${icon("next")}</button>`).join("")}</div>`;
       state.chat.forEach((m) => chat2.append(bubble(m)));
       $$("[data-say]", chat2).forEach((b) => b.onclick = () => {
@@ -5343,8 +5465,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) card.innerHTML = `<div class="answer-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "glazen" : "personen"}`, plural(d.recipe.ingredients.length, "ingredi\xEBnt", "ingredi\xEBnten")].filter(Boolean).join(" \xB7 ")}</span></div>`;
       const acts = document.createElement("div");
       acts.className = "answer-acts";
-      let saved = null;
-      const save2 = async () => saved || (saved = replaceRecipe(await api("/api/recipes", { json: d.recipe })));
+      let saved = state.recipes.find((r) => r.id === d.saved) || null;
+      const save2 = async () => {
+        if (saved) return saved;
+        saved = replaceRecipe(await api("/api/recipes", { json: d.recipe }));
+        d.saved = saved.id;
+        api("/api/chat/saved", { json: { recipe: d.recipe, id: saved.id } }).catch(() => {
+        });
+        return saved;
+      };
       if (d.recipe?.ingredients?.length) {
         const b = document.createElement("button");
         b.className = "btn btn-primary btn-sm";
@@ -5380,20 +5509,23 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       if (d.recipe) {
         const b = document.createElement("button");
         b.className = "btn btn-accent btn-sm";
+        const kept2 = () => {
+          b.innerHTML = `${icon("check")}Bekijk recept`;
+          b.disabled = false;
+          b.onclick = () => go(`#/recept/${saved.id}`);
+        };
         b.innerHTML = `${icon("book")}Bewaar recept`;
         b.onclick = async () => {
           b.disabled = true;
           try {
-            const r = await save2();
-            toast("Recept staat in jullie boek \u2713");
-            b.innerHTML = `${icon("check")}Bekijk recept`;
-            b.disabled = false;
-            b.onclick = () => go(`#/recept/${r.id}`);
+            await save2();
+            kept2();
           } catch (ex) {
             toast(ex.message);
             b.disabled = false;
           }
         };
+        if (saved) kept2();
         acts.append(b);
       }
       card.append(acts);
@@ -5507,7 +5639,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         };
         bindStepper(el, step);
       }
-      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Open een recept en tik op 'Op de lijst', of typ hierboven wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") + (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><p class="empty-line">Jullie hebben alles van de lijst.</p><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
+      $("#items").innerHTML = (!total ? `<div class="empty-state"><span class="empty-icon">${icon("cart")}</span><h2 class="empty-title">Lijst is leeg</h2><p class="empty-line">Kies een recept of typ wat je nodig hebt.</p><button class="btn btn-primary empty-action" data-book>Kies een recept</button></div>` : "") + (total && !open.length ? `<div class="empty-state is-compact"><span class="empty-icon">${icon("check")}</span><h2 class="empty-title">Alles binnen</h2><button class="btn btn-primary empty-action" data-finish>Boodschappen gedaan</button></div>` : "") + order.filter((a) => byAisle[a]).map((a) => `<h2 class="group-label">${esc(a)}</h2><div class="group">${byAisle[a].map(row).join("")}</div>`).join("") + (done.length ? `<div class="label-row"><h2 class="group-label">In het mandje</h2><button class="link" data-clear>Ruim op</button></div><div class="group">${done.map(row).join("")}</div>` : "");
       refreshBadge();
       showAct("more", total > 0);
       $("[data-book]")?.addEventListener("click", () => go("#/recepten"));
@@ -5530,7 +5662,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       } catch (ex) {
         return toast(ex.message);
       }
-      toast("Boodschappen gedaan \u2713", { action: "Zet terug", run: async () => {
+      const left = groupItems(was).filter((s) => !s.checked).length;
+      toast(left ? `Lijst is leeg, ${left} niet gehaald` : "Boodschappen gedaan \u2713", { action: "Zet terug", run: async () => {
         try {
           state.shopping = await api("/api/shopping", { json: { restore: was } });
           draw2();
@@ -5579,8 +5712,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         setTimeout(draw2, 320);
       };
       $("[data-del]", el).onclick = () => remove(item);
-      $("[data-tick]", el).onclick = () => {
-        if (!moved) check.click();
+      face.onclick = (e) => {
+        if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click();
       };
       $("[data-edit]", el).onclick = () => {
         if (!moved) editItem(item, draw2, remove);

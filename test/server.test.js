@@ -208,7 +208,7 @@ test("without a GitHub token feedback says so, and /admin shows why", async () =
   const s = await boot();
   const cookie = await s.login("Brooks");
   const r = await s.call(cookie, "/api/feedback", { body: "Hoi" });
-  assert.equal(r.status, 503); assert.match((await r.json()).error, /GITHUB_FEEDBACK_TOKEN/);
+  assert.equal(r.status, 503); assert.match((await r.json()).error, /nog niet aan/); // plain words for the person, the reason is in /admin
   const ov = await (await s.call(cookie, "/api/admin", { op: "feedback" })).json();
   assert.equal(ov.github.ok, false); assert.match(ov.github.why, /GITHUB_FEEDBACK_TOKEN/);
   s.close();

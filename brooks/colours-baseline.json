@@ -1,10 +1,8 @@
 {
   "public/app.css": 0,
-  "public/index.html": 2,
   "public/feedback.js": 0,
   "scripts/build-web.mjs": 4,
   "scripts/build-artifact.mjs": 0,
-  "kit-bridge.css": 0,
   "public/js/backend.js": 0,
   "public/js/core.js": 0,
   "public/js/flags.js": 0,

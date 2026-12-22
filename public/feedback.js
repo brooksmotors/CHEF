@@ -145,7 +145,7 @@
     var s = W.brooksSheet({ title: 'Mijn feedback', content: box, close: 'Klaar' });
     api('GET', '/api/feedback/mine').then(function (r) {
       var items = r.items || []; unseen = 0; setDot();
-      box.innerHTML = '<p class="sheet-lead">' + (items.length ? 'Hier zie je wat er met je feedback gebeurt.' : 'Je hebt nog geen feedback gestuurd.') + '</p>' +
+      box.innerHTML = (items.length ? '' : '<p class="sheet-lead">Nog geen feedback.</p>') +
         (items.length ? '<div class="group">' + items.map(function (x) {
           var st = ST[x.status] || [x.status, ''];
           return '<div class="set-row is-plain"><div class="set-text"><span class="badge ' + st[1] + '">' + esc(st[0]) + '</span><span class="set-sub mark-when">' + esc(ago(x.created_at)) + '</span><p class="idea-pitch">' + esc(x.body) + '</p></div></div>';
@@ -157,7 +157,7 @@
   function init() {
     api('GET', '/api/feedback/mine').then(function (r) {
       unseen = r.unseen || 0;
-      btn = D.createElement('button'); btn.className = 'mark-tab hit'; btn.type = 'button'; btn.title = 'Feedback';
+      btn = D.createElement('button'); btn.className = 'mark-tab'; btn.type = 'button'; btn.title = 'Feedback';
       setDot(); btn.onclick = open; D.body.appendChild(btn);
       W.chFeedback = { open: open, mine: mineSheet };
       if (/[?&]feedback=1/.test(location.search)) mineSheet();
