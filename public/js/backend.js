@@ -159,8 +159,9 @@ export function mergeAmounts(have, add) {
   if (!add) return have;
   return have ? `${have} + ${add}` : add;
 }
-const shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own"];
+// `gone`: bought and tidied away. Not shown, but remembered until the list is done: more people then only ask for the rest.
+const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone"];
 const shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
 const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
 
@@ -188,6 +189,8 @@ async function tickItem(u) {
   catch (e) { if (e.code !== "offline" && navigator.onLine) throw e; ticks[u.id] = u.checked; saveTicks(); tickTimer ??= setTimeout(sendTicks, 5000); }
 }
 
+/** Nothing left to see: what was tidied away is forgotten too. */
+async function forgetGone() { if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id); }
 async function dropItem(id) { shopping.delete(id); sigShopping = shopSig(); await write(() => store.del("shopping", id)); }
 
 async function addShopping(items, source, replace = false, recipe = "") {
@@ -495,12 +498,13 @@ export async function api(path, opts = {}) {
     return shoppingList();
   }
   if (p === "/api/shopping" && method === "DELETE") {
-    for (const s of [...shopping.values()]) if (query === "all=1" || s.checked) await dropItem(s.id);
+    for (const s of [...shopping.values()]) { if (query === "all=1" || (s.checked && !s.recipe)) await dropItem(s.id); else if (s.checked && !s.gone) await putItem({ ...s, gone: true }); }
+    await forgetGone();
     return shoppingList();
   }
   if ((x = m(/^\/api\/shopping\/([^/]+)$/))) {
     const s = shopping.get(x[1]);
-    if (method === "DELETE") { if (s) await dropItem(s.id); return { ok: true }; }
+    if (method === "DELETE") { if (s) await dropItem(s.id); await forgetGone(); return { ok: true }; }
     if (!s) throw fail("Niet gevonden.", 404);
     const u = { ...s };
     if (s.recipe && !s.own && ((typeof body.name === "string" && body.name.trim() !== s.name) || (typeof body.amount === "string" && body.amount.trim() !== s.amount))) u.own = s.name;
@@ -541,7 +545,7 @@ function watchAll() {
       if (sig !== sigRecipes) { sigRecipes = sig; emit("recipes"); }
     }, () => { if (first1) { first1 = false; settle(); } });
     store.watch("shopping", (rows) => {
-      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), checked: !!d.checked, created_at: d.created_at || "" });
+      shopping.clear(); for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "" });
       for (const [id, checked] of Object.entries(ticks)) { const s = shopping.get(id); if (s) s.checked = checked; } // not sent yet
       if (Object.keys(ticks).length) tickTimer ??= setTimeout(sendTicks, 500);
       const sig = shopSig();

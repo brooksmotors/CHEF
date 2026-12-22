@@ -21,8 +21,8 @@ export const unitOne = (u) => ONE[u] || u;
 /** The one way an amount is written, in a recipe and on the list: "½", "1 stengel", "2 tenen", "400 g". */
 export const amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
 
-/** In the shop there is no half cucumber: a bare number goes up to whole ones. "1½ el" stays. */
-export const toBuy = (amount) => (/^\d*[½¼¾⅓⅔]$|^\d+[.,]\d+$/.test(amount || "") ? String(Math.ceil(fracVal(amount))) : amount);
+/** In the shop there is no half cucumber: a bare number, grams and millilitres go up to whole ones. "1½ el" stays. */
+export const toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
 
 const UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
 const lineRe = new RegExp(`^([\\d.,/\\s½¼¾⅓⅔]*[\\d½¼¾⅓⅔])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");

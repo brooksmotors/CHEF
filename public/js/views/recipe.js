@@ -56,7 +56,7 @@ export async function renderRecipe(id) {
       <section class="part part-stays" aria-labelledby="h-ing">
         <div class="shelf-head"><h2 id="h-ing">Ingrediënten</h2><div id="serv">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div></div>
         <div class="group" id="ings"></div>
-        ${r.ingredients.length ? `<p class="hint">Tik aan wat je al in huis hebt.</p>` : ""}
+        ${r.ingredients.length ? `<p class="hint">Vink aan wat je al hebt.</p>` : ""}
       </section>
       <div>
         <section class="part" aria-labelledby="h-steps">
@@ -253,6 +253,7 @@ function variantSheet(r) {
 }
 
 // ---------- cooking log: how was it, what next time ----------
+const NOTE = "rb_note";
 /** `entry`: change a time you cooked it, instead of adding one. */
 export function cookedSheet(r, onSaved, entry = null) {
   let rating = entry?.rating || 0;
@@ -262,7 +263,11 @@ export function cookedSheet(r, onSaved, entry = null) {
     <div class="chip-row"${entry ? " hidden" : ""}><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
     <button class="btn btn-primary wide" data-save>${icon("check")}${entry ? "Bewaar" : "Zet in kooklog"}</button>`;
-  const s = openSheet({ title: "Hoe was het?", body });
+  // What you typed survives a closed app; Annuleer throws it away.
+  const of = entry?.id || r.id, words = $("textarea", body), keep = () => { try { localStorage.setItem(NOTE, JSON.stringify({ of, rating, note: words.value, at: Date.now() })); } catch { /* private mode */ } };
+  try { const was = JSON.parse(localStorage.getItem(NOTE) || "{}"); if (was.of === of && Date.now() - was.at < 86_400_000) { rating = was.rating; words.value = was.note; } } catch { /* start clean */ }
+  words.addEventListener("input", keep);
+  const s = openSheet({ title: "Hoe was het?", body, onClose: () => { try { localStorage.removeItem(NOTE); } catch { /* private mode */ } } });
   let photo = null;
   const picked = $(".picked", body);
   $("[data-photo]", body).onclick = async () => {
@@ -271,7 +276,7 @@ export function cookedSheet(r, onSaved, entry = null) {
   };
   const stars = $$("[data-s]", body);
   const light = () => stars.forEach((x) => { const on = Number(x.dataset.s) <= rating; x.classList.toggle("on", on); x.setAttribute("aria-checked", Number(x.dataset.s) === rating); });
-  stars.forEach((b) => (b.onclick = () => { rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s); haptic(); light(); }));
+  stars.forEach((b) => (b.onclick = () => { rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s); haptic(); light(); keep(); }));
   light();
   $("[data-save]", body).onclick = async (e) => {
     e.currentTarget.disabled = true;
@@ -299,6 +304,16 @@ function oneByOne(body, s) {
   };
   body.addEventListener("submit", () => { if (at === parts.length - 1) return s.close(); at++; show(true); });
   show();
+}
+
+const isBlank = (r) => (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+// The app closed while a new recipe was still empty: next time it is not in the book.
+const NEW = "rb_new", keepNew = (id) => { try { if (id) localStorage.setItem(NEW, id); else localStorage.removeItem(NEW); } catch { /* private mode */ } };
+export function dropEmptyNew() {
+  let id = ""; try { id = localStorage.getItem(NEW) || ""; } catch { /* private mode */ }
+  const r = id && !document.querySelector(".sheet-shade") && state.recipes.find((x) => x.id === id); if (!r) return;
+  keepNew(""); if (!isBlank(r)) return;
+  state.recipes = state.recipes.filter((x) => x.id !== id); api(`/api/recipes/${id}`, { method: "DELETE" }).catch(() => {});
 }
 
 // ---------- edit: everything saves itself ----------
@@ -339,10 +354,11 @@ export function editSheet(r, { fresh = false } = {}) {
     catch (ex) { s.saved.textContent = "Niet bewaard"; toast(ex.message); }
   };
   // A new recipe that was closed without anything filled in does not belong in the book.
-  const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+  const untouched = () => fresh && isBlank(r);
   const away = () => { if (document.hidden && pending) { clearTimeout(timer); save(); } }; // app closed while typing
   document.addEventListener("visibilitychange", away);
-  const flush = () => { document.removeEventListener("visibilitychange", away); clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
+  if (fresh) keepNew(r.id);
+  const flush = () => { keepNew(""); document.removeEventListener("visibilitychange", away); clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
     if (untouched()) {
       try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); } catch {}
       state.recipes = state.recipes.filter((x) => x.id !== r.id);

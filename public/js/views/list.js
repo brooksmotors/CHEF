@@ -5,7 +5,7 @@ import { openSheet, openMenu, confirmDanger } from "../ui.js";
 import { installState, requestInstall } from "../backend.js";
 import { flag, COUNTRIES } from "../flags.js";
 import { MOMENTS, momentOf, nowMoment, greeting } from "../moments.js";
-import { editSheet } from "./recipe.js";
+import { editSheet, dropEmptyNew } from "./recipe.js";
 
 export const originOf = (r) => r.origin.split(",")[0].trim();
 const withFlag = (o) => (flag(o) ? `${flag(o)} ${o}` : o);
@@ -74,6 +74,7 @@ function readyRows() {
 }
 
 export function renderList() {
+  dropEmptyNew();
   const all = state.recipes;
   const origins = [...new Set(all.map(originOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl"));
   if (state.origin && !origins.includes(state.origin)) state.origin = "";

@@ -2428,7 +2428,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       ONE = Object.fromEntries(Object.entries(PAIRS).map(([one, many]) => [many, one]));
       unitOne = (u) => ONE[u] || u;
       amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
-      toBuy = (amount) => /^\d*[½¼¾⅓⅔]$|^\d+[.,]\d+$/.test(amount || "") ? String(Math.ceil(fracVal(amount))) : amount;
+      toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
       UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
       lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
       fracVal = (s) => {
@@ -2657,6 +2657,9 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       saveTicks();
       tickTimer ??= setTimeout(sendTicks, 5e3);
     }
+  }
+  async function forgetGone() {
+    if (!shoppingList().length) for (const s of [...shopping.values()]) await dropItem(s.id);
   }
   async function dropItem(id) {
     shopping.delete(id);
@@ -3033,13 +3036,18 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       return shoppingList();
     }
     if (p === "/api/shopping" && method === "DELETE") {
-      for (const s of [...shopping.values()]) if (query === "all=1" || s.checked) await dropItem(s.id);
+      for (const s of [...shopping.values()]) {
+        if (query === "all=1" || s.checked && !s.recipe) await dropItem(s.id);
+        else if (s.checked && !s.gone) await putItem({ ...s, gone: true });
+      }
+      await forgetGone();
       return shoppingList();
     }
     if (x = m(/^\/api\/shopping\/([^/]+)$/)) {
       const s = shopping.get(x[1]);
       if (method === "DELETE") {
         if (s) await dropItem(s.id);
+        await forgetGone();
         return { ok: true };
       }
       if (!s) throw fail2("Niet gevonden.", 404);
@@ -3118,7 +3126,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
       });
       store.watch("shopping", (rows) => {
         shopping.clear();
-        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), checked: !!d.checked, created_at: d.created_at || "" });
+        for (const d of rows) shopping.set(d.id, { id: d.id, name: String(d.name || ""), amount: String(d.amount || ""), aisle: AISLES.includes(d.aisle) ? d.aisle : "Overig", source: String(d.source || ""), recipe: String(d.recipe || ""), own: String(d.own || ""), gone: !!d.gone, checked: !!d.checked, created_at: d.created_at || "" });
         for (const [id, checked] of Object.entries(ticks)) {
           const s = shopping.get(id);
           if (s) s.checked = checked;
@@ -3279,8 +3287,8 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
         const m = String(s || "").trim().match(/^([\d.,/\s½¼¾⅓⅔]*[\d½¼¾⅓⅔])\s*(.*)$/);
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
-      shoppingList = () => [...shopping.values()].sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
-      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own"];
+      shoppingList = () => [...shopping.values()].filter((s) => !s.gone).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+      SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone"];
       shopDoc = (s) => Object.fromEntries(SHOP_FIELDS.map((k) => [k, s[k]]));
       shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((s) => [s.id, shopDoc(s)]));
       TICKS = "rb_ticks";
@@ -4399,7 +4407,7 @@ Verhaal: ${r.story}` : "");
       <section class="part part-stays" aria-labelledby="h-ing">
         <div class="shelf-head"><h2 id="h-ing">Ingredi\xEBnten</h2><div id="serv">${stepperHtml(`${m.n} ${servingsWord(r, m.n)}`)}</div></div>
         <div class="group" id="ings"></div>
-        ${r.ingredients.length ? `<p class="hint">Tik aan wat je al in huis hebt.</p>` : ""}
+        ${r.ingredients.length ? `<p class="hint">Vink aan wat je al hebt.</p>` : ""}
       </section>
       <div>
         <section class="part" aria-labelledby="h-steps">
@@ -4728,7 +4736,27 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <div class="chip-row"${entry ? " hidden" : ""}><button class="btn btn-accent btn-sm" type="button" data-photo>${icon("camera")}Foto van het resultaat</button></div>
     <div class="picked" hidden></div>
     <button class="btn btn-primary wide" data-save>${icon("check")}${entry ? "Bewaar" : "Zet in kooklog"}</button>`;
-    const s = openSheet({ title: "Hoe was het?", body });
+    const of = entry?.id || r.id, words2 = $("textarea", body), keep2 = () => {
+      try {
+        localStorage.setItem(NOTE, JSON.stringify({ of, rating, note: words2.value, at: Date.now() }));
+      } catch {
+      }
+    };
+    try {
+      const was = JSON.parse(localStorage.getItem(NOTE) || "{}");
+      if (was.of === of && Date.now() - was.at < 864e5) {
+        rating = was.rating;
+        words2.value = was.note;
+      }
+    } catch {
+    }
+    words2.addEventListener("input", keep2);
+    const s = openSheet({ title: "Hoe was het?", body, onClose: () => {
+      try {
+        localStorage.removeItem(NOTE);
+      } catch {
+      }
+    } });
     let photo = null;
     const picked = $(".picked", body);
     $("[data-photo]", body).onclick = async () => {
@@ -4753,6 +4781,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       rating = rating === Number(b.dataset.s) ? 0 : Number(b.dataset.s);
       haptic();
       light();
+      keep2();
     });
     light();
     $("[data-save]", body).onclick = async (e) => {
@@ -4807,6 +4836,20 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     });
     show();
   }
+  function dropEmptyNew() {
+    let id = "";
+    try {
+      id = localStorage.getItem(NEW) || "";
+    } catch {
+    }
+    const r = id && !document.querySelector(".sheet-shade") && state.recipes.find((x) => x.id === id);
+    if (!r) return;
+    keepNew("");
+    if (!isBlank(r)) return;
+    state.recipes = state.recipes.filter((x) => x.id !== id);
+    api(`/api/recipes/${id}`, { method: "DELETE" }).catch(() => {
+    });
+  }
   function editSheet(r, { fresh = false } = {}) {
     const body = document.createElement("form");
     body.innerHTML = `
@@ -4858,7 +4901,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         toast(ex.message);
       }
     };
-    const untouched = () => fresh && (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+    const untouched = () => fresh && isBlank(r);
     const away = () => {
       if (document.hidden && pending) {
         clearTimeout(timer);
@@ -4866,7 +4909,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
     };
     document.addEventListener("visibilitychange", away);
+    if (fresh) keepNew(r.id);
     const flush = () => {
+      keepNew("");
       document.removeEventListener("visibilitychange", away);
       clearTimeout(timer);
       const p = pending ? save2() : Promise.resolve();
@@ -4890,7 +4935,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       timer = setTimeout(save2, 700);
     });
   }
-  var servingsWord, qtyText, starsHtml, memory, MEM, keepMemory, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS;
+  var servingsWord, qtyText, starsHtml, memory, MEM, keepMemory, mem, stopTimerWatch, othersOnList, listButtons, VARIANTS, NOTE, isBlank, NEW, keepNew;
   var init_recipe = __esm({
     "public/js/views/recipe.js"() {
       init_core();
@@ -4932,6 +4977,16 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
       listButtons = (r, label, disabled = false) => othersOnList(r) ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];
+      NOTE = "rb_note";
+      isBlank = (r) => (!r.title.trim() || r.title === "Nieuw recept" || r.title === "Naamloos recept") && !r.ingredients.length && !r.steps.length && !r.story && !r.origin && !r.photo_url;
+      NEW = "rb_new";
+      keepNew = (id) => {
+        try {
+          if (id) localStorage.setItem(NEW, id);
+          else localStorage.removeItem(NEW);
+        } catch {
+        }
+      };
     }
   });
 
@@ -4985,6 +5040,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     return rows.slice(0, 3);
   }
   function renderList() {
+    dropEmptyNew();
     const all = state.recipes;
     const origins = [...new Set(all.map(originOf).filter(Boolean))].sort((a, b) => a.localeCompare(b, "nl"));
     if (state.origin && !origins.includes(state.origin)) state.origin = "";

@@ -29,7 +29,7 @@ test("an amount is written one way: fractions, and the unit follows the number",
   assert.equal(amountText(1, "stengels"), "1 stengel");
   assert.equal(amountText(2, "teen"), "2 tenen");
   assert.equal(amountText(400, "g"), "400 g");
-  assert.deepEqual(["1½", "½", "4", "1½ el", "", "1½ + 100 g"].map(toBuy), ["2", "1", "4", "1½ el", "", "1½ + 100 g"]);
+  assert.deepEqual(["1½", "½", "4", "1½ el", "", "1½ + 100 g", "37,5 g"].map(toBuy), ["2", "1", "4", "1½ el", "", "1½ + 100 g", "38 g"]);
   assert.equal(mergeAmounts("½", "½"), "1");
   assert.equal(mergeAmounts("1 stengel", "2 stengels"), "3 stengels");
   assert.equal(mergeAmounts("1½ el", "0,5 el"), "2 el");
