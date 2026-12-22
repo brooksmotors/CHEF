@@ -2369,6 +2369,11 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   var ONE = Object.fromEntries(Object.entries(PAIRS).map(([one, many]) => [many, one]));
   var unitOne = (u) => ONE[u] || u;
   var amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
+  var spoonable = (n, unit = "") => {
+    if (n >= 10 || /^(k?g|gr|gram|kilo|mg|[mcd]?l|liter|cm)$/i.test(unit)) return n;
+    const near = [0, 0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1].reduce((a, b) => Math.abs(n % 1 - b) < Math.abs(n % 1 - a) ? b : a);
+    return Math.max(0.25, Math.floor(n) + near);
+  };
   var toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
   var UNITS = "g|gr|gram|kg|kilo|mg|ml|cl|dl|l|liter|el|tl|eetlepel|eetlepels|theelepel|theelepels|stuk|stuks|teen|tenen|teentje|teentjes|snufje|blik|blikje|pot|potje|pak|pakje|zak|zakje|bos|bosje|takje|takjes|plak|plakken|plakjes|sneetje|sneetjes|sneetjes|kop|kopje|mespunt|scheut|scheutje|handje|handvol|blaadjes|fles|flesje|druppel|druppels|cup|cups|tbsp|tsp|oz";
   var lineRe = new RegExp(`^([\\d.,/\\s\xBD\xBC\xBE\u2153\u2154]*[\\d\xBD\xBC\xBE\u2153\u2154])?\\s*(?:(${UNITS})\\.?(?=\\s|$)\\s*)?(.*)$`, "i");
@@ -4338,7 +4343,7 @@ ${focus.map(fullRecipe).join("\n\n")}` : ""
 
   // public/js/views/recipe.js
   var servingsWord = (r, n) => r.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
-  var qtyText = (i, f = 1) => i.qty ? amountText(i.qty * f, i.unit) : i.unit;
+  var qtyText = (i, f = 1) => i.qty ? amountText(f === 1 ? i.qty : spoonable(i.qty * f, i.unit), i.unit) : i.unit;
   var starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
   var memory = /* @__PURE__ */ new Map();
   var MEM = "rb_mem";
@@ -4900,7 +4905,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean)
     });
     let first = !fresh;
-    const save2 = async () => {
+    let busy = Promise.resolve();
+    const save2 = () => busy = busy.then(saveNow);
+    const saveNow = async () => {
       pending = false;
       s.saved.textContent = "Bewaren\u2026";
       try {
@@ -4928,8 +4935,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       keepNew("");
       document.removeEventListener("visibilitychange", away);
       clearTimeout(timer);
-      const p = pending ? save2() : Promise.resolve();
-      p.then(async () => {
+      (pending ? save2() : busy).then(async () => {
         if (untouched()) {
           try {
             await api(`/api/recipes/${r.id}`, { method: "DELETE" });
@@ -4964,14 +4970,15 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     <div class="dish-name">${esc(r.title)}</div>
     <div class="dish-line">${r.rating ? `<span class="dish-rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
   }
+  var plain = (t) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
   function matches(r) {
-    const q = state.q.trim().toLowerCase();
+    const q = plain(state.q.trim());
     if (state.moment && momentOf(r).id !== state.moment) return false;
     if (state.fav && !r.favorite) return false;
     if (state.origin && originOf(r) !== state.origin) return false;
     if (!state.diet.every((k) => hasDiet(r, k))) return false;
     if (!q) return true;
-    const hay = [r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" ").toLowerCase();
+    const hay = plain([r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" "));
     return q.split(/\s+/).every((w) => hay.includes(w));
   }
   var ideaTurn = 0;
@@ -5771,6 +5778,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       }
       g.items.push(s);
       g.amount = mergeAmounts(g.amount, s.amount);
+      if (s.name.length > g.name.length) g.name = s.name;
       g.source = [...new Set([...g.source.split(" \xB7 "), ...s.source.split(" \xB7 ")].filter(Boolean))].join(" \xB7 ");
     }
     return [...groups.values()];
@@ -6048,7 +6056,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       const name = body.name.value.trim();
       if (!name) return;
       try {
-        const patch = many ? { name, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+        const patch = many ? { ...name !== item.name && { name }, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
         for (const s2 of item.items) {
           await api(`/api/shopping/${s2.id}`, { method: "PATCH", json: patch });
           Object.assign(s2, patch);

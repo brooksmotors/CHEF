@@ -21,6 +21,13 @@ export const unitOne = (u) => ONE[u] || u;
 /** The one way an amount is written, in a recipe and on the list: "½", "1 stengel", "2 tenen", "400 g". */
 export const amountText = (n, unit = "") => `${fmtNum(n)} ${n > 1 ? PAIRS[unitOne(unit)] || unit : unitOne(unit)}`.trim();
 
+/** For other numbers of people: 1,17 worst is 1¼ worst. Grams, litres and kilos are weighed, so those stay exact. */
+export const spoonable = (n, unit = "") => {
+  if (n >= 10 || /^(k?g|gr|gram|kilo|mg|[mcd]?l|liter|cm)$/i.test(unit)) return n;
+  const near = [0, 0.25, 1 / 3, 0.5, 2 / 3, 0.75, 1].reduce((a, b) => (Math.abs(n % 1 - b) < Math.abs(n % 1 - a) ? b : a));
+  return Math.max(0.25, Math.floor(n) + near);
+};
+
 /** In the shop there is no half cucumber: a bare number, grams and millilitres go up to whole ones. "1½ el" stays. */
 export const toBuy = (amount) => (amount || "").replace(/^(\d*[½¼¾⅓⅔]|\d+[.,]\d+)(?= (?:g|ml)$|$)/, (n) => String(Math.ceil(fracVal(n))));
 

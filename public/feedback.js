@@ -118,18 +118,21 @@
       root.appendChild(sh);
       sh.querySelector('[data-m]').onclick = function () { close(); mineSheet(); };
       var send = sh.querySelector('[data-s]'), ta = sh.querySelector('textarea'), err = sh.querySelector('.form-error');
+      try { ta.value = localStorage.getItem('rb_feedback') || ''; } catch (e) { /* prive */ } // half geschreven blijft staan tot het verstuurd is
+      ta.oninput = function () { keepText(ta.value); };
       sh.onsubmit = function (e) {
         e.preventDefault();
         var body = ta.value.trim();
         if (!body && !strokes.length) { err.textContent = 'Schrijf iets op of omcirkel iets.'; ta.focus(); return; }
         send.disabled = true; send.textContent = 'Versturen…'; err.textContent = '';
         api('POST', '/api/feedback', { body: body, page: ctx.page, section: ctx.title, shot: shot ? compose(shot, cv) : null })
-          .then(function () { close(); W.chToast('Feedback verstuurd ✓', { action: 'Bekijk', run: mineSheet }); })
+          .then(function () { keepText(''); close(); W.chToast('Feedback verstuurd ✓', { action: 'Bekijk', run: mineSheet }); })
           .catch(function (ex) { send.disabled = false; send.textContent = 'Verstuur'; err.textContent = ex.message; });
       };
       redraw();
     });
   }
+  function keepText(t) { try { if (t.trim()) localStorage.setItem('rb_feedback', t); else localStorage.removeItem('rb_feedback'); } catch (e) { /* prive */ } }
   // Screenshot + tekening samen, verkleind tot max 1000 px breed, als JPEG.
   function compose(shot, cv) {
     var scale = Math.min(1, 1000 / shot.width), out = D.createElement('canvas');

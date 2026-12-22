@@ -27,14 +27,17 @@ function cardHtml(r, { badge = false } = {}) {
     <div class="dish-line">${r.rating ? `<span class="dish-rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
 }
 
+/** "italie" finds Italië. */
+const plain = (t) => t.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+
 function matches(r) {
-  const q = state.q.trim().toLowerCase();
+  const q = plain(state.q.trim());
   if (state.moment && momentOf(r).id !== state.moment) return false;
   if (state.fav && !r.favorite) return false;
   if (state.origin && originOf(r) !== state.origin) return false;
   if (!state.diet.every((k) => hasDiet(r, k))) return false;
   if (!q) return true;
-  const hay = [r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" ").toLowerCase();
+  const hay = plain([r.title, r.origin, r.category, momentOf(r).label, r.story, r.tags.join(" "), r.ingredients.map((i) => i.name).join(" ")].join(" "));
   return q.split(/\s+/).every((w) => hay.includes(w));
 }
 

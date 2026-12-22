@@ -1,6 +1,6 @@
 // One recipe: photo, ingredients that scale, steps with timers, and the cooking log.
 import { $, $$, app, state, api, esc, icon, niceDate, plural, toast, haptic, shrinkPhoto, pickFile, replaceRecipe, cheffing } from "../core.js";
-import { amountText, ingToLine, lineToIng } from "../ingredients.js";
+import { amountText, ingToLine, lineToIng, spoonable } from "../ingredients.js";
 import { shell, go, back, currentHash, cookStep, cookPlace, offTheStove, refreshBadge, onAct } from "../shell.js";
 import { openSheet, openMenu, confirmDanger, stepperHtml, bindStepper } from "../ui.js";
 import { stepTimers, onTimers } from "../timers.js";
@@ -10,7 +10,7 @@ import { momentOf, CATEGORIES } from "../moments.js";
 import { openCook } from "./cook.js";
 
 export const servingsWord = (r, n) => (r.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen");
-export const qtyText = (i, f = 1) => (i.qty ? amountText(i.qty * f, i.unit) : i.unit);
+export const qtyText = (i, f = 1) => (i.qty ? amountText(f === 1 ? i.qty : spoonable(i.qty * f, i.unit), i.unit) : i.unit);
 export const starsHtml = (n) => `<span class="stars" role="img" aria-label="${String(n).replace(".", ",")} van 5 sterren">${[1, 2, 3, 4, 5].map((i) => `<span class="${n >= i - 0.25 ? "on" : n >= i - 0.75 ? "half" : ""}">${icon("star", "", true)}</span>`).join("")}</span>`;
 
 // Per recipe, for as long as the app is open: chosen servings and what you already have.
@@ -348,7 +348,10 @@ export function editSheet(r, { fresh = false } = {}) {
     tags: body.tags.value.split(",").map((t) => t.trim()).filter(Boolean),
   });
   let first = !fresh; // the recipe as it was before this edit stays behind "Zet vorige versie terug"
-  const save = async () => {
+  // One save at a time: "Klaar" also waits for one that is still under way, so the page never shows the old recipe.
+  let busy = Promise.resolve();
+  const save = () => (busy = busy.then(saveNow));
+  const saveNow = async () => {
     pending = false; s.saved.textContent = "Bewaren…";
     try { const u = await api(`/api/recipes/${r.id}`, { method: "PUT", json: { ...collect(), keep: first } }); first = false; Object.assign(r, u); replaceRecipe(r); memory.delete(r.id); s.saved.textContent = "Bewaard ✓"; }
     catch (ex) { s.saved.textContent = "Niet bewaard"; toast(ex.message); }
@@ -358,7 +361,7 @@ export function editSheet(r, { fresh = false } = {}) {
   const away = () => { if (document.hidden && pending) { clearTimeout(timer); save(); } }; // app closed while typing
   document.addEventListener("visibilitychange", away);
   if (fresh) keepNew(r.id);
-  const flush = () => { keepNew(""); document.removeEventListener("visibilitychange", away); clearTimeout(timer); const p = pending ? save() : Promise.resolve(); p.then(async () => {
+  const flush = () => { keepNew(""); document.removeEventListener("visibilitychange", away); clearTimeout(timer); (pending ? save() : busy).then(async () => {
     if (untouched()) {
       try { await api(`/api/recipes/${r.id}`, { method: "DELETE" }); } catch {}
       state.recipes = state.recipes.filter((x) => x.id !== r.id);

@@ -15,6 +15,7 @@ export function groupItems(items) {
     const g = groups.get(key);
     if (!g) { groups.set(key, { key, name: s.name, aisle: s.aisle, checked: s.checked, amount: s.amount, source: s.source, items: [s] }); continue; }
     g.items.push(s); g.amount = mergeAmounts(g.amount, s.amount);
+    if (s.name.length > g.name.length) g.name = s.name; // more than one: "citroenen", not "citroen"
     g.source = [...new Set([...g.source.split(" · "), ...s.source.split(" · ")].filter(Boolean))].join(" · ");
   }
   return [...groups.values()];
@@ -201,7 +202,7 @@ function editItem(item, redraw, onRemove) {
   const save = async (close) => {
     const name = body.name.value.trim(); if (!name) return;
     try {
-      const patch = many ? { name, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
+      const patch = many ? { ...(name !== item.name && { name }), aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
       for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: patch }); Object.assign(s, patch); }
       close(); redraw();
     } catch (ex) { toast(ex.message); }

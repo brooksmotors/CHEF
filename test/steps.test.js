@@ -1,7 +1,7 @@
 // Cook mode shows the amounts a step needs: the match must find what is named and nothing else.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ingredientsIn, amountText, toBuy, itemKey, guessAisle } from "../public/js/ingredients.js";
+import { ingredientsIn, amountText, toBuy, itemKey, guessAisle, spoonable } from "../public/js/ingredients.js";
 
 globalThis.addEventListener ||= () => {}; // backend.js listens for "online"; Node has no window
 const { mergeAmounts, stillToGet } = await import("../public/js/backend.js");
@@ -50,4 +50,11 @@ test("one thing is one row, in the right aisle, in amounts you can weigh", () =>
   for (const [a, b] of [["ui", "prei"], ["melk", "kokosmelk"], ["rode ui", "ui"], ["bes", "bessensap"]]) assert.notEqual(itemKey(a), itemKey(b));
   assert.deepEqual(["tomatenblokjes", "kokosmelk", "kippenbouillon", "tomaten", "melk"].map(guessAisle), ["Houdbaar", "Houdbaar", "Houdbaar", "Groente & fruit", "Zuivel & eieren"]);
   assert.equal(amountText(333.333, "g"), "333 g");
+});
+
+test("another number of people gives amounts you can measure", () => {
+  assert.equal(amountText(spoonable(7 / 6)), "1¼");
+  assert.equal(amountText(spoonable(0.1, "tl"), "tl"), "¼ tl");
+  assert.equal(amountText(spoonable(2.96)), "3");
+  assert.equal(spoonable(1.17, "kg"), 1.17);
 });
