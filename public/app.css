@@ -475,10 +475,16 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 /* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ----------
    As narrow as the page margin, so it never lies on a button; the same thing is in the menu. */
 .mark-tab { position: fixed; z-index: var(--z-sheet-over, 55); right: 0; top: 50%; display: grid; place-items: center; width: var(--gutter); max-width: var(--sp-24); height: var(--sp-48); margin-top: calc(-1 * var(--sp-24)); padding: 0; border: 0; border-radius: var(--radius-field, 10px) 0 0 var(--radius-field, 10px); background: var(--card); color: var(--stone); box-shadow: var(--shadow-pop-edge); cursor: pointer; }
+.mark-tab::before { content: ""; position: absolute; inset: calc(-1 * var(--sp-6)) 0 calc(-1 * var(--sp-6)) var(--reach, 0px); }
 .mark-tab:active { opacity: 0.6; }
 .mark-tab svg { width: var(--sp-12); height: var(--sp-12); }
 .mark-tab i { position: absolute; top: calc(-1 * var(--sp-4)); left: calc(-1 * var(--sp-4)); width: var(--sp-10); height: var(--sp-10); border-radius: 50%; background: var(--danger-fill, var(--danger)); }
 body:has(.sheet-shade) > .mark-tab { display: none; }
+/* Phone: the cards run up to the margin, so a slim grip stands in that margin; feedback.js moves it clear of buttons. */
+@media (width < 48rem) or (height < 31.25rem) {
+  .mark-tab { width: var(--sp-6); border-radius: var(--radius-xs, 2px) 0 0 var(--radius-xs, 2px); background: var(--brick); box-shadow: none; }
+  .mark-tab svg { display: none; }
+}
 .mark { position: fixed; inset: 0; z-index: var(--z-feedback-panel, 120); background: var(--mark-back); }
 .mark-stage, .mark-stage > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .mark-stage canvas { touch-action: none; cursor: crosshair; }
