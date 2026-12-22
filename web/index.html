@@ -1613,7 +1613,8 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   --dock-clear: calc(var(--sp-80) + env(safe-area-inset-bottom, 0px));
   --side: 0px;
   --title-big: 1.75rem;
-  --cook-text: clamp(1.625rem, 6.4vw, 2.5rem);
+  --cook-text: clamp(1.75rem, 7.4vw, 3.75rem); /* read from a metre away */
+  --cook-side: clamp(1.375rem, 5.6vw, 2.25rem);
   --chat-room: 7.5rem;
 }
 .m-ontbijt { --m: #b85f00; --m2: #ffb340; --m-ink: #8f4a00; }
@@ -1893,14 +1894,17 @@ h1, h2, h3, p { margin: 0; }
 .cook-track { display: flex; height: 100%; will-change: transform; }
 .cook-step { flex: 0 0 100%; min-width: 0; height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-16); padding: var(--sp-24) max(var(--sp-24), calc((100% - var(--container-wide, 47.5rem)) / 2)); }
 .cook-step::before, .cook-step::after { content: ""; margin: auto; }
-.cook-say { font-size: var(--cook-text); line-height: 1.22; font-weight: 600; text-wrap: pretty; }
-.cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-16); font-size: var(--text-title); }
+.cook-say { font-size: var(--cook-text); line-height: 1.16; font-weight: 600; text-wrap: pretty; }
+.cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
 .cook-end { align-items: center; text-align: center; }
 .cook-mark { display: grid; place-items: center; width: var(--sp-80); height: var(--sp-80); border-radius: 50%; background: var(--success); color: var(--on-fill); }
 .cook-mark svg { width: var(--sp-40); height: var(--sp-40); }
 .cook-timers { display: flex; flex-wrap: wrap; gap: var(--sp-10); }
 .cook-timers:empty { display: none; }
+@media (width >= 48rem) and (height >= 500px) {
+  .cook-step { padding-inline: max(var(--sp-48), 10vw); gap: var(--sp-32); }
+}
 .timer-run { padding-right: var(--sp-6); cursor: default; }
 .cook-timers .timer-run { display: inline-flex; align-items: center; }
 /* Wet or floury hands: these are the only buttons in the app that are taller than the kit's. */
@@ -1908,6 +1912,7 @@ h1, h2, h3, p { margin: 0; }
 .cook-nav { display: flex; gap: var(--sp-10); width: min(100%, var(--container-wide, 47.5rem)); margin-inline: auto; padding: var(--sp-10) var(--gutter) var(--sp-12); }
 .cook-nav > * { flex: 1; }
 .cook-nav > .cook-next { flex: 2; }
+@media (width >= 48rem) and (height >= 500px) { .cook-timers > .cook-go, .cook-timers > .timer-run, .cook-nav > .cook-go { min-height: var(--sp-64); padding-inline: var(--sp-32); font-size: var(--text-title); } }
 .cook-ings { --paper: var(--sheet-back); position: absolute; z-index: 2; left: var(--sp-12); right: var(--sp-12); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-80)); max-height: 56%; overflow-y: auto; padding: var(--sp-16); border-radius: var(--radius-panel, 22px); background: var(--paper); box-shadow: var(--shadow-pop-edge); animation: fade-in var(--dur-base) var(--ease-move); }
 @media (width >= 48rem) and (height >= 500px) {
   .cook-ings { left: auto; right: var(--sp-24); top: var(--sp-80); bottom: auto; width: var(--container-popover, 21.25rem); max-height: 70%; }
@@ -1920,6 +1925,7 @@ h1, h2, h3, p { margin: 0; }
 .cooking:has(.timer-pill) .cook-view { margin-top: var(--sp-56); }
 @media (height < 500px) {
   .cook-say { font-size: var(--text-large-title); }
+  .cook-need { font-size: var(--text-title); }
   .cook-step { padding-block: var(--sp-8); gap: var(--sp-10); }
   .cooking #timer-root { top: calc(env(safe-area-inset-top, 0px) + var(--sp-8)); flex-direction: row; justify-content: center; padding-inline: var(--sp-72); }
   .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
@@ -1949,12 +1955,15 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .offline::before { content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
+.own-amount { width: var(--sp-80); text-align: right; }
 .chat { display: flex; flex-direction: column; gap: var(--sp-10); max-width: var(--container-wide, 47.5rem); margin-inline: auto; padding-bottom: var(--chat-room); }
 .chat p, .chat ol, .chat ul { margin: 0 0 var(--sp-8); }
 .chat ol, .chat ul { padding-left: var(--sp-24); }
 .chat li { margin-bottom: var(--sp-4); }
 .chat .me { white-space: pre-wrap; } /* own-variant: keeps the line breaks someone typed, the bubble itself is the kit's */
 .chat .empty-line { margin: 0; }
+/* Nothing said yet: the examples sit right above the field you type in. */
+.chat:has(.suggest) { min-height: calc(100dvh - var(--dock-clear) - var(--sp-80)); justify-content: flex-end; }
 .with-photo { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--text-footnote); }
 .with-photo svg { width: var(--sp-16); height: var(--sp-16); }
 .composer { position: fixed; z-index: var(--z-chrome, 40); left: var(--side); right: 0; bottom: var(--dock-clear); padding: var(--sp-8) var(--sp-12); }
@@ -1997,8 +2006,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 :root[data-theme="dark"] .item .done-tick { --line: var(--stone); } /* own-variant: the open circle was almost invisible in the dark */
 .item .done-tick { margin-left: calc(-1 * var(--sp-10)); margin-right: calc(-1 * var(--sp-12)); }
 .item-from { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item-x, .item-edit { background: none; color: var(--stone); }
-@media (pointer: coarse) { .item-x { display: none; } } /* on a phone you swipe, and the edit sheet has the button */
+.item-edit { background: none; color: var(--stone); }
 
 /* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ----------
    As narrow as the page margin, so it never lies on a button; the same thing is in the menu. */
@@ -6093,8 +6101,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
     const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
       <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
-      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
-      <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
+      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button></div></div>`;
     const syncT = {};
     let late = false;
     const letGo = (el) => {
@@ -6220,9 +6227,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
         }
         setTimeout(draw2, 320);
       };
-      $("[data-del]", el).onclick = () => remove(item);
       face.onclick = (e) => {
-        if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click();
+        if (!moved && !e.target.closest(".done-tick, [data-edit]")) check.click();
       };
       $("[data-edit]", el).onclick = () => {
         if (!moved) editItem(item, draw2, remove);
@@ -6334,9 +6340,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   }
   function editItem(item, redraw, onRemove) {
     const body = document.createElement("form");
-    const many = item.items.length > 1;
+    const many = item.items.length > 1, own = many && item.items.find((s2) => !s2.source);
     body.innerHTML = `<label class="labelled"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s2.source || "Zelf toegevoegd")}</span><span class="set-value">${esc(s2.amount)}</span></div>`).join("")}</div></div>` : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
+    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s2) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s2.source || "Zelf toegevoegd")}</span>${s2 === own ? `<input class="field own-amount" name="amount" value="${esc(s2.amount)}" aria-label="Hoeveel, zelf toegevoegd" autocomplete="off">` : `<span class="set-value">${esc(s2.amount)}</span>`}</div>`).join("")}</div></div>` : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="labelled"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
     body.insertAdjacentHTML("beforeend", `<button class="btn btn-primary wide">Bewaar</button><button type="button" class="btn btn-danger wide" data-remove>${icon("trash")}Haal van de lijst</button>`);
     const save2 = async (close) => {
@@ -6345,8 +6351,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       try {
         const patch = many ? { ...name !== item.name && { name }, aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
         for (const s2 of item.items) {
-          await api(`/api/shopping/${s2.id}`, { method: "PATCH", json: patch });
-          Object.assign(s2, patch);
+          const mine = s2 === own ? { ...patch, amount: body.amount.value.trim() } : patch;
+          await api(`/api/shopping/${s2.id}`, { method: "PATCH", json: mine });
+          Object.assign(s2, mine);
         }
         close();
         redraw();

@@ -51,8 +51,7 @@ export function renderShopping() {
   const row = (s) => `<div class="swipe" data-id="${esc(s.key)}"><div class="swipe-under">${icon("trash")}</div>
     <div class="set-row is-plain item${s.checked ? " is-got" : ""}"><button class="done-tick" role="checkbox" aria-checked="${s.checked}" aria-label="${esc(s.name + (s.source ? `, voor ${s.source}` : ""))}"><span class="done-ring">${icon("check")}</span></button>
       <button class="set-text plain-btn" data-tick tabindex="-1" aria-hidden="true"><span class="item-name">${esc(s.name)}</span>${several && s.source ? `<span class="set-sub item-from">${esc(s.source)}</span>` : ""}</button><span class="set-value">${esc(toBuy(s.amount))}</span>
-      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button>
-      <button class="round-btn round-plain item-x" data-del aria-label="Haal ${esc(s.name)} weg" title="Haal weg">${icon("x")}</button></div></div>`;
+      <button class="round-btn round-plain item-edit hit" data-edit aria-label="Wijzig ${esc(s.name)}" title="Wijzig">${icon("pencil")}</button></div></div>`;
 
   const syncT = {};
   let late = false; // something changed while a row was under your finger: redraw once you let go
@@ -137,8 +136,7 @@ export function renderShopping() {
       catch (ex) { toast(ex.message); await loadShopping(); }
       setTimeout(draw, 320); // let the tick land before the row moves
     };
-    $("[data-del]", el).onclick = () => remove(item);
-    face.onclick = (e) => { if (!moved && !e.target.closest(".done-tick, [data-edit], [data-del]")) check.click(); }; // the whole row ticks: that is what you do in the shop
+    face.onclick = (e) => { if (!moved && !e.target.closest(".done-tick, [data-edit]")) check.click(); }; // the whole row ticks: that is what you do in the shop
     $("[data-edit]", el).onclick = () => { if (!moved) editItem(item, draw, remove); };
 
     // Swipe left to remove: follows the finger, a flick or a long pull commits.
@@ -205,10 +203,10 @@ export function renderShopping() {
 
 function editItem(item, redraw, onRemove) {
   const body = document.createElement("form");
-  const many = item.items.length > 1;
+  const many = item.items.length > 1, own = many && item.items.find((s) => !s.source); // what you typed yourself can always be changed
   // Added up from several dishes: the amount follows the dishes, so it is shown, not typed.
   body.innerHTML = `<label class="labelled"><span>Wat</span><input class="field" name="name" value="${esc(item.name)}" autocomplete="off"></label>
-    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s.source || "Zelf toegevoegd")}</span><span class="set-value">${esc(s.amount)}</span></div>`).join("")}</div></div>`
+    ${many ? `<div class="labelled"><span>Hoeveel</span><div class="group">${item.items.map((s) => `<div class="set-row is-plain"><span class="set-text set-title">${esc(s.source || "Zelf toegevoegd")}</span>${s === own ? `<input class="field own-amount" name="amount" value="${esc(s.amount)}" aria-label="Hoeveel, zelf toegevoegd" autocomplete="off">` : `<span class="set-value">${esc(s.amount)}</span>`}</div>`).join("")}</div></div>`
       : `<label class="labelled"><span>Hoeveel</span><input class="field" name="amount" value="${esc(item.amount)}" placeholder="Bijv. 2 stuks, 500 g" autocomplete="off"></label>`}
     <label class="labelled"><span>Gangpad</span><select class="field" name="aisle">${state.me.aisles.map((a) => `<option ${a === item.aisle ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
   body.insertAdjacentHTML("beforeend", `<button class="btn btn-primary wide">Bewaar</button><button type="button" class="btn btn-danger wide" data-remove>${icon("trash")}Haal van de lijst</button>`);
@@ -216,7 +214,7 @@ function editItem(item, redraw, onRemove) {
     const name = body.name.value.trim(); if (!name) return;
     try {
       const patch = many ? { ...(name !== item.name && { name }), aisle: body.aisle.value } : { name, amount: body.amount.value.trim(), aisle: body.aisle.value };
-      for (const s of item.items) { await api(`/api/shopping/${s.id}`, { method: "PATCH", json: patch }); Object.assign(s, patch); }
+      for (const s of item.items) { const mine = s === own ? { ...patch, amount: body.amount.value.trim() } : patch; await api(`/api/shopping/${s.id}`, { method: "PATCH", json: mine }); Object.assign(s, mine); }
       close(); redraw();
     } catch (ex) { toast(ex.message); }
   };
