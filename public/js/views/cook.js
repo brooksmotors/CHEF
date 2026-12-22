@@ -100,7 +100,7 @@ export function openCook(r, servings, onFinished, onClosed) {
   let start = null, axis = "";
   view.addEventListener("pointerdown", (e) => {
     if (!ings.hidden && ings.getBoundingClientRect().left < view.getBoundingClientRect().right) return void ingBtn.click(); // it lies over the step: a tap beside it puts it away
-    if (e.target.closest("button") || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.target.closest("button, .is-tight .cook-timers") || (e.pointerType === "mouse" && e.button !== 0)) return;
     start = { x: e.clientX, y: e.clientY, id: e.pointerId, base: pos.value }; axis = ""; vt.reset(); vt.add(e.clientX, e.clientY, e.timeStamp);
   });
   view.addEventListener("pointermove", (e) => {

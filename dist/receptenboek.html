@@ -1895,7 +1895,12 @@ h1, h2, h3, p { margin: 0; }
 /* A long step is read by scrolling, never by making it small: the steps around it give it room and its timers stay in sight. */
 .cook-track.is-tight { gap: var(--sp-16); }
 .cook-track.is-tight .cook-step:is(.is-before, .is-after) .cook-say { -webkit-line-clamp: 1; font-size: var(--text-body); }
-.is-tight .is-now > .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-32); background: linear-gradient(transparent, var(--paper) var(--sp-32)); }
+.is-tight .is-now > .cook-timers:not(:empty) { position: sticky; bottom: 0; order: 1; padding-top: var(--sp-24); background: linear-gradient(transparent, var(--paper) var(--sp-24)); }
+/* On a phone one row that slides sideways: seven timers may never cover the step they belong to. */
+@media (width < 48rem) or (height < 500px) {
+  .is-tight .is-now > .cook-timers:not(:empty) { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x pan-y; }
+  .is-tight .is-now > .cook-timers > * { flex: none; }
+}
 .cook-step.has-more:not(:has(> .cook-timers:not(:empty))) { mask-image: linear-gradient(black calc(100% - var(--sp-64)), transparent); }
 .cook-need { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-24); font-size: var(--cook-side); line-height: 1.25; }
 .cook-need strong { color: var(--ink); }
@@ -1960,6 +1965,8 @@ span.timer-hold { cursor: default; }
   .cook-step.is-now { gap: var(--sp-10); }
   .cook-step.is-before { display: none; }
   .cook-step.is-after .cook-say { -webkit-line-clamp: 1; }
+  .is-tight .cook-step.is-after { display: none; }
+  .cook-timers > :is(.cook-go, .timer-run) { min-height: var(--sp-44); }
   .cooking #timer-root { top: 0; left: var(--sp-72); right: 50%; justify-content: flex-start; padding: var(--sp-8) 0; }
   .cooking:has(.timer-pill) .cook-view { margin-top: 0; }
   .cooking:has(.timer-pill) .cook-title { text-align: right; padding-left: 50%; }
@@ -4740,7 +4747,7 @@ ${fullRecipe(r)}`,
     let start2 = null, axis = "";
     view.addEventListener("pointerdown", (e) => {
       if (!ings.hidden && ings.getBoundingClientRect().left < view.getBoundingClientRect().right) return void ingBtn.click();
-      if (e.target.closest("button") || e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target.closest("button, .is-tight .cook-timers") || e.pointerType === "mouse" && e.button !== 0) return;
       start2 = { x: e.clientX, y: e.clientY, id: e.pointerId, base: pos.value };
       axis = "";
       vt.reset();
