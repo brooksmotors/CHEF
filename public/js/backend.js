@@ -168,7 +168,7 @@ export function mergeAmounts(have, add) {
   return have ? `${have} + ${add}` : add;
 }
 // `gone`: bought and tidied away. Not shown, but remembered until the list is done: more people then only ask for the rest.
-const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+const shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source, loose: !!recipes.get(s.recipe)?.list?.off })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
 const SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"]; // `into`: made into one row with that one
 // `off`: taken off by hand. Remembered for a day, so a phone without a line can tell what came last.
 const onList = () => [...shopping.values()].filter((s) => !s.off);
@@ -179,7 +179,7 @@ const shopSig = () => JSON.stringify([...shopping.values()].sort((a, b) => Strin
 async function putItem(row) { const item = { ...row, at: Date.now() }; await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item))); }
 /** Put rows back exactly as they were (undo): same dish, same tick. */
 async function restoreItems(items) {
-  for (const id of new Set(items.map((s) => s?.recipe).filter(Boolean))) { const r = recipes.get(id); if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } }); }
+  for (const id of new Set(items.map((s) => !s?.loose && s?.recipe).filter(Boolean))) { const r = recipes.get(id); if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } }); }
   for (const s of items) if (s?.id && s.name) { await skipOnList(s, false); await putItem({ ...s, off: false, into: "" }); }
 }
 /** Taken off by hand: also off when the number of people changes. Put back: on again. */
@@ -246,11 +246,15 @@ const listItems = (r, servings, skipNames) => {
   const factor = servings / (r.servings || 1), skip = new Set(skipNames.map((n) => n.toLowerCase()));
   return r.ingredients.filter((i) => !skip.has(i.name.toLowerCase())).map((i) => ({ name: i.name, aisle: i.aisle, amount: i.qty ? amountText(i.qty * factor, i.unit) : "" }));
 };
-const comparable = (x, y) => { const a = parseAmount(x), b = parseAmount(y); return !!a && !!b && unitOne(a.unit) === unitOne(b.unit); };
+const comparable = (x, y) => { const a = parseAmount(x), b = parseAmount(y); return !!a && !!b && unitOne(small(a).unit) === unitOne(small(b).unit); };
+/** Kilos in grams, litres in millilitres: the same thing in another measure. */
+const SMALL = { kg: [1000, "g"], kilo: [1000, "g"], gr: [1, "g"], gram: [1, "g"], l: [1000, "ml"], liter: [1000, "ml"], dl: [100, "ml"], cl: [10, "ml"] };
+const small = (x) => { const [n, unit] = SMALL[x.unit] || [1, x.unit]; return { n: x.n * n, unit }; };
 /** What is still to get, once `got` is in the basket. Amounts that cannot be compared: what you ticked is enough. */
 export function stillToGet(need, got) {
-  const a = parseAmount(need), b = parseAmount(got);
-  if (!a || !b || unitOne(a.unit) !== unitOne(b.unit)) return "";
+  let a = parseAmount(need), b = parseAmount(got);
+  if (!a || !b) return "";
+  if (unitOne(a.unit) !== unitOne(b.unit)) { a = small(a); b = small(b); if (unitOne(a.unit) !== unitOne(b.unit)) return need; } // cannot be compared: in doubt it is asked
   const whole = (n) => (a.unit ? n : Math.ceil(n - 0.01)), more = whole(a.n) - whole(b.n); // half a pepper is bought as a whole one
   return more > 0.01 ? amountText(more, a.unit) : "";
 }

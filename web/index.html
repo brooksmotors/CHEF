@@ -3027,7 +3027,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     await change(shopping, item.id, item, resignShop, () => store.set("shopping", item.id, shopDoc(item)));
   }
   async function restoreItems(items) {
-    for (const id of new Set(items.map((s) => s?.recipe).filter(Boolean))) {
+    for (const id of new Set(items.map((s) => !s?.loose && s?.recipe).filter(Boolean))) {
       const r = recipes.get(id);
       if (r?.list?.off) await saveRecipe(id, { ...docOf(r), list: { ...r.list, off: false, at: Date.now() } });
     }
@@ -3114,8 +3114,13 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     return count;
   }
   function stillToGet(need, got) {
-    const a = parseAmount(need), b = parseAmount(got);
-    if (!a || !b || unitOne(a.unit) !== unitOne(b.unit)) return "";
+    let a = parseAmount(need), b = parseAmount(got);
+    if (!a || !b) return "";
+    if (unitOne(a.unit) !== unitOne(b.unit)) {
+      a = small(a);
+      b = small(b);
+      if (unitOne(a.unit) !== unitOne(b.unit)) return need;
+    }
     const whole = (n) => a.unit ? n : Math.ceil(n - 0.01), more = whole(a.n) - whole(b.n);
     return more > 0.01 ? amountText(more, a.unit) : "";
   }
@@ -3767,7 +3772,7 @@ ${fullRecipe(r)}`,
     }).catch(() => {
     });
   }
-  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, onList, takeOff, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, comparable, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
+  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, onList, takeOff, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, comparable, SMALL, small, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
   var init_backend = __esm({
     "public/js/backend.js"() {
       init_logo();
@@ -3847,7 +3852,7 @@ ${fullRecipe(r)}`,
         const m = String(s || "").trim().match(/^([\d.,/\s½¼¾⅓⅔]*[\d½¼¾⅓⅔])\s*(.*)$/);
         return m && fracVal(m[1]) ? { n: fracVal(m[1]), unit: m[2].trim().toLowerCase() } : null;
       };
-      shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
+      shoppingList = () => [...shopping.values()].filter((s) => !s.gone).map((s) => ({ ...s, source: recipes.get(s.recipe)?.title || s.source, loose: !!recipes.get(s.recipe)?.list?.off })).sort((a, b) => a.checked - b.checked || AISLES.indexOf(a.aisle) - AISLES.indexOf(b.aisle) || a.name.localeCompare(b.name, "nl", { sensitivity: "base" }));
       SHOP_FIELDS = ["name", "amount", "aisle", "source", "checked", "created_at", "recipe", "own", "gone", "off", "at", "tick", "into"];
       onList = () => [...shopping.values()].filter((s) => !s.off);
       takeOff = async (s) => {
@@ -3877,7 +3882,12 @@ ${fullRecipe(r)}`,
       };
       comparable = (x, y) => {
         const a = parseAmount(x), b = parseAmount(y);
-        return !!a && !!b && unitOne(a.unit) === unitOne(b.unit);
+        return !!a && !!b && unitOne(small(a).unit) === unitOne(small(b).unit);
+      };
+      SMALL = { kg: [1e3, "g"], kilo: [1e3, "g"], gr: [1, "g"], gram: [1, "g"], l: [1e3, "ml"], liter: [1e3, "ml"], dl: [100, "ml"], cl: [10, "ml"] };
+      small = (x) => {
+        const [n, unit] = SMALL[x.unit] || [1, x.unit];
+        return { n: x.n * n, unit };
       };
       behind = /* @__PURE__ */ new Set();
       addEventListener("online", async () => {
@@ -5612,7 +5622,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   async function toList(r, json2, btn) {
     const all = $$("[data-to]", btn.parentElement);
     all.forEach((b) => b.disabled = true);
-    const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked);
+    const got = btn.dataset.to !== "rest" && state.shopping.length > 0 && state.shopping.every((x) => x.checked);
     const again = btn.dataset.to === "again";
     const before = r.list?.servings;
     const was = got || again || btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
@@ -6029,8 +6039,8 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       later = 0;
       othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
       inBasket = (r) => {
-        const mine = state.shopping.filter((x) => x.recipe === r.id);
-        return !mine.some((x) => x.checked) ? "" : mine.some((x) => !x.checked) ? "part" : "all";
+        const off = state.recipes.find((x) => x.id === r.id)?.list?.off, mine = state.shopping.filter((x) => x.recipe === r.id);
+        return !mine.some((x) => x.checked) ? "" : off || mine.some((x) => !x.checked) ? "part" : "all";
       };
       listButtons = (r, label, disabled = false) => inBasket(r) ? `${inBasket(r) === "part" ? `<button class="btn btn-primary wide" data-to="rest" ${disabled ? "disabled" : ""}>${icon("cart")}Alleen wat nog mist</button>` : ""}<button class="btn ${inBasket(r) === "part" ? "btn-accent" : "btn-primary"} wide" data-to="again" ${disabled ? "disabled" : ""}>${icon("again")}Vraag alles opnieuw</button>` : othersOnList(r) ? `<button class="btn btn-primary wide" data-to="add" ${disabled ? "disabled" : ""}>${icon("cart")}Zet erbij</button><button class="btn btn-accent wide" data-to="replace" ${disabled ? "disabled" : ""}>Vervang de lijst</button>` : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
       VARIANTS = ["Vegetarisch", "Vegan", "Sneller klaar", "Lichter", "Pittiger", "Kindvriendelijk", "Uit een andere keuken", "Goedkoper"];

@@ -183,7 +183,7 @@ function shareRecipe(r) {
 /** Another dish (or something typed) is already on the list: choose to add this one or start over. */
 const othersOnList = (r) => state.shopping.some((x) => !x.checked && x.recipe !== r.id);
 /** Part of this dish is in the basket: only you know if this is the same shop or the next one. */
-const inBasket = (r) => { const mine = state.shopping.filter((x) => x.recipe === r.id); return !mine.some((x) => x.checked) ? "" : mine.some((x) => !x.checked) ? "part" : "all"; };
+const inBasket = (r) => { const off = state.recipes.find((x) => x.id === r.id)?.list?.off, mine = state.shopping.filter((x) => x.recipe === r.id); return !mine.some((x) => x.checked) ? "" : off || mine.some((x) => !x.checked) ? "part" : "all"; };
 const listButtons = (r, label, disabled = false) => inBasket(r)
   ? `${inBasket(r) === "part" ? `<button class="btn btn-primary wide" data-to="rest" ${disabled ? "disabled" : ""}>${icon("cart")}Alleen wat nog mist</button>` : ""}<button class="btn ${inBasket(r) === "part" ? "btn-accent" : "btn-primary"} wide" data-to="again" ${disabled ? "disabled" : ""}>${icon("again")}Vraag alles opnieuw</button>`
   : othersOnList(r)
@@ -199,7 +199,7 @@ export async function listBack(was, r, servings) {
 async function toList(r, json, btn) {
   const all = $$("[data-to]", btn.parentElement);
   all.forEach((b) => (b.disabled = true));
-  const got = state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
+  const got = btn.dataset.to !== "rest" && state.shopping.length > 0 && state.shopping.every((x) => x.checked); // all in the basket: that shop is done, this is the next one
   const again = btn.dataset.to === "again"; // asked whole, and that can be taken back
   const before = r.list?.servings;
   const was = got || again || (btn.dataset.to === "replace" && othersOnList(r)) ? [...state.shopping] : null;

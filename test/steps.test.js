@@ -97,3 +97,7 @@ test("a line you did not touch stays what it was, and the unit stays the unit", 
   assert.deepEqual([lineToIng("3 stengels citroengras").unit, lineToIng("5 rolletjes drop", old).unit, lineToIng("4 bollen").name, lineToIng("4 bollen").qty, lineToIng("1 krop sla").unit], ["stengels", "rolletjes", "bollen", 4, "krop"]);
   assert.equal(ingToLine(lineToIng("200 g bloem, gezeefd")), "200 g bloem, gezeefd");
 });
+test("what is still to get, also when the recipe counts in another measure", async () => {
+  const { stillToGet } = await import("../public/js/backend.js");
+  assert.deepEqual([["0,75 kg", "250 g"], ["1 l", "500 ml"], ["400 g", "0,4 kg"], ["600 g", "500 g"], ["2 blik", "400 g"], ["zout", ""], ["3", "3"]].map(([a, b]) => stillToGet(a, b)), ["500 g", "500 ml", "", "100 g", "2 blik", "", ""]);
+});
