@@ -191,7 +191,7 @@ const listButtons = (r, label, disabled = false) => inBasket(r)
   : `<button class="btn btn-primary wide" data-to="replace" ${disabled ? "disabled" : ""}>${icon("cart")}${label}</button>`;
 /** The list as it was before it was replaced. */
 export async function listBack(was, r, servings) {
-  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } });
+  try { await api("/api/shopping?all=1", { method: "DELETE" }); state.shopping = await api("/api/shopping", { json: { restore: was } }); state.recipes = await api("/api/recipes");
     if (servings && r.list?.servings !== servings) await saveServings(r.id, servings); // the number of people goes back with it
     refreshBadge(); if (currentHash() === "#/boodschappen") go("#/boodschappen"); }
   catch (ex) { toast(ex.message); }

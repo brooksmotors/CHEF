@@ -60,7 +60,7 @@ function readyRows() {
   if (!all.length) return rows;
   const pic = (r) => (r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r));
   // Everything for a dish is in: that one is ready to cook.
-  const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find(Boolean);
+  const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find((r) => r && !r.list?.off);
   for (const { hash, step } of onTheStove().slice(0, 2)) {
     const pot = all.find((r) => `#/recept/${r.id}` === hash);
     if (pot?.steps.length > step) rows.push({ sign: pic(pot), title: `Verder met ${pot.title}`, sub: `Stap ${step + 1} van ${pot.steps.length}`, run: () => go(hash, step) });

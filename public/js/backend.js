@@ -275,7 +275,7 @@ async function syncList(r) { try { await followRecipe(r); } catch (e) { behind.a
 async function followRecipe(r) {
   const mine = onList().filter((s) => s.recipe === r.id);
   if (!mine.length) return;
-  if (r.list.off) { for (const s of mine) await takeOff(s); return void emit("shopping"); } // the dish was taken off last
+  if (r.list.off) { for (const s of mine) if (!s.checked) await takeOff({ ...s, into: s.id }); return void emit("shopping"); } // the dish was taken off last
   const got = new Map(); // in the basket already
   for (const s of mine) if (s.checked && !s.own) got.set(s.name.toLowerCase(), got.has(s.name.toLowerCase()) ? mergeAmounts(got.get(s.name.toLowerCase()), s.amount) : s.amount);
   const aisles = new Map(mine.map((s) => [s.name.toLowerCase(), s.aisle]));
@@ -595,11 +595,11 @@ export async function api(path, opts = {}) {
     const r = needRecipe(x[1]); if (!r.prev) throw fail("Er is geen vorige versie.", 404);
     return saveRecipe(r.id, { ...docOf(r), ...r.prev, prev: versionOf(r), updated_at: sqlNow() });
   }
-  if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) { // the whole dish off the list
+  if (method === "DELETE" && (x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) { // the whole dish off the list; what lies in the basket stays there
     const was = onList().filter((s) => s.recipe === x[1]), r = recipes.get(x[1]);
-    if (r?.list) await saveRecipe(r.id, { ...docOf(r), list: { ...r.list, off: true, at: Date.now() } });
-    for (const s of was) await takeOff(s);
-    return { was, list: shoppingList() };
+    if (r) await saveRecipe(r.id, { ...docOf(r), list: { ...(r.list || { servings: r.servings, skip: [] }), off: true, at: Date.now() } });
+    for (const s of was) if (!r || !s.checked || s.gone) await takeOff({ ...s, into: s.checked ? "" : s.id });
+    return { was, list: shoppingList(), recipe: recipes.get(x[1]) };
   }
   if ((x = m(/^\/api\/recipes\/([^/]+)\/to-shopping$/))) {
     const r = needRecipe(x[1]);
@@ -611,7 +611,7 @@ export async function api(path, opts = {}) {
     // `again`: what lies in the basket was for last time, so the dish is asked whole.
     const old = body.add && body.again ? shoppingList().filter((s) => s.recipe === r.id) : [], again = old.some((s) => s.checked);
     if (again) for (const s of old) await takeOff(s);
-    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), since: (body.sync || (body.add && !again && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
+    const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now(), ...(body.sync && r.list?.off ? { off: true } : {}), since: (body.sync || (body.add && !again && shoppingList().some((s) => s.recipe === r.id))) && r.list?.since ? r.list.since : sqlNow() } });
     if (body.sync) { if (there) await syncList(u); return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) }; }
     // "add": next to the other dishes (this dish's old rows go); otherwise this dish replaces the list.
     // Already on it: what lies in the basket stays there. What was tidied away was another time, so that is asked again.
@@ -644,11 +644,12 @@ export async function api(path, opts = {}) {
     if ("checked" in body) { u.checked = !!body.checked; u.tick = Date.now(); } // the last tap decides
     if (typeof body.name === "string" && body.name.trim()) u.name = body.name.trim().slice(0, 200);
     if (typeof body.amount === "string") u.amount = body.amount.trim().slice(0, 60);
+    if (s.checked && !u.checked && recipes.get(s.recipe)?.list?.off) Object.assign(u, { recipe: "", own: "" }); // its dish is off the list: from now on it is just a thing to get
     if (AISLES.includes(body.aisle)) u.aisle = body.aisle;
     await (Object.keys(body).join() === "checked" ? tickItem(u) : putItem(u));
     // Out of the basket again: the amount is what the dish asks now, not what it asked when you ticked it.
-    const r = s.checked && !u.checked && !u.own && recipes.get(s.recipe);
-    if (r?.list) await syncList(r).catch(() => {});
+    const r = s.checked && !u.checked && !u.own && recipes.get(u.recipe);
+    if (r?.list) await syncList(r).catch(() => {}); else if (u.recipe !== s.recipe) emit("shopping");
     return { ok: true };
   }
 

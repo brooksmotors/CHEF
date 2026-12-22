@@ -65,7 +65,7 @@ export function renderShopping() {
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
-    const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
+    const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter((r) => r && !r.list?.off) // taken off: only what lies in the basket is left of it
       .sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1)); // a fixed order: the row you are tapping never jumps
     const nOf = (rec) => want[rec.id] ?? (rec.list?.servings || rec.servings);
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
@@ -104,11 +104,11 @@ export function renderShopping() {
     $$(".swipe").forEach(wire);
   };
 
-  const putBack = async (items) => { try { state.shopping = await api("/api/shopping", { json: { restore: items } }); keepLast(null); draw(); } catch (ex) { toast(ex.message); } };
+  const putBack = async (items) => { try { state.shopping = await api("/api/shopping", { json: { restore: items } }); state.recipes = await api("/api/recipes"); keepLast(null); draw(); } catch (ex) { toast(ex.message); } };
 
   const offList = async (rec, stop) => {
     stop();
-    try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" }); state.shopping = res.list; draw(); toast(`${rec.title} is eraf`, { action: "Zet terug", run: () => putBack(res.was) }); }
+    try { const res = await api(`/api/recipes/${rec.id}/to-shopping`, { method: "DELETE" }); state.shopping = res.list; if (res.recipe) replaceRecipe(res.recipe); draw(); toast(`${rec.title} is eraf${res.list.some((s) => s.recipe === rec.id) ? ", het mandje blijft" : ""}`, { action: "Zet terug", run: () => putBack(res.was) }); }
     catch (ex) { toast(ex.message); await loadShopping(); draw(); }
   };
 
@@ -126,7 +126,7 @@ export function renderShopping() {
     try { for (const s of g.items) await api(`/api/shopping/${s.id}`, { method: "DELETE" }); }
     catch (ex) { toast(ex.message); await loadShopping(); return draw(); }
     toast(`${g.name} weggehaald`, { action: "Zet terug", run: async () => {
-      try { state.shopping = await api("/api/shopping", { json: { restore: g.items } }); draw(); } catch (ex) { toast(ex.message); }
+      try { state.shopping = await api("/api/shopping", { json: { restore: g.items } }); state.recipes = await api("/api/recipes"); draw(); } catch (ex) { toast(ex.message); }
     } });
   };
 
