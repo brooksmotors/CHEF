@@ -183,7 +183,8 @@ function bubble(m, animate = true) {
     if (d.recipe) card.innerHTML = `<div class="answer-head"><strong>${esc(d.recipe.title)}</strong><span>${[d.recipe.minutes ? `${d.recipe.minutes} min` : "", `${d.recipe.servings} ${d.recipe.kind === "drinken" ? "glazen" : "personen"}`, plural(d.recipe.ingredients.length, "ingrediënt", "ingrediënten")].filter(Boolean).join(" · ")}</span></div>`;
     const acts = document.createElement("div"); acts.className = "answer-acts";
     // A recipe (also from a photo): save it, then the same sheet as on the recipe itself.
-    let saved = state.recipes.find((r) => r.id === d.saved) || null; // also after a reload: never a second copy
+    const names = (r) => r.ingredients.map((i) => i.name.toLowerCase()).join("|");
+    let saved = state.recipes.find((r) => r.id === d.saved) || (d.recipe && state.recipes.find((r) => r.title.toLowerCase() === d.recipe.title.toLowerCase() && names(r) === names(d.recipe))) || null; // also after a reload: never a second copy
     let kept = null;
     const save = async () => {
       if (saved) return saved;

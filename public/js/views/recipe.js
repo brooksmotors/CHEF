@@ -119,7 +119,9 @@ export async function renderRecipe(id) {
   };
   bindStepper($("#serv"), (d) => { m.n = Math.max(1, Math.min(100, m.n + d)); follow(); });
   $("[data-shop]").onclick = () => shopSheet(r, () => drawIngs());
-  const goOn = () => { const b = $("[data-cook] span"), at = cookPlace(`#/recept/${r.id}`); if (b) b.textContent = at ? `Verder bij stap ${at + 1}` : r.kind === "drinken" ? "Start met maken" : "Start met koken"; };
+  const goOn = (changed) => { if (changed === true) return redraw(); const b = $("[data-cook] span"), at = cookPlace(`#/recept/${r.id}`); if (b) b.textContent = at ? `Verder bij stap ${at + 1}` : r.kind === "drinken" ? "Start met maken" : "Start met koken"; };
+  // Changed while cooking: the page follows, once Back has really left cook mode.
+  const redraw = () => { if (currentHash() !== `#/recept/${r.id}`) return; if (cookStep() != null) setTimeout(redraw, 60); else { memory.delete(r.id); renderRecipe(r.id); } };
   const cook = () => openCook(r, m.n, () => cookedSheet(r, update), goOn);
   $("[data-cook]").onclick = cook; goOn();
   if (cookStep() != null && r.steps.length) cook();
@@ -179,7 +181,7 @@ async function toList(r, json, btn) {
   all.forEach((b) => (b.disabled = true));
   const was = btn.dataset.to === "replace" && othersOnList(r) ? [...state.shopping] : null;
   try {
-    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" } });
+    const res = await api(`/api/recipes/${r.id}/to-shopping`, { json: { ...json, add: btn.dataset.to === "add" || (!othersOnList(r) && state.shopping.some((x) => x.recipe === r.id)) } });
     state.shopping = res.list; if (res.recipe) replaceRecipe(Object.assign(r, res.recipe)); refreshBadge();
     return { ...res, was };
   } catch (ex) { toast(ex.message); all.forEach((b) => (b.disabled = false)); return null; }
