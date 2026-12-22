@@ -419,7 +419,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 /* Offline the page moves down a line, so the note never covers what is under it. */
 .offline .page { padding-top: var(--sp-44); }
 .offline:is(.cooking, :has(.sheet-shade))::before { display: none; } /* never over a button you need */
-.offline::before { content: "Geen verbinding. Wat je doet gaat straks mee."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
+.offline::before { content: "Geen verbinding. Je ziet wat er het laatst was."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
 .own-amount { width: var(--sp-80); text-align: right; }
@@ -470,7 +470,8 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 @media (prefers-color-scheme: dark) { .item .done-tick { --line: var(--stone); } } /* own-variant: the open circle was almost invisible in the dark */
 .item .done-tick { margin-left: calc(-1 * var(--sp-10)); margin-right: calc(-1 * var(--sp-12)); }
 .item-from { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.item-edit { background: none; color: var(--stone); }
+.item-x, .item-edit { background: none; color: var(--stone); }
+@media (pointer: coarse) { .item-x { display: none; } } /* on a phone you swipe, and the edit sheet has the button */
 
 /* ---------- Feedback: a small tab on the edge, then draw on a picture of the screen ----------
    As narrow as the page margin, so it never lies on a button; the same thing is in the menu. */
