@@ -15,7 +15,7 @@ function world() {
     if (w.loseAnswer) throw Object.assign(new Error("x"), { code: "offline" });
     return { ok: true };
   };
-  w.open = () => { const o = outbox({ call, store, key: "k", online: () => true, refused: (c) => { w.refused = c; } }); o.over("shopping", Object.entries(db.shopping).map(([id, data]) => ({ id, data }))); o.over("recipes", Object.entries(db.recipes).map(([id, data]) => ({ id, data }))); return o; };
+  w.open = (crossed) => { const o = outbox({ crossed, call, store, key: "k", online: () => true, refused: (c) => { w.refused = c; } }); o.over("shopping", Object.entries(db.shopping).map(([id, data]) => ({ id, data }))); o.over("recipes", Object.entries(db.recipes).map(([id, data]) => ({ id, data }))); return o; };
   w.list = () => Object.entries(db.shopping).map(([id, data]) => ({ id, data }));
   return w;
 }
@@ -63,4 +63,20 @@ test("removed without a line is removed, and a refused row never holds up the re
   w.up = true; await o.flush();
   assert.deepEqual(w.db.shopping, { c: { name: "melk" } }); assert.equal(w.refused, "shopping"); assert.equal(o.waiting(), 0);
   await assert.rejects(() => o.set("recipes", "r", { bad: true })); assert.equal(o.waiting(), 0);
+});
+const row = { name: "kipfilet", amount: "600 g", recipe: "r", own: "", checked: false, at: 1 };
+test("a tick keeps the amount you took, whoever asked for more meanwhile", () => {
+  const ticked = { ...row, checked: true, at: 5 }, more = { ...row, amount: "1050 g", at: 9 };
+  for (const [mine, now] of [[ticked, more], [more, ticked]]) { const out = mergeLate(row, mine, now); assert.equal(out.amount, "600 g"); assert.equal(out.checked, true); }
+});
+test("the newest number of people wins, and what either took off stays off", () => {
+  const base = { title: "x", list: { servings: 2, skip: ["ui"], at: 1 } };
+  const out = mergeLate(base, { title: "x", list: { servings: 3, skip: ["ui", "prei"], at: 5 } }, { title: "x", list: { servings: 5, skip: [], at: 9 } });
+  assert.deepEqual(out.list, { servings: 5, skip: ["prei"], at: 9 });
+});
+test("also with a good line: a tick that just arrived is not overwritten, and the device hears that you crossed", async () => {
+  const w = world(); w.db.shopping = { a: { ...row } }; let heard = 0; const o = w.open(() => heard++);
+  w.db.shopping.a = { ...row, checked: true, at: 5 };
+  await o.set("shopping", "a", { ...row, amount: "750 g", at: 6 }); await o.flush();
+  assert.equal(w.db.shopping.a.checked, true); assert.equal(w.db.shopping.a.amount, "600 g"); assert.equal(heard, 1);
 });

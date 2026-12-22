@@ -3,17 +3,28 @@
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
 const CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+/** For how many people a dish is on the list: the newest number, and what either of you took off stays off. */
+function mergeFor(base, mine, now) {
+  const skip = (l) => l?.skip || [], newest = Number(now.at || 0) > Number(mine.at || 0) ? now : mine;
+  if (same(mine, base)) return now;
+  return { ...newest, skip: [...new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
+}
 /** Your late change on top of what the other person did meanwhile: only the fields you touched, and lists with ids row by row. */
 export function mergeLate(base, mine, now) {
-  const out = { ...now }, later = Number(now.at) > Number(mine.at); // changed after you did, while yours was still waiting
+  const later = Number(now.at) > Number(mine.at); // changed after you did, while yours was still waiting
+  if (!base && later) return now; // you both put the same thing on: the newest stands
+  const out = { ...now };
   for (const k of Object.keys(mine)) {
     const b = base?.[k], m = mine[k], n = now[k];
+    if (k === "list" && m && n) { out.list = mergeFor(b, m, n); continue; }
     if (same(m, b) || (later && !same(n, b))) continue;
     if (rows(n) && Array.isArray(m)) {
       const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
       out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => (my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x))];
     } else out[k] = m;
   }
+  // What lies in the basket keeps the amount it was ticked with, whoever asked for more meanwhile. More is asked in a row of its own.
+  if (out.recipe && !out.own && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
   // You both rewrote the same part of a recipe: yours shows, theirs is the previous version, one tap away.
   if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
   return out;
@@ -21,8 +32,8 @@ export function mergeLate(base, mine, now) {
 
 const COLLS = ["shopping", "recipes"];
 /** `call(body, ms)` talks to the server; `store` is localStorage; `refused(coll)` when the server says no to something that was already on screen. */
-export function outbox({ call, store, key, online = () => navigator.onLine, refused = () => {} }) {
-  let memory = {}, stuck = false, busy = null, count = 0, seq = 0;
+export function outbox({ call, store, key, online = () => navigator.onLine, refused = () => {}, crossed = () => {} }) {
+  let memory = {}, stuck = false, both = false, busy = null, count = 0, seq = 0;
   const seen = {}; // what this device shows, per collection
   const load = () => { try { return JSON.parse(store.getItem(key) || "null") || memory; } catch { return memory; } };
   const save = (q) => { memory = q; try { if (Object.keys(q).length) store.setItem(key, JSON.stringify(q)); else store.removeItem(key); return true; } catch { return false; } };
@@ -35,8 +46,9 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     if (op.op === "del") await call({ op: "del", coll, id }, ms);
     else {
       let data = op.data;
-      if (op.late) {
+      if (op.late || op.base || coll === "shopping") { // look first: the other person may just have changed it, online too
         const now = (await call({ op: "get", coll, id }, ms)).data;
+        if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
         if (now) data = mergeLate(op.base, op.data, now); else if (op.base) data = null; // taken away meanwhile: it stays away
       }
       if (data) await call({ op: "set", coll, id, data }, ms);
@@ -53,7 +65,7 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     return (busy ||= (async () => {
       const tried = new Set();
       for (;;) {
-        const at = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0]; if (!at) { stuck = false; return; }
+        const at = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0]; if (!at) { stuck = false; if (both) { both = false; crossed(); } return; }
         tried.add(at[0] + at[1].n);
         try { await send(at[0]); }
         catch (e) {
@@ -72,7 +84,7 @@ export function outbox({ call, store, key, online = () => navigator.onLine, refu
     if (data) (seen[coll] ||= new Map()).set(id, data); else seen[coll]?.delete(id);
     if (off) { if (!kept) throw Object.assign(new Error("Geen verbinding."), { code: "offline" }); if (online()) flush(); return; }
     if (coll === "shopping" && kept) { flush(); return; } // the list never waits for the line
-    try { await send(at); }
+    try { await send(at); if (both) flush(); }
     catch (e) {
       if (away(e) && kept) { stuck = true; edit((q) => { if (q[at]) q[at].late = true; }); return; }
       edit((q) => { if (q[at]?.n === n) delete q[at]; });

@@ -36,7 +36,9 @@ const forget = async () => { try { await caches.delete(DATA); } catch { /* nothi
 function database(who) {
   const call = (b, ms) => post("/api/db", b, ms);
   const again = {}; // per collection: look at the server right now
-  const out = outbox({ call, store: localStorage, key: `chef-outbox:${who}`, refused: (coll) => { globalThis.chToast?.("Dat kon niet bewaard worden."); again[coll]?.(); } });
+  // You both changed the list at the same time: look at it as it is now, then let the amounts follow the number of people.
+  const crossed = async () => { await Promise.all(["recipes", "shopping"].map((c) => again[c]?.())); dispatchEvent(new Event("chef-crossed")); };
+  const out = outbox({ call, store: localStorage, key: `chef-outbox:${who}`, refused: (coll) => { globalThis.chToast?.("Dat kon niet bewaard worden."); again[coll]?.(); }, crossed });
   out.onSent = (coll) => keep(coll, out.shown(coll));
   addEventListener("online", () => out.flush()); out.flush();
   const snap = (docs, fromCache) => ({ docs: docs.map((d) => ({ id: d.id, data: () => d.data })), metadata: { fromCache } });
@@ -73,7 +75,7 @@ function database(who) {
           } finally { clearTimeout(slow); }
           if (!stopped) timer = setTimeout(tick, document.hidden ? 20_000 : 4_000);
         };
-        again[coll] = () => { rev = -1; clearTimeout(timer); tick(); };
+        again[coll] = () => { rev = -1; clearTimeout(timer); return tick(); };
         tick();
         return () => { stopped = true; clearTimeout(timer); };
       },

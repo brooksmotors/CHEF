@@ -2002,7 +2002,7 @@ body:has(.sheet-shade) > #toast { bottom: auto; top: calc(env(safe-area-inset-to
 .cooking #toast { left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--sp-96)); }
 /* Offline the page moves down a line, so the note never covers what is under it. */
 .offline .page { padding-top: var(--sp-44); }
-.offline.cooking::before { display: none; }
+.offline:is(.cooking, :has(.sheet-shade))::before { display: none; } /* never over a button you need */
 .offline::before { content: "Geen verbinding. Wat je doet gaat straks mee."; position: fixed; z-index: var(--z-toast, 90); top: calc(env(safe-area-inset-top, 0px) + var(--sp-56)); left: calc(50% + var(--side) / 2); translate: -50% 0; pointer-events: none; padding: var(--sp-6) var(--sp-14); border-radius: var(--radius-tile, 18px); background: var(--ink); color: var(--paper); font-size: var(--text-footnote); font-weight: 500; white-space: nowrap; box-shadow: var(--shadow-float); }
 
 /* ---------- The chef ---------- */
@@ -2710,7 +2710,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       updated_at: d.updated_at || "",
       prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
-      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [] } : null,
+      list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0 } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
@@ -2807,6 +2807,15 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
   async function dropItem(id) {
     await change(shopping, id, null, resignShop, () => store.del("shopping", id));
   }
+  function rowId(recipe, name) {
+    if (!recipe) return store.newId("shopping");
+    let h = 5381;
+    for (const c of name.toLowerCase()) h = (h * 33 + c.codePointAt(0)) % 4294967296;
+    for (let n = 0; ; n++) {
+      const id = `${String(recipe).slice(0, 50)}.${h.toString(36)}.${n}`;
+      if (!shopping.has(id)) return id;
+    }
+  }
   async function addShopping(items, source, replace = false, recipe = "") {
     let count = 0;
     if (replace) for (const s of [...shopping.values()]) await dropItem(s.id);
@@ -2825,7 +2834,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         continue;
       }
       if (!have) {
-        await putItem({ id: store.newId("shopping"), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
+        await putItem({ id: rowId(recipe, name), name, amount, aisle, source: source || "", recipe, checked: false, created_at: sqlNow() });
         continue;
       }
       const src = [...new Set([...have.source.split(" \xB7 "), source].filter(Boolean))].join(" \xB7 ");
@@ -3258,7 +3267,7 @@ ${fullRecipe(r)}`,
       const idx = new Set((Array.isArray(body.skip) ? body.skip : []).map(Number));
       const skipNames = r.ingredients.filter((_, i) => idx.has(i)).map((i) => i.name);
       const onList = [...shopping.values()].some((s) => s.recipe === r.id);
-      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames } });
+      const u = await saveRecipe(r.id, { ...docOf(r), list: { servings, skip: body.sync && r.list ? r.list.skip : skipNames, at: Date.now() } });
       if (body.sync) {
         if (onList) await syncList(u);
         return { ok: true, count: 0, list: shoppingList(), recipe: recipes.get(u.id) };
@@ -3580,6 +3589,13 @@ ${fullRecipe(r)}`,
         for (const id of [...behind]) {
           const r = recipes.get(id);
           behind.delete(id);
+          if (r?.list) await syncList(r).catch(() => {
+          });
+        }
+      });
+      addEventListener("chef-crossed", async () => {
+        for (const id of new Set([...shopping.values()].map((s) => s.recipe))) {
+          const r = recipes.get(id);
           if (r?.list) await syncList(r).catch(() => {
           });
         }
@@ -6591,7 +6607,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
       several = new Set(all.map((s) => s.source).filter(Boolean)).size > 1;
       const byAisle = {};
       for (const s of open2) (byAisle[s.aisle] ||= []).push(s);
-      const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
+      const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean).sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1));
       const nOf = (rec) => rec.list?.servings || rec.servings;
       const word = (rec, n) => rec.kind === "drinken" ? n === 1 ? "glas" : "glazen" : n === 1 ? "persoon" : "personen";
       $("#progress").innerHTML = (recs.length ? `<div class="group list-fors">${recs.map((rec) => `<div class="set-row is-plain" data-rec="${esc(rec.id)}"><a class="set-text list-for" href="#recept" data-go="#/recept/${esc(rec.id)}">${esc(rec.title)}</a>${stepperHtml(`${nOf(rec)} ${word(rec, nOf(rec))}`, { less: `Minder voor ${rec.title}`, more: `Meer voor ${rec.title}` })}<button class="round-btn round-plain item-edit hit" data-off aria-label="Haal ${esc(rec.title)} van de lijst" title="Haal van de lijst">${icon("x")}</button></div>`).join("")}</div>` : "") + (total ? `<p class="lead">${done.length ? `${done.length} van ${total} in het mandje` : plural(total, "ding", "dingen") + " te halen"}</p>
@@ -6997,23 +7013,36 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   var same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   var rows = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x && typeof x === "object" && x.id);
   var CONTENT = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
+  function mergeFor(base, mine, now) {
+    const skip = (l) => l?.skip || [], newest = Number(now.at || 0) > Number(mine.at || 0) ? now : mine;
+    if (same(mine, base)) return now;
+    return { ...newest, skip: [.../* @__PURE__ */ new Set([...skip(now).filter((x) => skip(mine).includes(x) || !skip(base).includes(x)), ...skip(mine).filter((x) => !skip(base).includes(x))])] };
+  }
   function mergeLate(base, mine, now) {
-    const out = { ...now }, later = Number(now.at) > Number(mine.at);
+    const later = Number(now.at) > Number(mine.at);
+    if (!base && later) return now;
+    const out = { ...now };
     for (const k of Object.keys(mine)) {
       const b = base?.[k], m = mine[k], n = now[k];
+      if (k === "list" && m && n) {
+        out.list = mergeFor(b, m, n);
+        continue;
+      }
       if (same(m, b) || later && !same(n, b)) continue;
       if (rows(n) && Array.isArray(m)) {
         const was = new Map((Array.isArray(b) ? b : []).map((x) => [x.id, x])), my = new Map(m.map((x) => [x.id, x])), there = new Set(n.map((x) => x.id));
         out[k] = [...m.filter((x) => !was.has(x.id) && !there.has(x.id)), ...n.filter((x) => my.has(x.id) || !was.has(x.id)).map((x) => my.has(x.id) && !same(my.get(x.id), was.get(x.id)) ? my.get(x.id) : x)];
       } else out[k] = m;
     }
+    if (out.recipe && !out.own && out.checked && base && !base.checked) out.amount = now.checked ? now.amount : mine.amount;
     if (base && "steps" in now && ["title", "ingredients", "steps"].some((k) => !same(mine[k], base[k]) && !same(now[k], base[k]) && !same(mine[k], now[k]))) out.prev = Object.fromEntries(CONTENT.map((k) => [k, now[k]]));
     return out;
   }
   var COLLS = ["shopping", "recipes"];
   function outbox({ call, store: store2, key, online = () => navigator.onLine, refused = () => {
+  }, crossed = () => {
   } }) {
-    let memory2 = {}, stuck = false, busy = null, count = 0, seq = 0;
+    let memory2 = {}, stuck = false, both = false, busy = null, count = 0, seq = 0;
     const seen = {};
     const load = () => {
       try {
@@ -7045,8 +7074,9 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       if (op.op === "del") await call({ op: "del", coll, id }, ms);
       else {
         let data = op.data;
-        if (op.late) {
+        if (op.late || op.base || coll === "shopping") {
           const now = (await call({ op: "get", coll, id }, ms)).data;
+          if (op.base ? !same(now, op.base) : now && !same(now, op.data)) both = true;
           if (now) data = mergeLate(op.base, op.data, now);
           else if (op.base) data = null;
         }
@@ -7070,6 +7100,10 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           const at2 = Object.entries(load()).filter(([k, op]) => !tried.has(k + op.n)).sort((a, b) => a[1].n - b[1].n)[0];
           if (!at2) {
             stuck = false;
+            if (both) {
+              both = false;
+              crossed();
+            }
             return;
           }
           tried.add(at2[0] + at2[1].n);
@@ -7116,6 +7150,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
       }
       try {
         await send(at2);
+        if (both) flush();
       } catch (e) {
         if (away(e) && kept2) {
           stuck = true;
@@ -7209,10 +7244,14 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
   function database(who) {
     const call = (b, ms) => post("/api/db", b, ms);
     const again = {};
+    const crossed = async () => {
+      await Promise.all(["recipes", "shopping"].map((c) => again[c]?.()));
+      dispatchEvent(new Event("chef-crossed"));
+    };
     const out = outbox({ call, store: localStorage, key: `chef-outbox:${who}`, refused: (coll) => {
       globalThis.chToast?.("Dat kon niet bewaard worden.");
       again[coll]?.();
-    } });
+    }, crossed });
     out.onSent = (coll) => keep(coll, out.shown(coll));
     addEventListener("online", () => out.flush());
     out.flush();
@@ -7273,7 +7312,7 @@ ${l.map((s) => `- ${s.name}${s.amount ? ` (${toBuy(s.amount)})` : ""}`).join("\n
           again[coll] = () => {
             rev = -1;
             clearTimeout(timer);
-            tick2();
+            return tick2();
           };
           tick2();
           return () => {

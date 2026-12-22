@@ -65,7 +65,7 @@ export function renderShopping() {
     const byAisle = {};
     for (const s of open) (byAisle[s.aisle] ||= []).push(s);
     // The dishes this list is for: per dish how many people you cook for, and the list follows.
-    const recs = [...new Set(state.shopping.filter((s) => !s.checked).map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
+    const recs = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].map((id) => state.recipes.find((r) => r.id === id)).filter(Boolean)
       .sort((a, b) => a.title.localeCompare(b.title, "nl") || (a.id < b.id ? -1 : 1)); // a fixed order: the row you are tapping never jumps
     const nOf = (rec) => rec.list?.servings || rec.servings;
     const word = (rec, n) => rec.kind === "drinken" ? (n === 1 ? "glas" : "glazen") : n === 1 ? "persoon" : "personen";
