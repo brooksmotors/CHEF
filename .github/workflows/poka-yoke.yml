@@ -1,0 +1,33 @@
+# Poka-yoke walk (Brooks 2026-12-20, ai-rules bouwblokken/consumer/poka-yoke-walk.mjs): walks the live pages read-only
+# on phone + Mac and counts too many controls, two primaries, two ways to one place, dead taps, tiles without a
+# picture or leading elsewhere. A NEW finding turns it red (baseline brooks/poka-yoke-baseline.json only goes down).
+# The daily walk needs the live address (repository variable WALK_URL) and, for pages behind a login, secret WALK_COOKIE.
+# Without WALK_URL it is skipped: it would only be red every morning.
+name: Poka-yoke walk
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  pull_request:
+    paths: ["scripts/poka-yoke-walk.mjs", "scripts/live-check/poka-yoke*.mjs", "brooks/poka-yoke-baseline.json"]
+  workflow_dispatch: {}
+jobs:
+  walk:
+    if: github.event_name == 'pull_request' || vars.WALK_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v7
+        with: { node-version: 22.x }
+      - name: Playwright
+        run: npm i -g playwright && npx playwright install --with-deps chromium
+      - name: Self-test
+        env: { NODE_PATH: /usr/local/lib/node_modules }
+        run: node scripts/poka-yoke-walk.mjs --self-test
+      - name: Walk
+        if: github.event_name != 'pull_request'
+        env:
+          NODE_PATH: /usr/local/lib/node_modules
+          APP_URL: ${{ vars.WALK_URL }}
+          COOKIE: ${{ secrets.WALK_COOKIE }}
+        run: node scripts/poka-yoke-walk.mjs --report
