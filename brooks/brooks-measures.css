@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 1c592e9f7ddf7c4aad57a0e326ad9ede428ba113.
+   brooks-motors-app src/app/ui/tokens.css at app commit 8f2469f95240b818f3758ed8402f3caefc36c2b9.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -94,6 +94,24 @@
   --text-caption: 0.75rem; /* 12 */
   --text-caption--line-height: 1rem; /* 16 */
 
+  /* The new look (Brooks 2026-12-23, the approved pieces): the same on iPhone and Mac, so no Mac size below.
+     page 28 the page's own name in the phone's button row, name 26 a car's name, block 19 the word on the page's one big button, lead 17 a job's name, row 16 a row's
+     name or a button's word, fact 15 the line beside her plate, minor 14 the grey line under a name. */
+  --text-page: 1.75rem;
+  --text-page--line-height: 2.75rem;
+  --text-name: 1.625rem;
+  --text-name--line-height: 1.15;
+  --text-block: 1.1875rem;
+  --text-block--line-height: 1.4;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.4;
+  --text-row: 1rem;
+  --text-row--line-height: 1.3;
+  --text-fact: 0.9375rem;
+  --text-fact--line-height: 1.4;
+  --text-minor: 0.875rem;
+  --text-minor--line-height: 1.4;
+
   /* Width: the one reading and form column, 560 (Brooks 2026-11-10). Class
      max-w-column (FORM_COLUMN in ui/frame.ts). CI own-width counts a width
      typed by hand (max-w-[640px]). */
@@ -185,6 +203,13 @@
   border-radius: max(0px, calc(var(--outer-radius) - var(--inset)));
 }
 
+/* A box with round buttons in it (ui/corners.ts rule 1b, boxRadius): as round as the box around it leaves it
+   (--outer-radius, --inset), and never less than its own button asks (half of --holds, its height, plus --pad). Plain
+   round: a squircle is drawn nearly half as round and leaves the button's centre. */
+.corner-holds {
+  border-radius: max(calc(var(--outer-radius, 0px) - var(--inset, 0px)), calc(var(--holds) / 2 + var(--pad)));
+}
+
 /* Corners block (ui/corners.ts, Brooks 2026-12-18). Squircle beside every role radius, so a page writes nothing: any
    rounded-* class gets it, except a circle or a pill (rounded-full) and a square. Only Chromium 139+ draws it. */
 @supports (corner-shape: squircle) {
@@ -251,6 +276,7 @@
   --radius-lg: 0.5rem; /* 8 */
   --radius-field: 0.625rem; /* 10 */
   --radius-card: 0.875rem; /* 14 */
+  --radius-row: 1rem; /* 16, a white card of the new look (Brooks 2026-12-23) */
   --radius-tile: 1.125rem; /* 18 */
   --radius-panel: 1.375rem; /* 22 */
   --radius-md: var(--radius-lg);
@@ -261,10 +287,112 @@
   --radius-group: 1.625rem;
   --radius-4xl: var(--radius-group);
   /* 36 and 52, an iPhone home-screen folder: closed on Apps/Reach, opened (Brooks 2026-11-21). */
+  /* 34, the opened card of a shelf (book-card.tsx): half its round 36 button + the 16 it stands from both edges. */
+  --radius-book: calc(2.25rem / 2 + 1rem);
   /* 1, a swatch strip's corner: as it was before the fold. */
   --radius-hairline: 0.0625rem;
   --radius-folder: 2.25rem;
   --radius-folder-open: 3.25rem;
+}
+
+/* The new look's own colours (Brooks 2026-12-23, measured on the approved pieces): what waits on you (fill, words,
+   badge, edge, amber words), what is late, and the light blue button. Dark keeps the app's own dark tones. */
+@theme inline {
+  --color-waits: var(--waits);
+  --color-waits-soft: var(--waits-soft);
+  --color-waits-ink: var(--waits-ink);
+  --color-waits-badge: var(--waits-badge);
+  --color-waits-badge-ink: var(--waits-badge-ink);
+  --color-waits-edge: var(--waits-edge);
+  --color-waits-text: var(--waits-text);
+  --color-late: var(--late);
+  --color-soft-blue: var(--soft-blue);
+  --color-soft-blue-ink: var(--soft-blue-ink);
+}
+:root,
+:root.force-light {
+  --waits: #ffe3b3;
+  --waits-soft: #fff4e0;
+  --waits-ink: #5e3500;
+  --waits-badge: #a64b00;
+  --waits-badge-ink: #ffffff;
+  --waits-edge: #e08a00;
+  --waits-text: #8a5200;
+  --late: #a3341f;
+  --soft-blue: #e8f1fd;
+  --soft-blue-ink: #0058b8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    --waits: #3f2703;
+    --waits-soft: #2b1d08;
+    --waits-ink: #ffffff;
+    --waits-badge: #ff9f0a;
+    --waits-badge-ink: #000000;
+    --waits-edge: #ff9f0a;
+    --waits-text: #ff9f0a;
+    --late: #ff6961;
+    --soft-blue: #10233d;
+    --soft-blue-ink: #409cff;
+  }
+}
+:root.force-dark {
+  --waits: #3f2703;
+  --waits-soft: #2b1d08;
+  --waits-ink: #ffffff;
+  --waits-badge: #ff9f0a;
+  --waits-badge-ink: #000000;
+  --waits-edge: #ff9f0a;
+  --waits-text: #ff9f0a;
+  --late: #ff6961;
+  --soft-blue: #10233d;
+  --soft-blue-ink: #409cff;
+}
+/* The switch for the change-over: a page in the new look has LOOK_NEW (ui/look.ts) on its frame. The page and its bars
+   take the picture's greys, white cards lose their shadow and corners are plain round. Once Home, Cars and the work
+   order wear it this becomes the default and the switch goes. */
+@media (prefers-color-scheme: light) {
+  :root:not(.force-dark):has(.look-new) {
+    --paper: #f4f4f6;
+    --ink: #1d1d1f;
+    --stone: #6e6e73;
+  }
+}
+:root.force-light:has(.look-new) {
+  --paper: #f4f4f6;
+  --ink: #1d1d1f;
+  --stone: #6e6e73;
+}
+.look-new {
+  --panel-shadow: none;
+}
+.look-new [class*="rounded-"] {
+  corner-shape: round !important;
+}
+.look-new .btn-tinted {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  background: var(--soft-blue);
+  color: var(--soft-blue-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .look-new .btn-tinted:hover:not(:disabled):not([data-why]) {
+    background: color-mix(in srgb, var(--soft-blue) 85%, var(--brick));
+  }
+}
+.look-new .btn-tinted.btn-sm {
+  min-height: 2rem;
+  padding: 0 0.8125rem;
+  font-size: 0.9375rem;
+}
+/* LOOK_BAR_TWO on the frame: a name with a line under it in the phone's bar (page-header-store `under`), both stand in the middle of the buttons. */
+@media not ((width >= 48rem) and (height >= 500px)) {
+  :root:has(.look-bar-two) {
+    --bar-top: max(0.75rem, calc(env(safe-area-inset-top) - 2px));
+    --spacing-page-top: 0.5625rem; /* the page starts 12 under the line */
+  }
 }
 
 /* The Mac sizes of the type styles (Brooks 2026-12-17): nearly today's, page title 34 and head 22 as on the phone.
@@ -278,4 +406,71 @@
     --text-footnote: 0.75rem; /* 12 */
     --text-caption: 0.6875rem; /* 11 */
   }
+}
+
+/* A car tile's red edge (Brooks 2026-12-23, the approved piece): her advert is wrong. Its words are --late. */
+@theme inline {
+  --color-late-edge: var(--late-edge);
+  /* The two cards under a pile ("4 can wait"), and the soft edge all three wear. */
+  --color-pile: var(--pile);
+  --color-pile-low: var(--pile-low);
+  --shadow-pile: 0 1px 3px rgba(0, 0, 0, 0.13);
+}
+:root {
+  --late-edge: #c8321f;
+  --pile: #ececf0;
+  --pile-low: #e2e2e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    --late-edge: #ff6961;
+    --pile: #323236;
+    --pile-low: #28282c;
+  }
+}
+:root.force-dark {
+  --late-edge: #ff6961;
+  --pile: #323236;
+  --pile-low: #28282c;
+}
+
+/* LOOK_LIST: the field and the switch of a phone's list page (Brooks 2026-12-23, "Een auto zoeken" B). */
+.look-list [data-tucked-search] label {
+  height: 3rem;
+  margin-inline: 0;
+  padding-inline: 0.875rem 0.375rem;
+  border-radius: 0.9375rem;
+  background: var(--field-list);
+}
+.look-list [data-tucked-search] label > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.look-list [data-tucked-search] label:focus-within {
+  background: var(--card);
+}
+.look-list .segmented {
+  padding: 2px;
+  border-radius: 0.75rem;
+  background: var(--tray-list);
+}
+.look-list .segmented > * {
+  min-height: 2.625rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+}
+:root {
+  --field-list: #e2e2e7;
+  --tray-list: #ececf0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.force-light) {
+    --field-list: var(--sunken);
+    --tray-list: var(--sunken);
+  }
+}
+:root.force-dark {
+  --field-list: var(--sunken);
+  --tray-list: var(--sunken);
 }
