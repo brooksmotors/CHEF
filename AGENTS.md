@@ -1,6 +1,8 @@
 # AGENTS.md: Chef
 
-**Ingang voor elke AI-tool** (Claude Code, OpenCode, Antigravity/Gemini, Codex): dit bestand is de enige bron van regels; CLAUDE.md en GEMINI.md wijzen hierheen. Elk nieuw scherm begint als kopie van `brooks/brooks-kit-starter.html` (het uiterlijk van de webapp, eerst openen op 1280x800 en 390x844). `npm run check` / CI is de echte bewaker in elke tool. Klik elke knop en tegel van een nieuw scherm één keer aan in de echte app vóór "klaar" (groene CI vangt een dode knop niet); laad vóór UI-werk `brooks-apple` + `emil-apple-design`.
+**Global rules — every AI, every Brooks task:** first read the current [`GLOBAL_RULES.md`](https://github.com/brooksmotors/ai-rules/blob/main/GLOBAL_RULES.md) from `brooksmotors/ai-rules` using authorized GitHub access (or an up-to-date authorized checkout), then this project's rules. The central file is the only global source; this file is project-specific. No copies. If the source is unavailable, report it and stop before project changes.
+
+**Ingang voor elke AI-tool** (Claude Code, OpenCode, Antigravity/Gemini, ChatGPT, Codex en alle overige AI's): dit bestand bevat projectspecifieke regels; CLAUDE.md en GEMINI.md wijzen hierheen. Elk nieuw scherm begint als kopie van `brooks/brooks-kit-starter.html` (het uiterlijk van de webapp, eerst openen op 1280x800 en 390x844). `npm run check` / CI is de echte bewaker in elke tool. Klik elke knop en tegel van een nieuw scherm één keer aan in de echte app vóór "klaar" (groene CI vangt een dode knop niet); laad vóór UI-werk `brooks-apple` + `emil-apple-design`.
 
 Chef is ons receptenboek met een AI-chef. Draait als Claude-artifact of op een eigen server (Railway). Meer in `README.md`.
 
