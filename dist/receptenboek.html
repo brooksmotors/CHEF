@@ -2,7 +2,7 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <style>
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 1c592e9f7ddf7c4aad57a0e326ad9ede428ba113.
+   packages/design-system/src (tokens.css + components.css) at app commit 8f2469f95240b818f3758ed8402f3caefc36c2b9.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
    .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
@@ -515,7 +515,7 @@ input[type="radio"] {
    Source of truth: brooks-motors-app src/app/ui/steps.tsx, tap-area.tsx, choice-tiles.tsx (ChoiceBox),
    (app)/vehicles/[id]/service-timeline.tsx (Bar). Same measures and colours; if the app block changes, change this file
    (bouwblokken/scripts/plain-extras.css) in the same sync. Examples: plain/brooks-kit-examples.html.
-   Classes: .steps-segments .steps-line .steps-list (> li.is-done|is-now, .turn-hers|.turn-ours)  .metro (> .metro-row)
+   Classes: .steps-segments .steps-line .steps-list .steps-boxes (> li.is-done|is-now, .turn-hers|.turn-ours)  .metro (> .metro-row)
    [data-tap]  .choice-box[aria-checked]  .round-btn .phone-top .hand-bar .gside .mac-bar (page shell) */
 
 /* Steps: --step-now is blue while we are busy, orange when it is her turn (.turn-hers). */
@@ -553,6 +553,21 @@ input[type="radio"] {
 .steps-list .is-done .step-body { color: var(--ink); }
 .steps-list .is-now .step-body { font-weight: 600; color: var(--ink); }
 .steps-list .step-says { margin: 2px 0 0; font-weight: 400; color: var(--stone); }
+
+/* Boxes: every step a white box, one open with its piece of the screen in .step-in; a done one says its answer (.step-value).
+   Markup: li > button.step-head (.step-dot, .step-title, .step-value) + .step-in; li.is-now.is-bad when it found a fault. */
+.steps-boxes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.steps-boxes > li { border-radius: var(--radius-group, 10px); background: var(--card); }
+.steps-boxes > li.is-now { box-shadow: inset 0 0 0 1.5px var(--brick); }
+.steps-boxes .step-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--spacing-row, 44px); padding: 0 16px; border: 0; background: none; font: inherit; font-size: 1.0625rem; text-align: left; color: var(--stone); cursor: pointer; }
+.steps-boxes .step-head:disabled { cursor: default; }
+.steps-boxes .is-done .step-head, .steps-boxes .is-now .step-head { color: var(--ink); }
+.steps-boxes .step-dot { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9999px; background: var(--sunken); font-size: 0.9375rem; font-weight: 600; color: var(--stone); }
+.steps-boxes .is-done .step-dot { background: var(--success); color: #fff; }
+.steps-boxes .is-now .step-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--brick); color: var(--brick); }
+.steps-boxes .is-now.is-bad .step-dot { background: var(--danger); box-shadow: none; color: #fff; }
+.steps-boxes .step-value { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--stone); }
+.steps-boxes .step-in { padding: 0 16px 16px; }
 
 /* Metro: the service line. One thick bar (18px, round at both ends) per visit, a white dot per stop, a thin white
    line inside it. Set --metro per visit (the app uses the kind's colour); .is-past dims it; .is-now = Vandaag. */
@@ -682,7 +697,8 @@ input[type="radio"] {
    Source: globals.css .bubble / .chat-bar / .chat-bar-btn / .send-capsule / .chat-chip, chat/list-row.tsx (ChatListRow).
    Markup: <div class="bubble me|them [more] [bubble-lg]" data-way="whatsapp|mail|instagram|facebook"> (parent: flex column;
    `more` = another bubble of the same side follows, so no tail)  <form class="chat-bar"><button class="chat-bar-btn"> <textarea
-   class="chat-bar-field"> <button class="send-capsule" data-way=... [data-round]>  <button class="chat-chip" [data-quiet]>
+   class="chat-bar-field"> <button class="send-capsule" data-way=... [data-round]> (Kees answers: aria-label="Stop" with
+   <span class="send-stop"> in place of the arrow; tapped and waiting: aria-busy="true" aria-disabled="true" with <span class="progress-view">)  <button class="chat-chip" [data-quiet]>
    <a class="list-row [is-open]"><span class="row-avatar">A</span><span class="row-body"><span class="row-top"><b class="row-title">
    <span class="row-time [is-open|is-late]"> <span class="row-bottom"><span class="row-line"> <span class="row-badge [is-late]">.
    Differences from the app: no voice wave, no Kees glow, no plus menu (those stay in the app). */
@@ -716,6 +732,7 @@ input[type="radio"] {
 /* Send: a capsule that names the channel in its colour; round (data-round) with only the arrow inside the app. */
 .send-capsule { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 5px; height: 38px; padding: 0 12px 0 14px; border: 0; border-radius: var(--radius-tile, 18px); background: var(--brick); color: #fff; font: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: transform 100ms ease-out, background 150ms; }
 .send-capsule[data-round] { width: 38px; padding: 0; }
+.send-stop { flex: none; width: 12px; height: 12px; border-radius: 3px; background: currentColor; }
 .send-capsule[data-tone="guido"] { background: var(--success-fill, #1d7a35); }
 .send-capsule:active:not(:disabled) { transform: scale(0.95); }
 .send-capsule[data-way="whatsapp"] { background: #25d366; color: #06301a; }
@@ -1287,7 +1304,7 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .chat-time.them { align-self: flex-start; }
 
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 1c592e9f7ddf7c4aad57a0e326ad9ede428ba113.
+   brooks-motors-app src/app/ui/tokens.css at app commit 8f2469f95240b818f3758ed8402f3caefc36c2b9.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -1382,6 +1399,24 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   --text-caption: 0.75rem; /* 12 */
   --text-caption--line-height: 1rem; /* 16 */
 
+  /* The new look (Brooks 2026-12-23, the approved pieces): the same on iPhone and Mac, so no Mac size below.
+     page 28 the page's own name in the phone's button row, name 26 a car's name, block 19 the word on the page's one big button, lead 17 a job's name, row 16 a row's
+     name or a button's word, fact 15 the line beside her plate, minor 14 the grey line under a name. */
+  --text-page: 1.75rem;
+  --text-page--line-height: 2.75rem;
+  --text-name: 1.625rem;
+  --text-name--line-height: 1.15;
+  --text-block: 1.1875rem;
+  --text-block--line-height: 1.4;
+  --text-lead: 1.0625rem;
+  --text-lead--line-height: 1.4;
+  --text-row: 1rem;
+  --text-row--line-height: 1.3;
+  --text-fact: 0.9375rem;
+  --text-fact--line-height: 1.4;
+  --text-minor: 0.875rem;
+  --text-minor--line-height: 1.4;
+
   /* Width: the one reading and form column, 560 (Brooks 2026-11-10). Class
      max-w-column (FORM_COLUMN in ui/frame.ts). CI own-width counts a width
      typed by hand (max-w-[640px]). */
@@ -1473,6 +1508,13 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   border-radius: max(0px, calc(var(--outer-radius) - var(--inset)));
 }
 
+/* A box with round buttons in it (ui/corners.ts rule 1b, boxRadius): as round as the box around it leaves it
+   (--outer-radius, --inset), and never less than its own button asks (half of --holds, its height, plus --pad). Plain
+   round: a squircle is drawn nearly half as round and leaves the button's centre. */
+.corner-holds {
+  border-radius: max(calc(var(--outer-radius, 0px) - var(--inset, 0px)), calc(var(--holds) / 2 + var(--pad)));
+}
+
 /* Corners block (ui/corners.ts, Brooks 2026-12-18). Squircle beside every role radius, so a page writes nothing: any
    rounded-* class gets it, except a circle or a pill (rounded-full) and a square. Only Chromium 139+ draws it. */
 @supports (corner-shape: squircle) {
@@ -1539,6 +1581,7 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   --radius-lg: 0.5rem; /* 8 */
   --radius-field: 0.625rem; /* 10 */
   --radius-card: 0.875rem; /* 14 */
+  --radius-row: 1rem; /* 16, a white card of the new look (Brooks 2026-12-23) */
   --radius-tile: 1.125rem; /* 18 */
   --radius-panel: 1.375rem; /* 22 */
   --radius-md: var(--radius-lg);
@@ -1549,10 +1592,124 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   --radius-group: 1.625rem;
   --radius-4xl: var(--radius-group);
   /* 36 and 52, an iPhone home-screen folder: closed on Apps/Reach, opened (Brooks 2026-11-21). */
+  /* 34, the opened card of a shelf (book-card.tsx): half its round 36 button + the 16 it stands from both edges. */
+  --radius-book: calc(2.25rem / 2 + 1rem);
   /* 1, a swatch strip's corner: as it was before the fold. */
   --radius-hairline: 0.0625rem;
   --radius-folder: 2.25rem;
   --radius-folder-open: 3.25rem;
+}
+
+/* The new look's own colours (Brooks 2026-12-23, measured on the approved pieces): what waits on you (fill, words,
+   badge, edge, amber words), what is late, and the light blue button. Dark keeps the app's own dark tones. */
+@theme inline {
+  --color-waits: var(--waits);
+  --color-waits-soft: var(--waits-soft);
+  --color-waits-ink: var(--waits-ink);
+  --color-waits-badge: var(--waits-badge);
+  --color-waits-badge-ink: var(--waits-badge-ink);
+  --color-waits-edge: var(--waits-edge);
+  --color-waits-text: var(--waits-text);
+  --color-late: var(--late);
+  --color-soft-blue: var(--soft-blue);
+  --color-soft-blue-ink: var(--soft-blue-ink);
+}
+:root,
+:root.force-light {
+  --waits: #ffe3b3;
+  --waits-soft: #fff4e0;
+  --waits-ink: #5e3500;
+  --waits-badge: #a64b00;
+  --waits-badge-ink: #ffffff;
+  --waits-edge: #e08a00;
+  --waits-text: #8a5200;
+  --late: #a3341f;
+  --soft-blue: #e8f1fd;
+  --soft-blue-ink: #0058b8;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --waits: #3f2703;
+    --waits-soft: #2b1d08;
+    --waits-ink: #ffffff;
+    --waits-badge: #ff9f0a;
+    --waits-badge-ink: #000000;
+    --waits-edge: #ff9f0a;
+    --waits-text: #ff9f0a;
+    --late: #ff6961;
+    --soft-blue: #10233d;
+    --soft-blue-ink: #409cff;
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+    --waits: #3f2703;
+    --waits-soft: #2b1d08;
+    --waits-ink: #ffffff;
+    --waits-badge: #ff9f0a;
+    --waits-badge-ink: #000000;
+    --waits-edge: #ff9f0a;
+    --waits-text: #ff9f0a;
+    --late: #ff6961;
+    --soft-blue: #10233d;
+    --soft-blue-ink: #409cff;
+  }
+:root.force-dark {
+  --waits: #3f2703;
+  --waits-soft: #2b1d08;
+  --waits-ink: #ffffff;
+  --waits-badge: #ff9f0a;
+  --waits-badge-ink: #000000;
+  --waits-edge: #ff9f0a;
+  --waits-text: #ff9f0a;
+  --late: #ff6961;
+  --soft-blue: #10233d;
+  --soft-blue-ink: #409cff;
+}
+/* The switch for the change-over: a page in the new look has LOOK_NEW (ui/look.ts) on its frame. The page and its bars
+   take the picture's greys, white cards lose their shadow and corners are plain round. Once Home, Cars and the work
+   order wear it this becomes the default and the switch goes. */
+@media (prefers-color-scheme: light) {
+  :root:not(.force-dark):has(.look-new) {
+    --paper: #f4f4f6;
+    --ink: #1d1d1f;
+    --stone: #6e6e73;
+  }
+}
+:root.force-light:has(.look-new) {
+  --paper: #f4f4f6;
+  --ink: #1d1d1f;
+  --stone: #6e6e73;
+}
+.look-new {
+  --panel-shadow: none;
+}
+.look-new [class*="rounded-"] {
+  corner-shape: round !important;
+}
+.look-new .btn-tinted {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  background: var(--soft-blue);
+  color: var(--soft-blue-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .look-new .btn-tinted:hover:not(:disabled):not([data-why]) {
+    background: color-mix(in srgb, var(--soft-blue) 85%, var(--brick));
+  }
+}
+.look-new .btn-tinted.btn-sm {
+  min-height: 2rem;
+  padding: 0 0.8125rem;
+  font-size: 0.9375rem;
+}
+/* LOOK_BAR_TWO on the frame: a name with a line under it in the phone's bar (page-header-store `under`), both stand in the middle of the buttons. */
+@media not ((width >= 48rem) and (height >= 500px)) {
+  :root:has(.look-bar-two) {
+    --bar-top: max(0.75rem, calc(env(safe-area-inset-top) - 2px));
+    --spacing-page-top: 0.5625rem; /* the page starts 12 under the line */
+  }
 }
 
 /* The Mac sizes of the type styles (Brooks 2026-12-17): nearly today's, page title 34 and head 22 as on the phone.
@@ -1566,6 +1723,82 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
     --text-footnote: 0.75rem; /* 12 */
     --text-caption: 0.6875rem; /* 11 */
   }
+}
+
+/* A car tile's red edge (Brooks 2026-12-23, the approved piece): her advert is wrong. Its words are --late. */
+@theme inline {
+  --color-late-edge: var(--late-edge);
+  /* The two cards under a pile ("4 can wait"), and the soft edge all three wear. */
+  --color-pile: var(--pile);
+  --color-pile-low: var(--pile-low);
+  --shadow-pile: 0 1px 3px rgba(0, 0, 0, 0.13);
+}
+:root {
+  --late-edge: #c8321f;
+  --pile: #ececf0;
+  --pile-low: #e2e2e7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --late-edge: #ff6961;
+    --pile: #323236;
+    --pile-low: #28282c;
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+    --late-edge: #ff6961;
+    --pile: #323236;
+    --pile-low: #28282c;
+  }
+:root.force-dark {
+  --late-edge: #ff6961;
+  --pile: #323236;
+  --pile-low: #28282c;
+}
+
+/* LOOK_LIST: the field and the switch of a phone's list page (Brooks 2026-12-23, "Een auto zoeken" B). */
+.look-list [data-tucked-search] label {
+  height: 3rem;
+  margin-inline: 0;
+  padding-inline: 0.875rem 0.375rem;
+  border-radius: 0.9375rem;
+  background: var(--field-list);
+}
+.look-list [data-tucked-search] label > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.look-list [data-tucked-search] label:focus-within {
+  background: var(--card);
+}
+.look-list .segmented {
+  padding: 2px;
+  border-radius: 0.75rem;
+  background: var(--tray-list);
+}
+.look-list .segmented > * {
+  min-height: 2.625rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.625rem;
+  font-size: 0.875rem;
+}
+:root {
+  --field-list: #e2e2e7;
+  --tray-list: #ececf0;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { color-scheme: dark;
+    --field-list: var(--sunken);
+    --tray-list: var(--sunken);
+  }
+}
+:root[data-theme="dark"] { color-scheme: dark;
+    --field-list: var(--sunken);
+    --tray-list: var(--sunken);
+  }
+:root.force-dark {
+  --field-list: var(--sunken);
+  --tray-list: var(--sunken);
 }
 
 /* Chef's own CSS: colours that make Chef Chef, and layout around the shared Brooks blocks.
@@ -2146,6 +2379,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
     function confirmDialog(o) {
       return new Promise(function(resolve) {
+        var cameFrom = document.activeElement;
         var shade = document.createElement("div");
         shade.className = "alert-shade";
         var box = document.createElement("div");
@@ -2177,12 +2411,16 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         box.append(body, acts);
         shade.append(box);
         var done = function(v) {
-          document.removeEventListener("keydown", key);
+          window.removeEventListener("keydown", key, true);
           shade.remove();
+          if (cameFrom && cameFrom !== document.body && cameFrom.isConnected) cameFrom.focus({ preventScroll: true });
           resolve(v);
         };
         var key = function(e) {
-          if (e.key === "Escape") done(false);
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          done(false);
         };
         no.onclick = function() {
           done(false);
@@ -2193,9 +2431,9 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         shade.onclick = function(e) {
           if (e.target === shade) done(false);
         };
-        document.addEventListener("keydown", key);
+        window.addEventListener("keydown", key, true);
         document.body.append(shade);
-        no.focus();
+        (o.danger ? no : yes).focus();
       });
     }
     function sheet(o) {
@@ -2395,6 +2633,189 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     g.brooksCopy = copy;
     g.brooksConfirm = confirmDialog;
   })(typeof globalThis !== "undefined" ? globalThis : void 0);
+  (function(g) {
+    if (typeof document === "undefined" || g.brooksKeepPlace) return;
+    const WATCH_MS = 2500;
+    let stop = null;
+    let holds = null;
+    const keepingPlace = () => holds?.() ?? false;
+    function scrollerOf(el) {
+      let tall = null;
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+        if (!/auto|scroll/.test(getComputedStyle(p).overflowY))
+          continue;
+        if (p.scrollHeight > p.clientHeight)
+          return p;
+        if (p.clientHeight > window.innerHeight / 2)
+          tall = p;
+      }
+      return tall ?? document.scrollingElement ?? document.documentElement;
+    }
+    const lent = /* @__PURE__ */ new WeakMap();
+    const lentTo = (s) => lent.get(s) ?? 0;
+    function spacer(s) {
+      let line2 = s.querySelector(":scope > [data-lent-room]");
+      if (!line2) {
+        line2 = document.createElement("div");
+        line2.dataset.lentRoom = "";
+        line2.setAttribute("aria-hidden", "true");
+        s.append(line2);
+      }
+      return line2;
+    }
+    function lendRoom(s, more) {
+      const box = s === document.scrollingElement ? document.body : getComputedStyle(s).boxSizing === "content-box" ? spacer(s) : s;
+      const had = lent.get(s) ?? 0;
+      const base = parseFloat(getComputedStyle(box).paddingBottom) - had;
+      const set = (room) => {
+        lent.set(s, room);
+        box.style.paddingBottom = room ? `${base + room}px` : "";
+      };
+      set(had + more + s.clientHeight);
+      s.scrollTop += more;
+      const spareNow = Math.floor(s.scrollHeight - s.clientHeight - s.scrollTop);
+      if (spareNow > 0)
+        set(Math.max(0, lentTo(s) - spareNow));
+      if (had)
+        return;
+      const on = s === document.scrollingElement ? window : s;
+      const giveBack = () => {
+        const room = lent.get(s) ?? 0;
+        const spare = Math.floor(s.scrollHeight - s.clientHeight - s.scrollTop);
+        if (spare > 0)
+          set(Math.max(0, room - spare));
+        if (!lent.get(s))
+          on.removeEventListener("scroll", giveBack);
+      };
+      on.addEventListener("scroll", giveBack, { passive: true });
+    }
+    const entry = () => window.history.state?.__navId ?? window.location.pathname + window.location.search;
+    const overPage = () => !!document.querySelector('[role="dialog"][aria-modal="true"], [data-inspector-panel]');
+    const shown2 = (el) => el instanceof HTMLElement && el.getClientRects().length > 0;
+    function pinned(el, within) {
+      for (let p = el; p && p !== within; p = p.parentElement)
+        if (getComputedStyle(p).position === "fixed")
+          return true;
+      return false;
+    }
+    function layoutTop(el) {
+      let y = 0;
+      for (let p = el; p; p = p.offsetParent)
+        y += p.offsetTop;
+      return y;
+    }
+    function scrolled(el) {
+      let y = 0;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        y += p.scrollTop;
+        if (p.offsetParent === null && getComputedStyle(p).position === "fixed")
+          break;
+      }
+      return y;
+    }
+    function keepPlace2(el, { opens = false } = {}) {
+      stop?.();
+      if (!shown2(el))
+        return;
+      const row = el.closest("[data-keep]");
+      const name = row?.dataset.keep;
+      const down = row ? layoutTop(el) - layoutTop(row) : 0;
+      const { top, bottom } = el.getBoundingClientRect();
+      if (bottom <= 0 || top >= window.innerHeight)
+        return;
+      const lies = () => {
+        if (shown2(el))
+          return { el, at: layoutTop(el) };
+        const now = name ? [...document.querySelectorAll(`[data-keep="${CSS.escape(name)}"]`)].find(shown2) : void 0;
+        return now ? { el: now, at: layoutTop(now) + down } : null;
+      };
+      let at = layoutTop(el);
+      let scroll = scrolled(el);
+      const place = at - scroll;
+      const until = performance.now() + WATCH_MS;
+      let jumped = 0;
+      const popup = () => document.documentElement.dataset.popupOpen !== void 0;
+      const inPopup = popup();
+      const page = window.location.pathname;
+      const from = entry();
+      let away = false;
+      let over = false;
+      const gone = () => {
+        if (entry() !== from)
+          away = true;
+        if (away && !over)
+          over = overPage();
+        return away && !over;
+      };
+      const holding = () => {
+        if (gone())
+          return false;
+        const now = page === window.location.pathname ? lies() : null;
+        return !!now && !pinned(now.el, scrollerOf(now.el));
+      };
+      let room = 0;
+      let raf = 0;
+      const end = () => {
+        cancelAnimationFrame(raf);
+        for (const e of ["wheel", "touchmove", "keydown"])
+          window.removeEventListener(e, end);
+        if (stop === end)
+          stop = holds = null;
+      };
+      for (const e of ["wheel", "touchmove", "keydown"])
+        window.addEventListener(e, end, { passive: true, once: true });
+      stop = end;
+      holds = holding;
+      const step = () => {
+        if (gone() && entry() === from)
+          return end();
+        const now = lies();
+        if (now) {
+          const s = scrollerOf(now.el);
+          const y = scrolled(now.el);
+          const clamped = y < scroll && lentTo(s) >= room && s.scrollTop >= s.scrollHeight - s.clientHeight - 1;
+          if (now.at === at && Math.abs(y - scroll) > 1 && !clamped) {
+            if (inPopup)
+              return end();
+            jumped ||= performance.now();
+            if (!popup()) {
+              if (performance.now() - jumped > 400)
+                return end();
+              raf = requestAnimationFrame(step);
+              return;
+            }
+          }
+          const moved = now.at - y - place;
+          if (Math.abs(moved) >= 1 && !(opens && moved > 0) && !pinned(now.el, s)) {
+            const was = s.scrollTop;
+            s.scrollTop += moved;
+            const short = Math.round(moved - (s.scrollTop - was));
+            if (short >= 1)
+              lendRoom(s, short);
+          }
+          at = now.at;
+          scroll = scrolled(now.el);
+          room = lentTo(s);
+        }
+        if (performance.now() < until)
+          raf = requestAnimationFrame(step);
+        else
+          end();
+      };
+      raf = requestAnimationFrame(step);
+    }
+    function letPlaceGo() {
+      stop?.();
+    }
+    const TAPPED = "a[href], summary, [aria-expanded], [role=tab], [aria-pressed], [data-keep]";
+    window.addEventListener("click", (e) => {
+      const el = e.target?.closest?.(TAPPED);
+      if (el) keepPlace2(el, { opens: el.getAttribute("aria-expanded") === "false" });
+    }, true);
+    g.brooksKeepPlace = keepPlace2;
+    g.brooksLetPlaceGo = letPlaceGo;
+    g.brooksKeepingPlace = keepingPlace;
+  })(globalThis);
 
   // public/js/moments.js
   var MOMENTS = [
