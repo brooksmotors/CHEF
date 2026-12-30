@@ -42,6 +42,9 @@ const readPage = (o) => {
   const main = document.querySelector("main") || document.body;
   const inNav = (e) => !!e.closest(o.nav) || !!e.closest("li,tr,[role=listitem],[role=row],[data-list-row]");
   const all = [...main.querySelectorAll(o.ctrl)].filter((e) => vis(e) && !e.disabled && !inNav(e) && !ok(e));
+  // Is there anything to tap? A page of rows, or a list built as a <nav>, counts; the bars around the page do not.
+  const bars = o.nav.split(",").filter((x) => !/^(nav|\[role=navigation\])$/.test(x.trim())).join(",");
+  const rows = [...main.querySelectorAll(o.ctrl)].some((e) => vis(e) && !e.disabled && !(bars && e.closest(bars)));
   const links = all.filter((e) => e.tagName === "A").map((e) => ({ href: new URL(e.href, location.href).pathname + new URL(e.href, location.href).search, label: label(e) }));
   const buttons = all.filter((e) => e.matches("button,[role=button],summary") && !e.closest("a")).map((e, i) => ({ i, label: label(e), submit: e.type === "submit" && !!e.form, sel: null }));
   all.filter((e) => e.matches("button,[role=button],summary") && !e.closest("a")).forEach((e, i) => e.setAttribute("data-poka-i", String(i)));
@@ -50,7 +53,7 @@ const readPage = (o) => {
     const pic = !!e.querySelector("img,video,canvas,picture") || /url\(/.test(getComputedStyle(e).backgroundImage) || [...e.querySelectorAll("*")].some((c) => /url\(/.test(getComputedStyle(c).backgroundImage));
     return { label: label(e), href: a ? new URL(a.href, location.href).pathname : null, pic };
   });
-  return { n: all.length, primary: all.filter((e) => e.matches(o.primary)).length, links, buttons, tiles };
+  return { n: all.length, rows, primary: all.filter((e) => e.matches(o.primary)).length, links, buttons, tiles };
 };
 
 const words = (s) => new Set((s.toLowerCase().match(/[a-zà-ÿ]{4,}/g) ?? []));
@@ -65,7 +68,7 @@ export async function walkPage(page, url, path_, o = {}) {
   const d = await page.evaluate(readPage, { ...o, ctrl: CTRL, primary: o.primary, tile: o.tile, nav: o.nav });
   if (d.n > o.max && !(o.list ?? []).includes(path_)) add("too-many", `${d.n} controls, max ${o.max}`);
   if (d.primary > 1) add("many-primary", `${d.primary} primary buttons`);
-  if (d.n === 0) add("no-action", "nothing to tap");
+  if (!d.rows) add("no-action", "nothing to tap");
   const seen = new Map();
   for (const l of d.links) { const k = l.href.replace(/\/$/, "") || "/"; if (k === "/" || k.startsWith("#")) continue; (seen.get(k) ?? seen.set(k, []).get(k)).push(l.label); }
   for (const [k, ls] of seen) if (ls.length > 1) add("duplicate", `${k} ← ${ls.map((x) => `"${x}"`).join(" + ")}`);
@@ -130,6 +133,8 @@ const SELF = {
     <textarea id=q></textarea><button onclick="q.value='Maak een maattekening'">Maattekening</button></main>`,
   good: `<main><button class="btn-primary" onclick="document.body.dataset.x=1;this.setAttribute('aria-pressed','true')">Go</button>
     <div class="tile" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"><a href="/x">Papers</a></div></main>`,
+  rows: `<main><nav><a href="/x">Papers</a></nav><ul><li><a href="/x">Papers</a></li></ul></main>`,
+  empty: `<main><p>Nothing</p></main>`,
 };
 async function selfTest() {
   const { chromium } = await loadPlaywright(); const b = await chromium.launch();
@@ -138,6 +143,8 @@ async function selfTest() {
   const bad = (await run(SELF.bad)).map((f) => f.kind), good = await run(SELF.good);
   for (const k of ["too-many", "many-primary", "duplicate", "dead-tap", "fill-only", "tile-no-picture"]) if (!bad.includes(k)) { console.error(`self-test: bad page missed ${k}`); fail++; }
   if (good.length) { console.error("self-test: good page flagged", good); fail++; }
+  if ((await run(SELF.rows)).length) { console.error("self-test: a page of rows flagged"); fail++; }
+  if (!(await run(SELF.empty)).some((f) => f.kind === "no-action")) { console.error("self-test: empty page missed no-action"); fail++; }
   await b.close(); if (fail) process.exit(1); console.log("poka-yoke-walk self-test: ok");
 }
 
