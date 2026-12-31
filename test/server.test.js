@@ -149,6 +149,7 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   const u2 = auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } });
   assert.equal(u2.household, user.household); assert.equal(auth.isOwner(u2), false);
   await auth.decide("imme@example.com", "rejected");
+  assert.equal(auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } }), null); // a refusal works at once, also for who was already in
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });
 
@@ -211,5 +212,35 @@ test("without a GitHub token feedback says so, and /admin shows why", async () =
   assert.equal(r.status, 503); assert.match((await r.json()).error, /nog niet aan/); // plain words for the person, the reason is in /admin
   const ov = await (await s.call(cookie, "/api/admin", { op: "feedback" })).json();
   assert.equal(ov.github.ok, false); assert.match(ov.github.why, /GITHUB_FEEDBACK_TOKEN/);
+  s.close();
+});
+
+const signed = (secret, who) => { const body = Buffer.from(JSON.stringify({ ...who, exp: Date.now() + 1e6 })).toString("base64url"); return `chef_session=${body}.${crypto.createHmac("sha256", secret).update(body).digest("base64url")}`; };
+
+test("a session cannot be made up with something that can be guessed", () => {
+  const dd = fs.mkdtempSync(path.join(os.tmpdir(), "chef-se-")), who = { id: "u-x", name: "X", email: "brooks@example.com", identity: "google:1" };
+  const google = crypto.createHash("sha256").update("chef:cid:").digest("hex");
+  const cases = [
+    [{ NODE_ENV: "production" }, "dev-secret"],
+    [{ CHEF_CODE: "1234" }, "1234"],
+    [{ CHEF_CODE: "1234", ANTHROPIC_API_KEY: "k" }, "1234"],
+    [{ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "brooks@example.com" }, google],
+  ];
+  for (const [env, secret] of cases) assert.equal(makeAuth({ ...env, DATA_DIR: dd }).userFromRequest({ headers: { cookie: signed(secret, who) } }), null, JSON.stringify(env));
+  assert.equal(makeAuth({ CHEF_CODE: "1234", CHEF_SECRET: "s", DATA_DIR: dd }).userFromRequest({ headers: { cookie: signed("s", who) } }).id, "u-x"); // the right one still works
+});
+
+test("the brake on signing in counts the real caller, not a made-up address", async () => {
+  const auth = makeAuth({ CHEF_CODE: "1234", DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "chef-br-")) });
+  const go = (i) => auth.login({ headers: { "x-real-ip": "1.1.1.1", "x-forwarded-for": `9.9.9.${i}` }, socket: {} }, { name: "X", code: "fout" });
+  for (let i = 0; i < 10; i++) await assert.rejects(go(i), { status: 401 });
+  await assert.rejects(go(11), { status: 429 });
+});
+
+test("other sites cannot show Chef inside their page, and an answer has a fixed maximum length", async () => {
+  const s = await boot();
+  for (const p of ["/", "/admin"]) { const r = await fetch(s.base + p); assert.equal(r.headers.get("x-frame-options"), "SAMEORIGIN"); assert.match(r.headers.get("content-security-policy"), /frame-ancestors 'self'/); }
+  await s.call(await s.login("Brooks"), "/api/ai", { maxTokens: 64000, turns: [{ role: "user", content: "hoi" }] });
+  assert.equal(s.ant.seen.at(-1).body.max_tokens, 4000);
   s.close();
 });

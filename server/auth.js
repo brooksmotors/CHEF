@@ -54,8 +54,11 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     else { try { fs.mkdirSync(path.dirname(apFile), { recursive: true }); fs.writeFileSync(apFile, JSON.stringify(o)); } catch { /* memory only */ } }
   };
   const isMember = (email) => allowed.includes(email) || owners.includes(email) || readAp()[email]?.status === "approved";
+  /** May this address in right now? Asked again on every request, so a refusal works at once and not after the session ends. */
+  const mayIn = (email) => isMember(email) || (openSignup && readAp()[email]?.status !== "rejected");
   const code = env.CHEF_CODE || "";
-  const secret = env.CHEF_SECRET || env.CHEF_CODE || (clientIds.length ? crypto.createHash("sha256").update(`chef:${clientIds[0]}:${env.ANTHROPIC_API_KEY || ""}`).digest("hex") : "dev-secret");
+  // Signs the session. Never something a person could guess: without CHEF_SECRET or a key to derive it from it is random, and a restart signs everyone out.
+  const secret = env.CHEF_SECRET || (env.ANTHROPIC_API_KEY ? crypto.createHash("sha256").update(`chef:${clientIds[0] || code}:${env.ANTHROPIC_API_KEY}`).digest("hex") : crypto.randomBytes(32).toString("hex"));
   const shared = slug(env.CHEF_SHARED_HOUSEHOLD || "");
   const prod = env.NODE_ENV === "production" || !!env.RAILWAY_ENVIRONMENT;
   const mode = clientIds.length ? "google" : code ? "code" : prod ? "off" : "open";
@@ -69,8 +72,11 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
   const cookies = (req) => Object.fromEntries(String(req.headers.cookie || "").split(/;\s*/).filter(Boolean).map((c) => { const i = c.indexOf("="); return [c.slice(0, i), decodeURIComponent(c.slice(i + 1))]; }));
   const attempts = new Map();
   const throttle = (req) => {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
-    const now = Date.now(), recent = (attempts.get(ip) || []).filter((t) => now - t < 60_000);
+    // Railway puts the caller in X-Real-IP; the first X-Forwarded-For can be written by the caller.
+    const ip = String(req.headers["x-real-ip"] || req.socket.remoteAddress || "").trim();
+    const now = Date.now();
+    if (attempts.size > 5000) for (const [k, v] of attempts) if (now - v.at(-1) >= 60_000) attempts.delete(k);
+    const recent = (attempts.get(ip) || []).filter((t) => now - t < 60_000);
     if (recent.length >= 10) throw bad("Te vaak geprobeerd. Wacht even.", 429);
     attempts.set(ip, [...recent, now]);
   };
@@ -90,12 +96,14 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
   return {
     mode, clientId: clientIds[0] || null,
     userFromRequest(req) {
+      if (mode === "off") return null;
       if (mode === "open") return { id: "gast", name: "Gast", email: "", identity: "dev:gast", household: shared || "h-gast" };
       const raw = cookies(req)[COOKIE]; if (!raw) return null;
       const [body, mac] = raw.split(".");
       if (!body || !mac || !same(mac, sign(secret, body))) return null;
       try {
         const s = JSON.parse(Buffer.from(body, "base64url").toString());
+        if (mode === "google" && !mayIn(s.email || "")) return null;
         return s.exp > Date.now() ? { id: s.id, name: s.name, email: s.email || "", identity: s.identity, household: household(s.identity, s.email || "") } : null;
       } catch { return null; }
     },
@@ -106,7 +114,7 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
         const c = await verifyGoogleToken(body?.credential, { clientIds, keys });
         const email = String(c.email || "").toLowerCase();
         const name = String(c.given_name || c.name || email.split("@")[0]).slice(0, 40);
-        if (!openSignup && !isMember(email)) {
+        if (!mayIn(email)) {
           const ap = readAp();
           if (ap[email]?.status === "rejected") throw bad("Dit account heeft geen toegang tot Chef.", 403);
           if (!ap[email]) { ap[email] = { status: "pending", name, at: new Date().toISOString() }; await writeAp(ap); }

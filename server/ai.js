@@ -8,6 +8,7 @@ export class AiError extends Error { constructor(msg, status = 502) { super(msg)
 export function makeAi(env = process.env, dir = "data") {
   const base = (env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
   const model = env.CHEF_MODEL || "claude-sonnet-5-5";
+  const MAX_TOKENS = 4000; // the length of an answer is ours to set, never the caller's
   const limit = Number(env.CHEF_DAILY_LIMIT || 80);
   const usageFile = path.join(dir, "_usage.json");
   let usage = {};
@@ -43,11 +44,11 @@ export function makeAi(env = process.env, dir = "data") {
     return msgs;
   };
 
-  const request = async (messages, stream, maxTokens) => {
+  const request = async (messages, stream) => {
     if (!env.ANTHROPIC_API_KEY) throw new AiError("De chef is nog niet aangezet op deze server.", 503);
     let res;
     try {
-      res = await fetch(`${base}/v1/messages`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model, max_tokens: maxTokens, messages, stream }) });
+      res = await fetch(`${base}/v1/messages`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" }, body: JSON.stringify({ model, max_tokens: MAX_TOKENS, messages, stream }) });
     } catch { throw new AiError("De chef is even niet bereikbaar. Probeer het zo nog eens.", 503); }
     if (!res.ok) { await res.text().catch(() => ""); throw new AiError(res.status === 429 ? "De chef is even druk. Probeer het zo nog eens." : "De chef kon niet antwoorden. Probeer het nog eens.", res.status === 429 ? 429 : 502); }
     return res;
@@ -57,16 +58,16 @@ export function makeAi(env = process.env, dir = "data") {
     async useStore(store) { sys = store; usage = (await store.get("_sys", "usage", "all")) || usage; },
     enabled: !!env.ANTHROPIC_API_KEY,
     /** The whole answer at once. */
-    async text(userId, { turns, images, maxTokens = 4000, who }) {
+    async text(userId, { turns, images, who }) {
       const messages = toMessages(turns, images); count(userId, images?.length ? "foto" : "tekst", who);
-      const data = await (await request(messages, false, maxTokens)).json();
+      const data = await (await request(messages, false)).json();
       addTokens(userId, data.usage?.input_tokens, data.usage?.output_tokens);
       return (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("");
     },
     /** Calls onText(delta) while the answer is being written. */
-    async stream(userId, { turns, images, maxTokens = 4000, who }, onText) {
+    async stream(userId, { turns, images, who }, onText) {
       const messages = toMessages(turns, images); count(userId, images?.length ? "foto" : "chat", who);
-      const res = await request(messages, true, maxTokens);
+      const res = await request(messages, true);
       let tin = 0, tout = 0;
       const dec = new TextDecoder(); let buf = "";
       for await (const chunk of res.body) {

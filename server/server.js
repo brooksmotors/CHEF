@@ -65,6 +65,8 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
     res.setHeader("cross-origin-opener-policy", "same-origin-allow-popups");
+    res.setHeader("x-frame-options", "SAMEORIGIN");
+    res.setHeader("content-security-policy", "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
 
     if (url.pathname === "/admin.css") { res.writeHead(200, { "content-type": TYPES[".css"], "cache-control": "no-cache" }); return res.end(/<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(WEB, "index.html"), "utf8"))?.[1] || ""); }
     if (url.pathname === "/admin") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(ADMIN); }
