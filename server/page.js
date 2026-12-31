@@ -57,7 +57,7 @@ function publicFetch(u, { signal, headers }) {
   return new Promise((ok, no) => {
     const req = (u.protocol === "https:" ? https : http).get(u, { signal, headers: { ...headers, "accept-encoding": "gzip, br" }, lookup: publicLookup }, (res) => {
       const how = String(res.headers["content-encoding"] || "").toLowerCase();
-      const un = how === "gzip" || how === "x-gzip" ? zlib.createGunzip() : how === "br" ? zlib.createBrotliDecompress() : how === "deflate" ? zlib.createInflate() : null;
+      const un = how === "gzip" || how === "x-gzip" ? zlib.createGunzip({ finishFlush: zlib.constants.Z_SYNC_FLUSH }) : how === "br" ? zlib.createBrotliDecompress({ finishFlush: zlib.constants.BROTLI_OPERATION_FLUSH }) : how === "deflate" ? zlib.createInflate() : null;
       const body = un ? pipeline(res, un, () => {}) : res;
       ok({ status: res.statusCode, ok: res.statusCode >= 200 && res.statusCode < 300, headers: { get: (n) => res.headers[n] ?? null }, body });
     });
@@ -127,7 +127,7 @@ export async function readPage(rawUrl, { fetchImpl = publicFetch, check = checkH
     try {
       res = await fetchImpl(u, { redirect: "manual", signal: ctl, headers: { "user-agent": "Mozilla/5.0 (compatible; ChefBot/1.0)", accept: "text/html,application/xhtml+xml", "accept-language": "nl,en;q=0.8" } });
     } catch { throw new PageError("Deze website reageert niet.", 502); }
-    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { res.body?.destroy?.(); u = new URL(res.headers.get("location"), u); res = null; continue; }
+    if (res.status >= 300 && res.status < 400 && res.headers.get("location")) { res.body?.destroy?.(); try { u = new URL(res.headers.get("location"), u); } catch { throw new PageError("Deze link verwijst naar niets.", 502); } res = null; continue; }
     break;
   }
   if (!res) throw new PageError("Deze link verwijst te vaak door.");
@@ -135,7 +135,9 @@ export async function readPage(rawUrl, { fetchImpl = publicFetch, check = checkH
   const type = res.headers.get("content-type") || "";
   if (!/text\/html|text\/plain|application\/xhtml/.test(type)) throw new PageError("Dit is geen webpagina met een recept.");
   let size = 0; const chunks = [];
-  for await (const c of res.body) { size += c.length; if (size > MAX_BYTES) break; chunks.push(c); }
+  try {
+    for await (const c of res.body) { size += c.length; if (size > MAX_BYTES) break; chunks.push(c); }
+  } catch { throw new PageError("Deze website reageert niet.", 502); }
   const html = Buffer.concat(chunks).toString("utf8");
   const ld = findJsonLdRecipe(html);
   let head = null;

@@ -148,7 +148,10 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   const r = await auth.login(req, { credential: mint(imme) });
   const u2 = auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } });
   assert.equal(u2.household, user.household); assert.equal(auth.isOwner(u2), false);
+  // sharing a book is not owning it: neither may take it away from the other by leaving
+  assert.equal(auth.aloneInBook(u2), false); assert.equal(auth.aloneInBook(user), false);
   await auth.decide("imme@example.com", "rejected");
+  assert.equal(auth.aloneInBook(user), true);
   assert.equal(auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } }), null); // a refusal works at once, also for who was already in
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });
@@ -243,4 +246,30 @@ test("other sites cannot show Chef inside their page, and an answer has a fixed 
   await s.call(await s.login("Brooks"), "/api/ai", { maxTokens: 64000, turns: [{ role: "user", content: "hoi" }] });
   assert.equal(s.ant.seen.at(-1).body.max_tokens, 4000);
   s.close();
+});
+
+test("someone who shares a book and deletes the account leaves the book alone", async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const mint = (sub) => { const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: "k1" })).toString("base64url"), p = Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: "cid", exp: Date.now() / 1000 + 600, sub, email: `${sub}@example.com`, email_verified: true })).toString("base64url"); return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(`${h}.${p}`), privateKey).toString("base64url")}`; };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chef-del-"));
+  const auth = makeAuth({ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "own@example.com", DATA_DIR: dir }, { fetchKeys: async () => [jwk] });
+  const srv = createApp({}, { auth, dataDir: dir }), base = `http://127.0.0.1:${await listen(srv)}`;
+  const enter = async (sub) => (await fetch(`${base}/auth/google`, { method: "POST", body: JSON.stringify({ credential: mint(sub) }) })).headers.get("set-cookie")?.split(";")[0];
+  const call = (cookie, p, b) => fetch(base + p, { method: "POST", headers: { cookie }, body: JSON.stringify(b) });
+  const own = await enter("own"); await enter("mate");
+  await call(own, "/api/admin", { op: "decide", email: "mate@example.com", status: "approved", share: true });
+  const mate = await enter("mate");
+  await call(own, "/api/db", { op: "set", coll: "recipes", id: "r1", data: { title: "Soep" } });
+  const count = async () => (await (await call(own, "/api/db", { op: "list", coll: "recipes" })).json()).docs.length;
+  assert.equal((await (await call(mate, "/api/db", { op: "list", coll: "recipes" })).json()).docs.length, 1); // they do share it
+  assert.equal((await call(mate, "/api/account/delete", {})).status, 200); assert.equal(await count(), 1);
+  srv.close();
+});
+
+test("one question to the chef has a size, and links per hour have a number", async () => {
+  const s = await boot(), a = await s.login("Brooks");
+  assert.equal((await s.call(a, "/api/ai", { turns: [{ role: "user", content: "a".repeat(800_001) }] })).status, 413);
+  assert.equal((await s.call(a, "/api/ai", { turns: [{ role: "user", content: "a" }], images: Array(7).fill("x") })).status, 413);
+  let last; for (let i = 0; i < 61; i++) last = await s.call(a, "/api/page", { url: "http://127.0.0.1/" });
+  assert.equal(last.status, 429); s.close();
 });

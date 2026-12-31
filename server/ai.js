@@ -9,6 +9,7 @@ export function makeAi(env = process.env, dir = "data") {
   const base = (env.ANTHROPIC_BASE_URL || "https://api.anthropic.com").replace(/\/$/, "");
   const model = env.CHEF_MODEL || "claude-sonnet-5-5";
   const MAX_TOKENS = 4000; // the length of an answer is ours to set, never the caller's
+  const MAX_ASK = 800_000, MAX_IMAGES = 6; // room for the whole recipe book in one question, not for more
   const limit = Number(env.CHEF_DAILY_LIMIT || 80);
   const usageFile = path.join(dir, "_usage.json");
   let usage = {};
@@ -38,6 +39,7 @@ export function makeAi(env = process.env, dir = "data") {
 
   const toMessages = (turns, images = []) => {
     const msgs = turns.filter((t) => t && (t.role === "user" || t.role === "assistant") && String(t.content || "").trim()).map((t) => ({ role: t.role, content: String(t.content) }));
+    if (msgs.reduce((n, m) => n + m.content.length, 0) > MAX_ASK || images.length > MAX_IMAGES) throw new AiError("Dit is te veel in één keer voor de chef.", 413);
     if (!msgs.length || msgs.at(-1).role !== "user") throw new AiError("Geen vraag ontvangen.", 400);
     const blocks = images.map((url) => { const m = /^data:(image\/(?:jpeg|png|webp|gif));base64,(.+)$/s.exec(String(url)); return m && { type: "image", source: { type: "base64", media_type: m[1], data: m[2] } }; }).filter(Boolean);
     if (blocks.length) msgs[msgs.length - 1] = { role: "user", content: [...blocks, { type: "text", text: msgs.at(-1).content }] };
