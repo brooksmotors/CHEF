@@ -17,7 +17,11 @@ Closed unless opened. Refuse before anything is made or fetched. One place and o
 | Leaving takes your own book along only when nobody else is in it | `auth.bookToDrop` | "someone who shares a book" |
 | What a housemate stored becomes text or a picture, never code | `public/js/backend.js` `toRecipe`, `pictureOf` | `steps.test.js` "what somebody else put" |
 | Other sites cannot frame Chef; no plugins, no other base address | headers in `handle` | "other sites cannot show Chef" |
+<<<<<<< HEAD
 | Picture and name with feedback stay in Chef, unless `FEEDBACK_PHOTOS_TO_GITHUB=1` and the repo is private | `server/feedback.js` | "a public repo never gets the picture" |
+=======
+| Picture and name with feedback never go to a public repo | `server/feedback.js` | "a public repo never gets the picture" |
+>>>>>>> origin/main
 
 On screen: every value goes through `esc()` (also in attributes) or is a number made by `cleanRecipe`.
 New address: add it here and decide who may, in the same PR.
