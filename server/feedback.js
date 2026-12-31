@@ -1,5 +1,5 @@
-// Feedback uit de app wordt een GitHub-issue (label `feedback`). De foto van het scherm gaat alleen naar een PRIVE-repo (branch `feedback-shots`);
-// is de repo openbaar, dan blijven foto en naam binnen Chef (te zien in /admin), want op het scherm staan recepten en namen van mensen.
+// Feedback uit de app wordt een GitHub-issue (label `feedback`). De foto van het scherm gaat alleen met FEEDBACK_PHOTOS_TO_GITHUB=1 en naar een PRIVE-repo (branch `feedback-shots`);
+// anders blijven foto en naam binnen Chef (te zien in /admin), want op het scherm staan recepten en namen van mensen.
 // Geen database en geen betaalde dienst: alleen een GitHub-token in Railway (GITHUB_FEEDBACK_TOKEN, fine-grained: Issues + Contents lezen/schrijven).
 // Fouten hier mogen de app nooit stuk maken, en de status ("Werkt" of de fout) staat zichtbaar in /admin.
 import { StoreError } from "./store.js";
@@ -73,7 +73,8 @@ export function makeFeedback(env, store) {
     const since = Date.now() - 86400000;
     if (mine.filter((d) => d.data.at > since).length >= PER_DAY) throw new StoreError("Je hebt vandaag al veel feedback gestuurd. Morgen kan het weer.", 429);
     const id = Date.now().toString(36);
-    const hidden = (await gh("GET", "").catch(() => ({ json: {} }))).json.private === true; // onbekend telt als openbaar
+    // Foto en naam gaan alleen naar GitHub als dat bewust is aangezet EN de repo privé is; dat een repo privé wordt, zet het niet vanzelf aan.
+    const hidden = env.FEEDBACK_PHOTOS_TO_GITHUB === "1" && (await gh("GET", "").catch(() => ({ json: {} }))).json.private === true; // onbekend telt als openbaar
     const file = shot && hidden ? await uploadShot(id, shot).catch(() => null) : null;
     const page = String(b.page || "").slice(0, 300), section = String(b.section || "").slice(0, 60);
     const text = [body || "(alleen omcirkeld)", "", "---", `Feedback ${id}${hidden ? ` · van ${user.name || "onbekend"}` : ""}`, page && `Pagina: \`${page}\``, section && `Onderdeel: ${section}`,

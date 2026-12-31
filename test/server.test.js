@@ -177,7 +177,7 @@ async function fakeGithub({ push = true, hidden = true } = {}) {
 
 test("feedback becomes a GitHub issue, status follows it, admin sees the check and can queue a build", async () => {
   const gh = await fakeGithub();
-  const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const s = await boot({ FEEDBACK_PHOTOS_TO_GITHUB: "1", GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
   const cookie = await s.login("Brooks");
   const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
   const r = await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot });
@@ -197,6 +197,19 @@ test("feedback becomes a GitHub issue, status follows it, admin sees the check a
 
 test("a public repo never gets the picture or the name, the owner sees the picture in /admin", async () => {
   const gh = await fakeGithub({ hidden: false });
+  const s = await boot({ FEEDBACK_PHOTOS_TO_GITHUB: "1", GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const cookie = await s.login("Brooks");
+  const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
+  assert.equal((await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot })).status, 200);
+  assert.ok(!gh.seen.some((x) => x.u.includes("/contents/")));
+  assert.ok(!JSON.stringify(gh.seen.find((x) => x.m === "POST" && x.u.endsWith("/issues")).b).includes("Brooks"));
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "feedback" })).json()).items[0].shot, true);
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "shot", number: 1 })).json()).shot, shot);
+  s.close(); gh.close();
+});
+
+test("a private repo alone is not enough: picture and name stay in Chef until that is switched on", async () => {
+  const gh = await fakeGithub({ hidden: true });
   const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
   const cookie = await s.login("Brooks");
   const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
