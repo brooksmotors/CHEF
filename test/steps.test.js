@@ -101,3 +101,12 @@ test("what is still to get, also when the recipe counts in another measure", asy
   const { stillToGet } = await import("../public/js/backend.js");
   assert.deepEqual([["0,75 kg", "250 g"], ["1 l", "500 ml"], ["400 g", "0,4 kg"], ["600 g", "500 g"], ["2 blik", "400 g"], ["zout", ""], ["3", "3"]].map(([a, b]) => stillToGet(a, b)), ["500 g", "500 ml", "", "100 g", "2 blik", "", ""]);
 });
+
+test("what somebody else put in the shared book cannot become code in the page", async () => {
+  const { toRecipe, pictureOf } = await import("../public/js/backend.js");
+  const evil = '"><img src=x onerror=alert(1)>';
+  const r = toRecipe("r1", { title: "Soep", id: evil, thumb: `x${evil}`, created_at: { a: 1 }, log: [{ id: evil, rating: evil, note: "lekker", photo: evil }, null, { id: "ab1", rating: 4 }] });
+  assert.equal(r.id, "r1"); assert.equal(r.thumb_url, null); assert.equal(r.photo_url, null);
+  assert.ok(!/[<>"]/.test(r.log[0].id)); assert.equal(r.log[0].rating, null); assert.equal(r.log[0].photo, true); assert.equal(r.rating, 4); assert.equal(r.log.length, 2);
+  assert.equal(pictureOf("data:image/jpeg;base64,AAAA"), "data:image/jpeg;base64,AAAA"); assert.equal(pictureOf("data:image/svg+xml;base64,AAAA"), null);
+});

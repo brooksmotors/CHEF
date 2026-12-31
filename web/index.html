@@ -3306,7 +3306,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
         return s.exists ? s.data() : null;
       },
       watch: (coll, cb, onError) => db.collection(coll).onSnapshot(
-        (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })), !snap.metadata.fromCache),
+        (snap) => cb(snap.docs.map((d) => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache),
         onError
       )
     };
@@ -3320,7 +3320,7 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
       all = {};
     }
     const watchers = /* @__PURE__ */ new Map();
-    const rows2 = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ id, ...d }));
+    const rows2 = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ ...d, id }));
     const changed = (coll) => {
       try {
         localStorage.setItem(KEY2, JSON.stringify(all));
@@ -3361,7 +3361,6 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     }
   }
   function cleanRecipe(input = {}) {
-    const str = (v, max = 5e3) => String(v ?? "").trim().slice(0, max);
     const int = (v, d) => {
       const n = parseInt(v, 10);
       return Number.isFinite(n) && n >= 0 ? Math.min(n, 1e4) : d;
@@ -3390,24 +3389,24 @@ body:has(.sheet-shade) > .mark-tab { display: none; }
     };
   }
   function toRecipe(id, d) {
-    const log = Array.isArray(d.log) ? d.log : [];
+    const log = (Array.isArray(d.log) ? d.log : []).filter((l) => l && typeof l === "object").map(logOf), thumb = pictureOf(d.thumb);
     const rated = log.filter((l) => l.rating);
     return {
       ...cleanRecipe(d),
       id,
       favorite: !!d.favorite,
-      thumb: d.thumb || null,
-      created_by: d.created_by || "",
-      created_at: d.created_at || "",
-      updated_at: d.updated_at || "",
+      thumb,
+      created_by: str(d.created_by, 80),
+      created_at: str(d.created_at, 40),
+      updated_at: str(d.updated_at, 40),
       prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null,
       log,
       list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off, since: String(d.list.since || "") } : null,
       cooked_count: log.length,
       last_cooked: log[0]?.cooked_at || null,
       rating: rated.length ? Math.round(rated.reduce((s, l) => s + l.rating, 0) / rated.length * 2) / 2 : null,
-      thumb_url: d.thumb || null,
-      photo_url: d.thumb ? photos.get(id) || d.thumb : null
+      thumb_url: thumb,
+      photo_url: thumb ? photos.get(id) || thumb : null
     };
   }
   async function saveRecipe(id, doc) {
@@ -3915,7 +3914,7 @@ ${fullRecipe(r)}`,
       const id = x[1];
       if (!photos.has(id)) {
         const d = await store.get("photos", id).catch(() => null);
-        if (d?.data) photos.set(id, d.data);
+        if (pictureOf(d?.data)) photos.set(id, d.data);
       }
       const r = recipes.get(id);
       if (r && photos.has(id)) r.photo_url = photos.get(id);
@@ -3925,7 +3924,7 @@ ${fullRecipe(r)}`,
       const key = `log:${x[1]}`;
       if (!photos.has(key)) {
         const d = await store.get("logphotos", x[1]).catch(() => null);
-        if (d?.data) photos.set(key, d.data);
+        if (pictureOf(d?.data)) photos.set(key, d.data);
       }
       return { url: photos.get(key) || null };
     }
@@ -4199,7 +4198,7 @@ ${fullRecipe(r)}`,
     }).catch(() => {
     });
   }
-  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, RECIPE_FIELDS, VERSION, versionOf, docOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, onList, takeOff, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, comparable, SMALL, small, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
+  var ApiError, fail2, claude, use, sqlNow, rid2, store, sample, user, desktop, dictationNs, uid, chatColl, me, recipes, shopping, photos, chat, sigRecipes, sigShopping, listeners, onChange, emit, status, writeError, write, resignRecipes, resignShop, unitOf, str, RECIPE_FIELDS, VERSION, versionOf, docOf, pictureOf, logOf, listRecipes, needRecipe, parseAmount, shoppingList, SHOP_FIELDS, onList, takeOff, shopDoc, shopSig, TICKS, ticks, tickTimer, saveTicks, lost, listItems, comparable, SMALL, small, behind, RULES, RECIPE_SHAPE, MARK, aiError, visibleReply, fullRecipe, saveChat, cooked, sameVersion, installState, chefNotes, requestInstall, dictation2;
   var init_backend = __esm({
     "public/js/backend.js"() {
       init_logo();
@@ -4265,10 +4264,20 @@ ${fullRecipe(r)}`,
         const m = !unit && amount && name.match(/^(g|gr|gram|kg|ml|cl|dl|l|liter|el|tl)\s+(\S.*)$/i);
         return m ? { unit: m[1].toLowerCase(), name: m[2] } : { unit, name };
       };
+      str = (v, max = 5e3) => String(v ?? "").trim().slice(0, max);
       RECIPE_FIELDS = ["title", "kind", "category", "origin", "story", "servings", "minutes", "ingredients", "steps", "tags", "source_url", "favorite", "thumb", "created_by", "created_at", "updated_at", "log", "list", "prev"];
       VERSION = ["title", "kind", "category", "origin", "servings", "minutes", "story", "ingredients", "steps", "tags"];
       versionOf = (r) => Object.fromEntries(VERSION.map((k) => [k, r[k]]));
       docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
+      pictureOf = (v) => typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
+      logOf = (l) => ({
+        id: String(l.id ?? "").replace(/[^A-Za-z0-9_.:-]/g, "").slice(0, 80),
+        user_name: str(l.user_name, 80),
+        rating: Number.isInteger(l.rating) && l.rating >= 1 && l.rating <= 5 ? l.rating : null,
+        note: str(l.note, 1e3),
+        cooked_at: str(l.cooked_at, 40),
+        photo: !!l.photo
+      });
       listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
       needRecipe = (id) => {
         const r = recipes.get(String(id));
@@ -5809,7 +5818,7 @@ Verhaal: ${r.story}` : "");
     }
     shown = r;
     const m = mem(r);
-    const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
+    const hero = r.photo_url ? `<img src="${esc(r.photo_url)}" alt="${esc(r.title)}">` : placeholder(r, "big");
     let source = "";
     try {
       if (r.source_url) source = new URL(r.source_url).hostname.replace(/^www\./, "");
@@ -5876,8 +5885,8 @@ Verhaal: ${r.story}` : "");
     };
     const drawLog = () => {
       const log = r.log || [];
-      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${l.id}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</button>
-          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : "";
+      $("#log").innerHTML = log.length ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${esc(l.id)}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${esc(l.id)}" alt="Foto van deze keer" hidden>` : ""}</button>
+          <button class="round-btn round-plain" data-dellog="${esc(l.id)}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>` : "";
       $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => {
         if (url) {
           img.src = url;
@@ -6504,9 +6513,9 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
 
   // public/js/views/list.js
   function cardHtml(r, { badge = false } = {}) {
-    const img = r.thumb_url ? `<img src="${r.thumb_url}" alt="" loading="lazy" decoding="async">` : placeholder(r);
+    const img = r.thumb_url ? `<img src="${esc(r.thumb_url)}" alt="" loading="lazy" decoding="async">` : placeholder(r);
     const m = momentOf(r);
-    return `<a class="dish" href="#recept" data-go="#/recept/${r.id}"><div class="dish-photo">${img}${badge ? `<span class="dish-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="dish-fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
+    return `<a class="dish" href="#recept" data-go="#/recept/${esc(r.id)}"><div class="dish-photo">${img}${badge ? `<span class="dish-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="dish-fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
     <div class="dish-name">${esc(r.title)}</div>
     <div class="dish-line">${r.rating ? `<span class="dish-rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
   }
@@ -6531,7 +6540,7 @@ ${r.steps.map((s, i) => `${i + 1}. ${s}`).join("\n")}`;
   function readyRows() {
     const all = state.recipes, rows2 = [], open2 = state.shopping.filter((s) => !s.checked);
     if (!all.length) return rows2;
-    const pic = (r) => r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r);
+    const pic = (r) => r.thumb_url ? `<img src="${esc(r.thumb_url)}" alt="">` : placeholder(r);
     const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open2.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find((r) => r && !r.list?.off);
     for (const { hash, step } of onTheStove().slice(0, 2)) {
       const pot = all.find((r) => `#/recept/${r.id}` === hash);

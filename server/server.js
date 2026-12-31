@@ -15,6 +15,7 @@ import { makeFeedback } from "./feedback.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.join(here, "..", "web");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json", ".json": "application/json" };
+const PAGES_HOUR = 60;
 const COLLECTIONS = new Set(["recipes", "photos", "logphotos", "shopping", "settings"]);
 
 const json = (res, status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }); res.end(JSON.stringify(body)); };
@@ -51,6 +52,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
   store ||= openStore(dataDir);
   ai ||= makeAi(env, dataDir);
   const feedback = makeFeedback(env, store);
+  const opened = new Map(); // links opened per person, the last hour
 
   /** Which file a collection lives in: the household's, or the person's own for the chat. */
   const place = (user, coll) => {
@@ -65,6 +67,8 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
     res.setHeader("x-content-type-options", "nosniff");
     res.setHeader("referrer-policy", "strict-origin-when-cross-origin");
     res.setHeader("cross-origin-opener-policy", "same-origin-allow-popups");
+    res.setHeader("x-frame-options", "SAMEORIGIN");
+    res.setHeader("content-security-policy", "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
 
     if (url.pathname === "/admin.css") { res.writeHead(200, { "content-type": TYPES[".css"], "cache-control": "no-cache" }); return res.end(/<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(WEB, "index.html"), "utf8"))?.[1] || ""); }
     if (url.pathname === "/admin") { res.writeHead(200, { "content-type": "text/html; charset=utf-8" }); return res.end(ADMIN); }
@@ -81,7 +85,9 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         if (url.pathname === "/api/logout" && req.method === "POST") return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         if (!user) return json(res, 401, { error: "Log eerst in." });
         if (url.pathname === "/api/page" && req.method === "POST") {
-          const b = await readJson(req, 5_000);
+          const b = await readJson(req, 5_000), now = Date.now(), recent = (opened.get(user.id) || []).filter((t) => now - t < 3600_000);
+          if (recent.length >= PAGES_HOUR) return json(res, 429, { error: "Je hebt net veel links geopend. Probeer het over een uur nog eens." });
+          opened.set(user.id, [...recent, now]);
           return json(res, 200, await readPage(String(b.url || "")));
         }
         if (url.pathname === "/api/feedback" && req.method === "POST") return json(res, 200, await feedback.create(user, await readJson(req, 2_200_000)));
@@ -128,7 +134,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         if (url.pathname === "/api/account/delete" && req.method === "POST") {
           await feedback.forget(user.id);
           await store.dropSpace(user.id);
-          if (user.household.startsWith("h-")) await store.dropSpace(user.household);
+          const book = auth.bookToDrop(user); if (book) await store.dropSpace(book);
           return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         }
         return json(res, 404, { error: "Niet gevonden." });

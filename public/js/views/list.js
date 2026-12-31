@@ -20,9 +20,9 @@ export const placeholder = (r, cls = "") =>
 
 /** A tile. With `badge` it says on the photo which moment of the day it is for. */
 function cardHtml(r, { badge = false } = {}) {
-  const img = r.thumb_url ? `<img src="${r.thumb_url}" alt="" loading="lazy" decoding="async">` : placeholder(r);
+  const img = r.thumb_url ? `<img src="${esc(r.thumb_url)}" alt="" loading="lazy" decoding="async">` : placeholder(r);
   const m = momentOf(r);
-  return `<a class="dish" href="#recept" data-go="#/recept/${r.id}"><div class="dish-photo">${img}${badge ? `<span class="dish-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="dish-fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
+  return `<a class="dish" href="#recept" data-go="#/recept/${esc(r.id)}"><div class="dish-photo">${img}${badge ? `<span class="dish-tag m-${m.id}">${icon(m.icon)}${m.label}</span>` : ""}${r.favorite ? `<span class="dish-fav">${icon("heart", "Favoriet", true)}</span>` : ""}</div>
     <div class="dish-name">${esc(r.title)}</div>
     <div class="dish-line">${r.rating ? `<span class="dish-rate">${icon("star", "", true)}${String(r.rating).replace(".", ",")}</span>` : ""}${esc(meta(r))}</div></a>`;
 }
@@ -58,7 +58,7 @@ function dinnerIdeas() {
 function readyRows() {
   const all = state.recipes, rows = [], open = state.shopping.filter((s) => !s.checked);
   if (!all.length) return rows;
-  const pic = (r) => (r.thumb_url ? `<img src="${r.thumb_url}" alt="">` : placeholder(r));
+  const pic = (r) => (r.thumb_url ? `<img src="${esc(r.thumb_url)}" alt="">` : placeholder(r));
   // Everything for a dish is in: that one is ready to cook.
   const inHouse = [...new Set(state.shopping.map((s) => s.recipe).filter(Boolean))].filter((id) => !open.some((s) => s.recipe === id)).map((id) => all.find((r) => r.id === id)).find((r) => r && !r.list?.off);
   for (const { hash, step } of onTheStove().slice(0, 2)) {

@@ -25,7 +25,7 @@ function cloudStore(db) {
     del: (coll, id) => serial(`${coll}/${id}`, () => db.collection(coll).doc(id).delete()),
     get: async (coll, id) => { const s = await db.collection(coll).doc(id).get(); return s.exists ? s.data() : null; },
     watch: (coll, cb, onError) => db.collection(coll).onSnapshot(
-      (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() })), !snap.metadata.fromCache), onError),
+      (snap) => cb(snap.docs.map((d) => ({ ...d.data(), id: d.id })), !snap.metadata.fromCache), onError),
   };
 }
 
@@ -34,7 +34,7 @@ function localStore() {
   let all = {};
   try { all = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { all = {}; }
   const watchers = new Map();
-  const rows = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ id, ...d }));
+  const rows = (coll) => Object.entries(all[coll] || {}).map(([id, d]) => ({ ...d, id }));
   const changed = (coll) => {
     try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* full or private: keep in memory */ }
     for (const cb of watchers.get(coll) || []) cb(rows(coll), true);
@@ -79,8 +79,8 @@ const resignRecipes = () => { sigRecipes = JSON.stringify(listRecipes().map(docO
 /** "1" + "l bouillon" is a litre of bouillon. */
 const unitOf = (unit, name, amount) => { const m = !unit && amount && name.match(/^(g|gr|gram|kg|ml|cl|dl|l|liter|el|tl)\s+(\S.*)$/i); return m ? { unit: m[1].toLowerCase(), name: m[2] } : { unit, name }; };
 // Keep only what the app understands, so nothing odd is ever stored.
+const str = (v, max = 5000) => String(v ?? "").trim().slice(0, max);
 export function cleanRecipe(input = {}) {
-  const str = (v, max = 5000) => String(v ?? "").trim().slice(0, max);
   const int = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? Math.min(n, 10000) : d; };
   const ingredients = (Array.isArray(input.ingredients) ? input.ingredients : [])
     .map((i) => ({
@@ -108,16 +108,21 @@ const VERSION = ["title", "kind", "category", "origin", "servings", "minutes", "
 const versionOf = (r) => Object.fromEntries(VERSION.map((k) => [k, r[k]]));
 const docOf = (r) => Object.fromEntries(RECIPE_FIELDS.map((k) => [k, r[k] ?? null]));
 
-function toRecipe(id, d) {
-  const log = Array.isArray(d.log) ? d.log : [];
+// The book is shared: what another person's phone put in it is text from outside. These go straight into the page, so only their own shape comes in.
+export const pictureOf = (v) => (typeof v === "string" && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null);
+const logOf = (l) => ({ id: String(l.id ?? "").replace(/[^A-Za-z0-9_.:-]/g, "").slice(0, 80), user_name: str(l.user_name, 80), rating: Number.isInteger(l.rating) && l.rating >= 1 && l.rating <= 5 ? l.rating : null,
+  note: str(l.note, 1000), cooked_at: str(l.cooked_at, 40), photo: !!l.photo });
+
+export function toRecipe(id, d) {
+  const log = (Array.isArray(d.log) ? d.log : []).filter((l) => l && typeof l === "object").map(logOf), thumb = pictureOf(d.thumb);
   const rated = log.filter((l) => l.rating);
   return {
-    ...cleanRecipe(d), id, favorite: !!d.favorite, thumb: d.thumb || null,
-    created_by: d.created_by || "", created_at: d.created_at || "", updated_at: d.updated_at || "",
+    ...cleanRecipe(d), id, favorite: !!d.favorite, thumb,
+    created_by: str(d.created_by, 80), created_at: str(d.created_at, 40), updated_at: str(d.updated_at, 40),
     prev: d.prev?.title ? versionOf(cleanRecipe(d.prev)) : null, log, list: d.list && d.list.servings ? { servings: Math.max(1, Math.min(parseInt(d.list.servings, 10) || 1, 100)), skip: Array.isArray(d.list.skip) ? d.list.skip.map((n) => String(n).slice(0, 200)) : [], at: Number(d.list.at) || 0, off: !!d.list.off, since: String(d.list.since || "") } : null,
     cooked_count: log.length, last_cooked: log[0]?.cooked_at || null,
     rating: rated.length ? Math.round((rated.reduce((s, l) => s + l.rating, 0) / rated.length) * 2) / 2 : null,
-    thumb_url: d.thumb || null, photo_url: d.thumb ? photos.get(id) || d.thumb : null,
+    thumb_url: thumb, photo_url: thumb ? photos.get(id) || thumb : null,
   };
 }
 const listRecipes = () => [...recipes.values()].sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || "") || String(b.id).localeCompare(String(a.id)));
@@ -560,13 +565,13 @@ export async function api(path, opts = {}) {
   }
   if ((x = m(/^\/api\/photo\/([^/]+)$/))) {
     const id = x[1];
-    if (!photos.has(id)) { const d = await store.get("photos", id).catch(() => null); if (d?.data) photos.set(id, d.data); }
+    if (!photos.has(id)) { const d = await store.get("photos", id).catch(() => null); if (pictureOf(d?.data)) photos.set(id, d.data); }
     const r = recipes.get(id); if (r && photos.has(id)) r.photo_url = photos.get(id);
     return { url: photos.get(id) || null };
   }
   if ((x = m(/^\/api\/logphoto\/([^/]+)$/))) {
     const key = `log:${x[1]}`;
-    if (!photos.has(key)) { const d = await store.get("logphotos", x[1]).catch(() => null); if (d?.data) photos.set(key, d.data); }
+    if (!photos.has(key)) { const d = await store.get("logphotos", x[1]).catch(() => null); if (pictureOf(d?.data)) photos.set(key, d.data); }
     return { url: photos.get(key) || null };
   }
   if ((x = m(/^\/api\/recipes\/([^/]+)\/cooked$/))) {
