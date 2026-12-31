@@ -102,17 +102,19 @@
       return v;
     }, function (e) { btn.disabled = false; label.dataset.state = "idle"; mark.textContent = ""; throw e; });
   }
-  // brooksFieldList(input, list): hangs .field-list from the input's foot (fixed, so nothing moves), as tall as the room allows; arrows move, Enter picks, Escape closes.
+  // brooksFieldList(input, list): hangs .field-list from the input's foot (fixed, so nothing moves), as tall as the room allows, above the input when under it not even three rows fit; arrows move, Enter picks, Escape closes.
   function fieldList(input, list) {
-    var at = -1;
+    var at = -1, up = false;
     function rows() { return list.querySelectorAll(".field-list-row"); }
     function place() {
-      var r = input.getBoundingClientRect(), room = window.innerHeight - r.bottom - 16;
-      list.style.left = r.left + "px"; list.style.top = r.bottom + 4 + "px"; list.style.width = r.width + "px"; list.style.maxHeight = Math.max(132, Math.min(320, room)) + "px";
+      var r = input.getBoundingClientRect(), under = window.innerHeight - r.bottom - 16, over = r.top - 16, need = Math.min(132, list.scrollHeight);
+      if (up ? over < need && under > over : under < need && over > under) up = !up;
+      list.style.left = r.left + "px"; list.style.width = r.width + "px"; list.style.maxHeight = Math.max(132, Math.min(320, up ? over : under)) + "px";
+      list.style.transformOrigin = up ? "bottom" : ""; list.style.top = (up ? r.top - 4 - list.offsetHeight : r.bottom + 4) + "px";
       list.style.visibility = r.bottom < 0 || r.top > window.innerHeight ? "hidden" : "";
     }
     function mark() { rows().forEach(function (b, i) { b.setAttribute("aria-selected", String(i === at)); if (i === at) b.scrollIntoView({ block: "nearest" }); }); }
-    function open() { list.hidden = false; at = -1; place(); input.setAttribute("aria-expanded", "true"); }
+    function open() { list.hidden = false; at = -1; up = false; place(); input.setAttribute("aria-expanded", "true"); }
     function shut() { list.hidden = true; input.setAttribute("aria-expanded", "false"); }
     input.setAttribute("role", "combobox"); input.setAttribute("aria-autocomplete", "list");
     input.addEventListener("keydown", function (e) {
@@ -122,6 +124,7 @@
       else if (e.key === "Escape") shut();
     });
     window.addEventListener("scroll", function () { if (!list.hidden) place(); }, true); window.addEventListener("resize", function () { if (!list.hidden) place(); });
+    new ResizeObserver(function () { if (!list.hidden) place(); }).observe(list); // fewer rows: it stays against the input
     return { open: open, close: shut, place: place };
   }
   g.brooksSheet = sheet; g.brooksBusy = busy; g.brooksFieldList = fieldList;
@@ -139,13 +142,14 @@
   /** Something tapped on this page is being held now. Closing is a Back, and putting the page's old scroll back then would
    *  pull against it: the row on a short work order shook for two seconds (23 Dec 2026). */
   const keepingPlace = () => holds?.() ?? false;
-  /** The list it scrolls in. One that got too short to scroll is still that list: the window took over once, and the whole Mac app slid out of view. */
-  function scrollerOf(el) {
+  /** The list it scrolls in. One that got too short to scroll is still that list: the window took over once, and the whole Mac app slid out of view.
+   *  `was`: the list it scrolled in when tapped, also when that shrank to a small card (the 3D Mini's panel, 24 Dec 2026). */
+  function scrollerOf(el, was) {
     let tall = null;
     for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
       if (!/auto|scroll/.test(getComputedStyle(p).overflowY))
         continue;
-      if (p.scrollHeight > p.clientHeight)
+      if (p.scrollHeight > p.clientHeight || p === was)
         return p;
       // Not a table that only scrolls sideways.
       if (p.clientHeight > window.innerHeight / 2)
@@ -201,6 +205,8 @@
     return false;
   }
   /** Its place in the page, without the scroll and without the page sinking away behind a sheet (a transform). */
+  // A data-keep row without a box of its own (display: contents) lies where its first piece lies.
+  const boxOf = (row) => (row.getClientRects().length > 0 ? row : row.firstElementChild);
   function layoutTop(el) {
     let y = 0;
     for (let p = el; p; p = p.offsetParent)
@@ -224,7 +230,8 @@
       return;
     const row = el.closest("[data-keep]");
     const name = row?.dataset.keep;
-    const down = row ? layoutTop(el) - layoutTop(row) : 0;
+    const box = row && boxOf(row);
+    const down = shown(box) ? layoutTop(el) - layoutTop(box) : 0;
     const { top, bottom } = el.getBoundingClientRect();
     // Out of sight is not a spot anyone tapped: holding it there fights the list going back to where it was.
     if (bottom <= 0 || top >= window.innerHeight)
@@ -233,9 +240,10 @@
     const lies = () => {
       if (shown(el))
         return { el, at: layoutTop(el) };
-      const now = name ? [...document.querySelectorAll(`[data-keep="${CSS.escape(name)}"]`)].find(shown) : undefined;
+      const now = name ? [...document.querySelectorAll(`[data-keep="${CSS.escape(name)}"]`)].map(boxOf).find(shown) : undefined;
       return now ? { el: now, at: layoutTop(now) + down } : null;
     };
+    const list = scrollerOf(el);
     let at = layoutTop(el);
     let scroll = scrolled(el);
     const place = at - scroll;
@@ -260,7 +268,7 @@
       if (gone())
         return false;
       const now = page === window.location.pathname ? lies() : null;
-      return !!now && !pinned(now.el, scrollerOf(now.el));
+      return !!now && !pinned(now.el, scrollerOf(now.el, list));
     };
     let room = 0;
     let raf = 0;
@@ -282,7 +290,7 @@
         return end();
       const now = lies();
       if (now) {
-        const s = scrollerOf(now.el);
+        const s = scrollerOf(now.el, list);
         // The page went somewhere itself (a jump to a chapter, a list put back): that was meant. A list that got too
         // short to stay where it was is not that.
         const y = scrolled(now.el);

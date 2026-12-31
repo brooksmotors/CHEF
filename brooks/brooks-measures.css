@@ -1,5 +1,5 @@
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 8f2469f95240b818f3758ed8402f3caefc36c2b9.
+   brooks-motors-app src/app/ui/tokens.css at app commit 3d1dd867c18e01c3da11ed088411aa4e6aa5099a.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
@@ -408,9 +408,13 @@
   }
 }
 
-/* A car tile's red edge (Brooks 2026-12-23, the approved piece): her advert is wrong. Its words are --late. */
+/* A car tile's red edge (Brooks 2026-12-23, the approved piece): her advert is wrong. Its words are --late.
+   Ready to collect (Brooks 2026-12-30, picture cars-compact-v3): green edge, bar and label. */
 @theme inline {
   --color-late-edge: var(--late-edge);
+  --color-ready-edge: var(--ready-edge);
+  --color-ready-soft: var(--ready-soft);
+  --color-ready-text: var(--ready-text);
   /* The two cards under a pile ("4 can wait"), and the soft edge all three wear. */
   --color-pile: var(--pile);
   --color-pile-low: var(--pile-low);
@@ -418,18 +422,27 @@
 }
 :root {
   --late-edge: #c8321f;
+  --ready-edge: #2f9e52;
+  --ready-soft: #dff3e4;
+  --ready-text: #1a6b33;
   --pile: #ececf0;
   --pile-low: #e2e2e7;
 }
 @media (prefers-color-scheme: dark) {
   :root:not(.force-light) {
     --late-edge: #ff6961;
+    --ready-edge: #30d158;
+    --ready-soft: #12301c;
+    --ready-text: #30d158;
     --pile: #323236;
     --pile-low: #28282c;
   }
 }
 :root.force-dark {
   --late-edge: #ff6961;
+  --ready-edge: #30d158;
+  --ready-soft: #12301c;
+  --ready-text: #30d158;
   --pile: #323236;
   --pile-low: #28282c;
 }

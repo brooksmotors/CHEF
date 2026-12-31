@@ -1,4 +1,4 @@
-const V = "chef-mybh3ojh";
+const V = "chef-mybl14xw";
 const SHELL = ["/", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V && k !== "chef-data").map((k) => caches.delete(k)))).then(() => self.clients.claim())); });

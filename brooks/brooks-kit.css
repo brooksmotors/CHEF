@@ -1,5 +1,5 @@
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 8f2469f95240b818f3758ed8402f3caefc36c2b9.
+   packages/design-system/src (tokens.css + components.css) at app commit 3d1dd867c18e01c3da11ed088411aa4e6aa5099a.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
    .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
@@ -469,7 +469,8 @@ input[type="radio"] {
 .search-field-wrap {
   position: relative;
   display: block;
-  width: 100%;
+  /* its own side margins count */
+  width: -webkit-fill-available;
 }
 .search-field-wrap > svg:first-of-type {
   position: absolute;
@@ -484,7 +485,7 @@ input[type="radio"] {
    (app)/vehicles/[id]/service-timeline.tsx (Bar). Same measures and colours; if the app block changes, change this file
    (bouwblokken/scripts/plain-extras.css) in the same sync. Examples: plain/brooks-kit-examples.html.
    Classes: .steps-segments .steps-line .steps-list .steps-boxes (> li.is-done|is-now, .turn-hers|.turn-ours)  .metro (> .metro-row)
-   [data-tap]  .choice-box[aria-checked]  .round-btn .phone-top .hand-bar .gside .mac-bar (page shell) */
+   [data-tap]  .choice-box[aria-checked] (role radio, or checkbox when more than one may be on: same look)  .round-btn .phone-top .hand-bar .gside .mac-bar (page shell) */
 
 /* Steps: --step-now is blue while we are busy, orange when it is her turn (.turn-hers). */
 .steps-segments, .steps-list { list-style: none; margin: 0; padding: 0; }
@@ -662,7 +663,7 @@ input[type="radio"] {
    <span class="send-stop"> in place of the arrow; tapped and waiting: aria-busy="true" aria-disabled="true" with <span class="progress-view">)  <button class="chat-chip" [data-quiet]>
    <a class="list-row [is-open]"><span class="row-avatar">A</span><span class="row-body"><span class="row-top"><b class="row-title">
    <span class="row-time [is-open|is-late]"> <span class="row-bottom"><span class="row-line"> <span class="row-badge [is-late]">.
-   Differences from the app: no voice wave, no Kees glow, no plus menu (those stay in the app). */
+   Differences from the app: no voice wave, no Kees glow, no plus menu, no action button in a list row (those stay in the app). */
 .bubble { max-width: 82%; padding: 8px 14px; border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale, 1)); font-size: 16px; line-height: 1.3; letter-spacing: -0.01em; }
 .bubble.me { align-self: flex-end; max-width: 75%; background: var(--brick); color: #fff; border-bottom-right-radius: var(--radius-lg, 8px); }
 .bubble.them { align-self: flex-start; max-width: 78%; background: var(--sunken); color: var(--ink); border-bottom-left-radius: var(--radius-lg, 8px); }
@@ -706,24 +707,24 @@ input[type="radio"] {
 
 /* List row: 72 high, round picture of 48, name + time, line + count; hairline from the text to the edge above every
    row but the first. What waits: time and count in blue, red after an hour (.is-late). Full width on a phone. */
-.list-row { position: relative; display: flex; align-items: center; gap: 12px; height: 72px; padding: 0 var(--spacing-gutter, 16px); color: var(--ink); text-decoration: none; }
-.list-row + .list-row::before { content: ""; position: absolute; top: 0; right: 0; left: 76px; border-top: 1px solid var(--sep); }
-.list-row .row-avatar { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 9999px; background: var(--sunken); background-size: cover; background-position: center; font-size: 1.0625rem; font-weight: 600; }
+.list-row { position: relative; display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 12px 0 14px; color: var(--ink); text-decoration: none; }
+.list-row + .list-row::before { content: ""; position: absolute; top: 0; right: 0; left: 72px; border-top: 1px solid var(--sep); }
+.list-row .row-avatar { display: grid; flex: none; place-items: center; width: 46px; height: 46px; border-radius: 9999px; background: var(--sunken); background-size: cover; background-position: center; font-size: 1rem; font-weight: 600; }
 .list-row .row-body { flex: 1 1 0; min-width: 0; }
 .list-row .row-top, .list-row .row-bottom { display: flex; gap: 8px; min-width: 0; }
 .list-row .row-top { align-items: baseline; }
 .list-row .row-bottom { align-items: center; margin-top: 2px; }
-.list-row .row-title, .list-row .row-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.0625rem; }
-.list-row .row-title { font-weight: 600; color: var(--ink); }
-.list-row .row-line { color: var(--stone); }
-.list-row .row-time { flex: none; font-size: 0.9375rem; color: var(--stone); }
+.list-row .row-title, .list-row .row-line { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-row .row-title { font-size: 1rem; line-height: 1.3; font-weight: 600; color: var(--ink); }
+.list-row .row-line { font-size: 0.875rem; line-height: 1.4; color: var(--stone); }
+.list-row .row-time { flex: none; font-size: 0.875rem; color: var(--stone); }
 .list-row .row-time.is-open { font-weight: 600; color: var(--brick); }
 .list-row .row-time.is-late { font-weight: 600; color: var(--danger); }
 .list-row .row-badge { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 9999px; background: var(--brick); color: #fff; font-size: 0.8125rem; font-weight: 700; }
 .list-row .row-badge.is-late { background: var(--danger-fill, var(--danger)); }
 /* a list row that is a <button> looks the same on a phone as in the Mac list (the Mac list resets it too) */
 button.list-row { box-sizing: border-box; width: 100%; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; }
-@media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 14px 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } .list-row + .list-row::before { left: 72px; } }
+@media (width >= 48rem) and (height >= 500px) { .list-row { padding: 0 12px; border-radius: var(--radius-card, 14px); } .list-row.is-open { background: color-mix(in srgb, var(--brick) 12%, transparent); } }
 
 /* ---- Role colours the package tokens do not carry (app globals.css: --system-*). Same hex as the app; dark twin in the media query. ---- */
 :root { --system-gray: #8e8e93; --system-gray-2: #aeaeb2; --system-purple: #af52de; --system-yellow: #ffcc00; --system-teal: #30b0c7; }
@@ -852,9 +853,8 @@ button.list-row { box-sizing: border-box; width: 100%; border: 0; background: no
 .set-body { padding: 4px 12px 12px; }
 .set-row > .btn, .set-row > select, .set-row > .field { flex: none; }
 
-/* Mac panes: names and lines at 15 (the app's list), the head's two lines stack. */
+/* Mac panes: smaller drawings in the round picture, the head's two lines stack. */
 @media (width >= 48rem) and (height >= 500px) {
-  .split-list .list-row .row-title, .split-list .list-row .row-line { font-size: 15px; }
   .split-list .list-row .row-avatar svg { width: 22px; height: 22px; }
 }
 .thread-head .head-text > * { display: block; }
@@ -961,8 +961,13 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
    <div class="sheet-shade"><div class="sheet" role="dialog" aria-modal="true" aria-label=".."><div class="sheet-head"><div class="sheet-grabber"></div><div class="sheet-title">..</div><button class="sheet-close">..</button></div><div class="sheet-body">..</div></div></div> */
 .sheet-shade { position: fixed; inset: 0; z-index: var(--z-sheet, 70); background: rgb(0 0 0 / 0.32); opacity: 0; transition: opacity 220ms; }
 .sheet-shade.is-in { opacity: 1; }
-.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: auto; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - max(env(safe-area-inset-top), 12px)); min-height: min(520px, calc(100% - max(env(safe-area-inset-top), 12px))); overflow: hidden; border-radius: 24px 24px 0 0; background: var(--paper); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18); outline: 0; translate: 0 100%; transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; top: auto; display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100% - max(env(safe-area-inset-top), 12px)); min-height: min(520px, calc(100% - max(env(safe-area-inset-top), 12px))); overflow: clip; border-radius: 24px 24px 0 0; background: var(--paper); box-shadow: 0 -8px 40px rgb(0 0 0 / 0.18); outline: 0; translate: 0 100%; transition: translate 320ms cubic-bezier(0.32, 0.72, 0, 1), height 240ms; }
 .sheet-shade.is-in .sheet { translate: 0 0; }
+/* Half-open sheet on a phone: a dedicated bottom row, so More never covers buttons in the sheet (sheet-shell.tsx). */
+.sheet-more { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1; overflow: hidden; border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-sheet, 42px) var(--radius-sheet, 42px); padding-bottom: env(safe-area-inset-bottom); }
+.sheet-more > button { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 44px; border: 0; background: none; color: var(--brick); font: inherit; font-weight: 500; cursor: pointer; }
+.sheet-more > button:active { background: var(--sunken); }
+@media (min-width: 768px) { .sheet-more { display: none; } }
 .sheet.is-pulling { transition: none; }
 .sheet.is-full { top: max(env(safe-area-inset-top), 12px); min-height: 0; }
 .sheet-head { position: relative; flex: none; touch-action: none; padding: 0 20px; }
@@ -1041,8 +1046,10 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 /* ---- Chat twins (verbatim from the app's globals.css; do not edit, change the app) ---- */
 :root { --color-stone-brand: var(--stone); --brick-text: var(--brick); --panel-shadow: 0 0 0 0.5px var(--sep), 0 6px 22px rgba(0, 0, 0, 0.09); }
 /* Chat bubble shape. .me sends brick and right, .them sits sunken and left. */
+/* A long code or address breaks inside the bubble, never through its edge. */
 .bubble {
   max-width: 82%;
+  overflow-wrap: anywhere;
   border-radius: calc(var(--radius-tile, 18px) * var(--radius-scale));
   padding: 8px 14px;
   font-size: 16px;
