@@ -131,8 +131,8 @@ export function makeAuth(env = process.env, { fetchKeys } = {}) {
     },
     isOwner: (user) => !!user && (owners.includes(user.email) || mode !== "google"),
     approvals: () => readAp(),
-    /** Is this recipe book this person's own, with nobody else in it? Only then may it go with the account. */
-    aloneInBook: (user) => user.household === `h-${slug(user.identity)}` && !Object.values(ap).some((a) => a.status === "approved" && a.household === user.household),
+    /** The book that may go with this person's account: their own, and only when nobody else is in it. Never the one they share. */
+    bookToDrop: (user) => { const own = `h-${slug(user.identity)}`; return Object.values(ap).some((a) => a.status === "approved" && a.household === own) ? null : own; },
     async decide(email, status, household) { if (!ap[email] || !["approved", "rejected"].includes(status)) throw bad("Onbekende aanvraag.", 404); ap[email].status = status; if (household) ap[email].household = household; else delete ap[email].household; await writeAp(ap); },
     /** Use the store (Postgres) for approvals; call once at startup. */
     async useStore(store) { sys = store; ap = (await store.get("_sys", "approvals", "all")) || ap; },

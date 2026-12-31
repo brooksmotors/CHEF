@@ -134,7 +134,7 @@ export function createApp(env = process.env, { auth = makeAuth(env), dataDir = e
         if (url.pathname === "/api/account/delete" && req.method === "POST") {
           await feedback.forget(user.id);
           await store.dropSpace(user.id);
-          if (auth.aloneInBook(user)) await store.dropSpace(user.household);
+          const book = auth.bookToDrop(user); if (book) await store.dropSpace(book);
           return json(res, 200, { ok: true }, { "set-cookie": auth.logoutCookie });
         }
         return json(res, 404, { error: "Niet gevonden." });

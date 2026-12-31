@@ -149,9 +149,9 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   const u2 = auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } });
   assert.equal(u2.household, user.household); assert.equal(auth.isOwner(u2), false);
   // sharing a book is not owning it: neither may take it away from the other by leaving
-  assert.equal(auth.aloneInBook(u2), false); assert.equal(auth.aloneInBook(user), false);
+  assert.equal(auth.bookToDrop(u2), "h-google-456"); assert.equal(auth.bookToDrop(user), null);
   await auth.decide("imme@example.com", "rejected");
-  assert.equal(auth.aloneInBook(user), true);
+  assert.equal(auth.bookToDrop(user), user.household);
   assert.equal(auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } }), null); // a refusal works at once, also for who was already in
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });
