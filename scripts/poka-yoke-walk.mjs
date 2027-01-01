@@ -45,8 +45,11 @@ const readPage = (o) => {
   // Is there anything to tap? A page of rows, or a list built as a <nav>, counts; the bars around the page do not.
   const bars = o.nav.split(",").filter((x) => !/^(nav|\[role=navigation\])$/.test(x.trim())).join(",");
   const rows = [...main.querySelectorAll(o.ctrl)].some((e) => vis(e) && !e.disabled && !(bars && e.closest(bars)));
-  const links = all.filter((e) => e.tagName === "A").map((e) => ({ href: new URL(e.href, location.href).pathname + new URL(e.href, location.href).search, label: label(e) }));
-  const buttons = all.filter((e) => e.matches("button,[role=button],summary") && !e.closest("a")).map((e, i) => ({ i, label: label(e), submit: e.type === "submit" && !!e.form, sel: null }));
+  const secs = new Map(); const sec = (e) => { const c = e.closest("section,[aria-label],[role=region],[role=list],ul,ol,table,form") ?? main; if (!secs.has(c)) secs.set(c, secs.size); return secs.get(c); };
+  const links = all.filter((e) => e.tagName === "A").map((e) => ({ sec: sec(e), href: new URL(e.href, location.href).pathname + new URL(e.href, location.href).search, label: label(e) }));
+  // A button inside a repeated row (one trash can per person) is the row's own, not a second way to one place.
+  const inRepeat = (e) => { let n = e.parentElement; for (let k = 0; n && k < 6; k++, n = n.parentElement) { const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName && c.className === n.className).length : 1; if (same > 1) return true; } return false; };
+  const buttons = all.filter((e) => e.matches("button,[role=button],summary") && !e.closest("a")).map((e, i) => ({ i, rep: inRepeat(e), label: label(e), submit: e.type === "submit" && !!e.form, on: e.matches("[aria-pressed=true],[aria-selected=true],[aria-current],[aria-checked=true]"), sel: null }));
   all.filter((e) => e.matches("button,[role=button],summary") && !e.closest("a")).forEach((e, i) => e.setAttribute("data-poka-i", String(i)));
   const tiles = [...document.querySelectorAll(o.tile)].filter((e) => vis(e) && !ok(e)).map((e) => {
     const a = e.matches("a[href]") ? e : e.querySelector("a[href]");
@@ -70,10 +73,11 @@ export async function walkPage(page, url, path_, o = {}) {
   if (d.primary > 1) add("many-primary", `${d.primary} primary buttons`);
   if (!d.rows) add("no-action", "nothing to tap");
   const seen = new Map();
-  for (const l of d.links) { const k = l.href.replace(/\/$/, "") || "/"; if (k === "/" || k.startsWith("#")) continue; (seen.get(k) ?? seen.set(k, []).get(k)).push(l.label); }
-  for (const [k, ls] of seen) if (ls.length > 1) add("duplicate", `${k} ← ${ls.map((x) => `"${x}"`).join(" + ")}`);
+  // Two ways to one place count inside ONE section; a car shown in a strip and again in another list is a different job.
+  for (const l of d.links) { const h = l.href.replace(/\/$/, "") || "/"; if (h === "/" || h.startsWith("#")) continue; const k = `${l.sec}|${h}`; (seen.get(k) ?? seen.set(k, []).get(k)).push(l.label); }
+  for (const [k, ls] of seen) if (ls.length > 1) add("duplicate", `${k.split("|").slice(1).join("|")} ← ${ls.map((x) => `"${x}"`).join(" + ")}`);
   const btnSeen = new Map();
-  for (const b of d.buttons) if (b.label) btnSeen.set(b.label, (btnSeen.get(b.label) ?? 0) + 1);
+  for (const b of d.buttons) if (b.label && !b.rep) btnSeen.set(b.label, (btnSeen.get(b.label) ?? 0) + 1);
   for (const [k, n] of btnSeen) if (n > 1) add("duplicate", `${n} buttons "${k}"`);
   for (const t of d.tiles) if (!t.pic) add("tile-no-picture", `"${t.label}" shows no picture (real preview or placeholder image)`);
   // Tile leads where it says: the words of the tile must show up in the page it opens.
@@ -90,22 +94,22 @@ export async function walkPage(page, url, path_, o = {}) {
   let tried = 0;
   for (const b of d.buttons) {
     if (tried >= (o.tapLimit ?? 10)) break;
-    if (b.submit || !b.label || o.destructive.test(b.label)) continue;
+    if (b.submit || b.on || !b.label || o.destructive.test(b.label)) continue;
     tried++;
     const loc = page.locator(`[data-poka-i="${b.i}"]`).first();
-    const before = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
+    const before = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, fx: [...document.querySelectorAll("body *")].filter((e) => { const c = getComputedStyle(e); if (c.position !== "fixed" || c.visibility === "hidden" || c.display === "none" || +c.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 120 && r.height > 120; }).length, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
     let wrote = false; const onReq = (r) => { if (!["GET", "HEAD", "OPTIONS"].includes(r.method())) wrote = true; };
     page.on("request", onReq); page.on("requestfailed", onReq);
     try { await loc.click({ timeout: 4000, trial: false }); } catch { page.off("request", onReq); page.off("requestfailed", onReq); continue; }
     await page.waitForTimeout(o.tapWait ?? 700);
     page.off("request", onReq); page.off("requestfailed", onReq);
-    const after = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
+    const after = await page.evaluate(() => ({ u: location.href, h: document.body.innerHTML.length, dl: document.querySelectorAll("[role=dialog],dialog[open]").length, ex: document.querySelectorAll("[aria-expanded=true],[aria-pressed=true],[aria-selected=true]").length, y: scrollY, fx: [...document.querySelectorAll("body *")].filter((e) => { const c = getComputedStyle(e); if (c.position !== "fixed" || c.visibility === "hidden" || c.display === "none" || +c.opacity === 0) return false; const r = e.getBoundingClientRect(); return r.width > 120 && r.height > 120; }).length, f: [...document.querySelectorAll("textarea,input[type=text],input:not([type])")].map((e) => e.value).join("\u0001") }));
     const { f: f0, ...rest0 } = before, { f: f1, ...rest1 } = after;
     if (!wrote && JSON.stringify(rest0) === JSON.stringify(rest1)) {
       add(f0 === f1 ? "dead-tap" : "fill-only", f0 === f1 ? `"${b.label}" does nothing` : `"${b.label}" only fills a text field, nothing is made or sent`);
     }
     if (after.u !== before.u) { await page.goto(url, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {}); await page.waitForTimeout(800); await page.evaluate(readPage, { ...o, ctrl: CTRL }); }
-    else if (after.dl > before.dl) { await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
+    else if (after.dl > before.dl || after.fx > before.fx) { await page.goto(url, { waitUntil: "networkidle", timeout: 60000 }).catch(() => {}); await page.waitForTimeout(800); await page.evaluate(readPage, { ...o, ctrl: CTRL }); }
   }
   return found;
 }
