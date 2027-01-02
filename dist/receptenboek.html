@@ -2,7 +2,7 @@
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["notifications"]}</script>
 <style>
 /* Brooks pieces, plain CSS. Made by bouwblokken/scripts/make-plain.sh from brooks-motors-app
-   packages/design-system/src (tokens.css + components.css) at app commit 66dab38909e9e73ec2b2ce592b61933d765b88aa.
+   packages/design-system/src (tokens.css + components.css) at app commit 242d52c2f64ae63905f846d7c2493ae130a50839.
    Do not edit by hand: change the Brooks app, then sync. Link it BEFORE the project's own CSS.
    Classes: .btn .btn-primary|accent|ghost|danger|sm  .field  .notice[-success|-warning|-danger]
    .badge[-success|-warning|-danger|-brick]  .panel .panel-head .panel-body  .segmented (> .is-active)
@@ -964,10 +964,18 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 /* InfoDot: <button class="info-dot" aria-pressed="false">i</button> */
 .info-dot { display: inline-grid; place-items: center; box-sizing: border-box; width: 19px; height: 19px; margin-left: 6px; padding: 0; border: 1px solid var(--brick); border-radius: 999px; background: none; color: var(--brick); font: italic 700 12px/1 inherit; vertical-align: middle; cursor: pointer; }
 .info-dot[aria-pressed="true"] { background: var(--brick); color: var(--paper); }
-/* FoldRow: <details class="fold-row"><summary><span class="fold-label">..</span><span class="fold-value">..</span>chevron svg</summary><div class="fold-body">..</div></details> */
+/* FoldRow: <details class="fold-row"><summary><span class="fold-label">..</span> (or <span class="fold-stack[.has-note]"><span class="fold-label">..</span><span class="fold-sub">..</span><span class="fold-note[.is-success|.is-warning]">..</span></span>)<span class="fold-value">..</span>chevron svg</summary><div class="fold-body">..</div></details> */
 .fold-row summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; list-style: none; font-size: 17px; color: var(--ink); cursor: pointer; }
 .fold-row summary::-webkit-details-marker { display: none; }
 .fold-label { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-stack { flex: 1 1 0; min-width: 0; padding: 8px 0; }
+.fold-stack > span { display: block; }
+.fold-stack .fold-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-stack.has-note .fold-label { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+.fold-sub, .fold-note { font-size: 15px; color: var(--stone); }
+.fold-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-note.is-success { color: var(--success); }
+.fold-note.is-warning { color: var(--warning); }
 .fold-value { flex: none; color: var(--stone); }
 .fold-row summary svg { flex: none; width: 16px; height: 16px; color: var(--stone); transition: transform 200ms; }
 .fold-row[open] summary svg { transform: rotate(90deg); }
@@ -1311,7 +1319,7 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .chat-time.them { align-self: flex-start; }
 
 /* Brooks measures, plain CSS. Made by bouwblokken/scripts/make-plain.sh from
-   brooks-motors-app src/app/ui/tokens.css at app commit 66dab38909e9e73ec2b2ce592b61933d765b88aa.
+   brooks-motors-app src/app/ui/tokens.css at app commit 242d52c2f64ae63905f846d7c2493ae130a50839.
    Do not edit by hand: change the app, then sync. Link it BEFORE the project's own CSS
    and write var(--radius-card), var(--spacing-row), var(--container-column) ... */
 
