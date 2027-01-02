@@ -46,6 +46,6 @@ npm test
 | `CHEF_DAILY_LIMIT`, `CHEF_MONTHLY_LIMIT` | optioneel, hoeveel AI-vragen per persoon |
 | `GITHUB_FEEDBACK_TOKEN`, `GITHUB_FEEDBACK_REPO` | optioneel, feedback uit de app wordt een GitHub-issue |
 
-Foto's bij feedback gaan alleen naar GitHub als die repo privé is; anders staan ze in `/admin`.
+Foto en naam bij feedback blijven in Chef (`/admin`). Ze gaan alleen naar GitHub met `FEEDBACK_PHOTOS_TO_GITHUB=1` en een privé repo.
 
 Op de iPhone: open de site in Safari, Deel, Zet op beginscherm. Dan opent hij als app.

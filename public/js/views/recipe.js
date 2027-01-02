@@ -43,7 +43,7 @@ export async function renderRecipe(id) {
   if (!r) { try { r = replaceRecipe(await api(`/api/recipes/${id}`)); } catch { return go("#/recepten"); } }
   shown = r;
   const m = mem(r);
-  const hero = r.photo_url ? `<img src="${r.photo_url}" alt="${esc(r.title)}">` : placeholder(r, "big");
+  const hero = r.photo_url ? `<img src="${esc(r.photo_url)}" alt="${esc(r.title)}">` : placeholder(r, "big");
   let source = "";
   try { if (r.source_url) source = new URL(r.source_url).hostname.replace(/^www\./, ""); } catch { /* bad link */ }
 
@@ -103,8 +103,8 @@ export async function renderRecipe(id) {
   const drawLog = () => {
     const log = r.log || [];
     $("#log").innerHTML = log.length
-      ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${l.id}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${l.id}" alt="Foto van deze keer" hidden>` : ""}</button>
-          <button class="round-btn round-plain" data-dellog="${l.id}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>`
+      ? `<div class="group">${log.map((l) => `<div class="set-row is-plain log"><button class="set-text plain-btn" data-editlog="${esc(l.id)}" aria-label="Wijzig ${esc(niceDate(l.cooked_at))}"><div class="log-top"><strong>${esc(niceDate(l.cooked_at))}</strong><span class="set-sub">${esc(l.user_name)}</span>${l.rating ? starsHtml(l.rating) : ""}</div>${l.note ? `<div class="log-note">${esc(l.note)}</div>` : ""}${l.photo ? `<img class="log-photo" data-logphoto="${esc(l.id)}" alt="Foto van deze keer" hidden>` : ""}</button>
+          <button class="round-btn round-plain" data-dellog="${esc(l.id)}" aria-label="Haal weg uit kooklog" title="Haal weg">${icon("x")}</button></div>`).join("")}</div>`
       : "";
     $$("[data-logphoto]").forEach((img) => api(`/api/logphoto/${img.dataset.logphoto}`).then(({ url }) => { if (url) { img.src = url; img.hidden = false; } }).catch(() => {}));
     $$("[data-editlog]").forEach((b) => (b.onclick = () => cookedSheet(r, update, log.find((l) => l.id === b.dataset.editlog))));

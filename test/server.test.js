@@ -148,7 +148,11 @@ test("Google tokens: good one passes, wrong audience, bad signature and expired 
   const r = await auth.login(req, { credential: mint(imme) });
   const u2 = auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } });
   assert.equal(u2.household, user.household); assert.equal(auth.isOwner(u2), false);
+  // sharing a book is not owning it: neither may take it away from the other by leaving
+  assert.equal(auth.bookToDrop(u2), "h-google-456"); assert.equal(auth.bookToDrop(user), null);
   await auth.decide("imme@example.com", "rejected");
+  assert.equal(auth.bookToDrop(user), user.household);
+  assert.equal(auth.userFromRequest({ headers: { cookie: r.cookie.split(";")[0] } }), null); // a refusal works at once, also for who was already in
   await assert.rejects(auth.login(req, { credential: mint(imme) }), /geen toegang/);
 });
 
@@ -173,7 +177,7 @@ async function fakeGithub({ push = true, hidden = true } = {}) {
 
 test("feedback becomes a GitHub issue, status follows it, admin sees the check and can queue a build", async () => {
   const gh = await fakeGithub();
-  const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const s = await boot({ FEEDBACK_PHOTOS_TO_GITHUB: "1", GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
   const cookie = await s.login("Brooks");
   const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
   const r = await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot });
@@ -193,6 +197,19 @@ test("feedback becomes a GitHub issue, status follows it, admin sees the check a
 
 test("a public repo never gets the picture or the name, the owner sees the picture in /admin", async () => {
   const gh = await fakeGithub({ hidden: false });
+  const s = await boot({ FEEDBACK_PHOTOS_TO_GITHUB: "1", GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
+  const cookie = await s.login("Brooks");
+  const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
+  assert.equal((await s.call(cookie, "/api/feedback", { body: "Knop te klein", page: "/#/recepten", shot })).status, 200);
+  assert.ok(!gh.seen.some((x) => x.u.includes("/contents/")));
+  assert.ok(!JSON.stringify(gh.seen.find((x) => x.m === "POST" && x.u.endsWith("/issues")).b).includes("Brooks"));
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "feedback" })).json()).items[0].shot, true);
+  assert.equal((await (await s.call(cookie, "/api/admin", { op: "shot", number: 1 })).json()).shot, shot);
+  s.close(); gh.close();
+});
+
+test("a private repo alone is not enough: picture and name stay in Chef until that is switched on", async () => {
+  const gh = await fakeGithub({ hidden: true });
   const s = await boot({ GITHUB_FEEDBACK_TOKEN: "t0ken", GITHUB_FEEDBACK_REPO: "test/Chef", GITHUB_API_URL: `http://127.0.0.1:${gh.port}` });
   const cookie = await s.login("Brooks");
   const shot = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]).toString("base64");
@@ -212,4 +229,60 @@ test("without a GitHub token feedback says so, and /admin shows why", async () =
   const ov = await (await s.call(cookie, "/api/admin", { op: "feedback" })).json();
   assert.equal(ov.github.ok, false); assert.match(ov.github.why, /GITHUB_FEEDBACK_TOKEN/);
   s.close();
+});
+
+const signed = (secret, who) => { const body = Buffer.from(JSON.stringify({ ...who, exp: Date.now() + 1e6 })).toString("base64url"); return `chef_session=${body}.${crypto.createHmac("sha256", secret).update(body).digest("base64url")}`; };
+
+test("a session cannot be made up with something that can be guessed", () => {
+  const dd = fs.mkdtempSync(path.join(os.tmpdir(), "chef-se-")), who = { id: "u-x", name: "X", email: "brooks@example.com", identity: "google:1" };
+  const google = crypto.createHash("sha256").update("chef:cid:").digest("hex");
+  const cases = [
+    [{ NODE_ENV: "production" }, "dev-secret"],
+    [{ CHEF_CODE: "1234" }, "1234"],
+    [{ CHEF_CODE: "1234", ANTHROPIC_API_KEY: "k" }, "1234"],
+    [{ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "brooks@example.com" }, google],
+  ];
+  for (const [env, secret] of cases) assert.equal(makeAuth({ ...env, DATA_DIR: dd }).userFromRequest({ headers: { cookie: signed(secret, who) } }), null, JSON.stringify(env));
+  assert.equal(makeAuth({ CHEF_CODE: "1234", CHEF_SECRET: "s", DATA_DIR: dd }).userFromRequest({ headers: { cookie: signed("s", who) } }).id, "u-x"); // the right one still works
+});
+
+test("the brake on signing in counts the real caller, not a made-up address", async () => {
+  const auth = makeAuth({ CHEF_CODE: "1234", DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), "chef-br-")) });
+  const go = (i) => auth.login({ headers: { "x-real-ip": "1.1.1.1", "x-forwarded-for": `9.9.9.${i}` }, socket: {} }, { name: "X", code: "fout" });
+  for (let i = 0; i < 10; i++) await assert.rejects(go(i), { status: 401 });
+  await assert.rejects(go(11), { status: 429 });
+});
+
+test("other sites cannot show Chef inside their page, and an answer has a fixed maximum length", async () => {
+  const s = await boot();
+  for (const p of ["/", "/admin"]) { const r = await fetch(s.base + p); assert.equal(r.headers.get("x-frame-options"), "SAMEORIGIN"); assert.match(r.headers.get("content-security-policy"), /frame-ancestors 'self'/); }
+  await s.call(await s.login("Brooks"), "/api/ai", { maxTokens: 64000, turns: [{ role: "user", content: "hoi" }] });
+  assert.equal(s.ant.seen.at(-1).body.max_tokens, 4000);
+  s.close();
+});
+
+test("someone who shares a book and deletes the account leaves the book alone", async () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1" };
+  const mint = (sub) => { const h = Buffer.from(JSON.stringify({ alg: "RS256", kid: "k1" })).toString("base64url"), p = Buffer.from(JSON.stringify({ iss: "https://accounts.google.com", aud: "cid", exp: Date.now() / 1000 + 600, sub, email: `${sub}@example.com`, email_verified: true })).toString("base64url"); return `${h}.${p}.${crypto.sign("RSA-SHA256", Buffer.from(`${h}.${p}`), privateKey).toString("base64url")}`; };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "chef-del-"));
+  const auth = makeAuth({ GOOGLE_CLIENT_ID: "cid", OWNER_EMAILS: "own@example.com", DATA_DIR: dir }, { fetchKeys: async () => [jwk] });
+  const srv = createApp({}, { auth, dataDir: dir }), base = `http://127.0.0.1:${await listen(srv)}`;
+  const enter = async (sub) => (await fetch(`${base}/auth/google`, { method: "POST", body: JSON.stringify({ credential: mint(sub) }) })).headers.get("set-cookie")?.split(";")[0];
+  const call = (cookie, p, b) => fetch(base + p, { method: "POST", headers: { cookie }, body: JSON.stringify(b) });
+  const own = await enter("own"); await enter("mate");
+  await call(own, "/api/admin", { op: "decide", email: "mate@example.com", status: "approved", share: true });
+  const mate = await enter("mate");
+  await call(own, "/api/db", { op: "set", coll: "recipes", id: "r1", data: { title: "Soep" } });
+  const count = async () => (await (await call(own, "/api/db", { op: "list", coll: "recipes" })).json()).docs.length;
+  assert.equal((await (await call(mate, "/api/db", { op: "list", coll: "recipes" })).json()).docs.length, 1); // they do share it
+  assert.equal((await call(mate, "/api/account/delete", {})).status, 200); assert.equal(await count(), 1);
+  srv.close();
+});
+
+test("one question to the chef has a size, and links per hour have a number", async () => {
+  const s = await boot(), a = await s.login("Brooks");
+  assert.equal((await s.call(a, "/api/ai", { turns: [{ role: "user", content: "a".repeat(800_001) }] })).status, 413);
+  assert.equal((await s.call(a, "/api/ai", { turns: [{ role: "user", content: "a" }], images: Array(7).fill("x") })).status, 413);
+  let last; for (let i = 0; i < 61; i++) last = await s.call(a, "/api/page", { url: "http://127.0.0.1/" });
+  assert.equal(last.status, 429); s.close();
 });
